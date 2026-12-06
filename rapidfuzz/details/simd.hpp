@@ -17,5 +17,13 @@
 #        define RAPIDFUZZ_SSE2
 #        define RAPIDFUZZ_LTO_HACK 1
 #        include <rapidfuzz/details/simd_sse2.hpp>
+
+/* NEON is part of the AArch64 base architecture. The vector code reinterprets
+ * 64 bit words as smaller lanes, so it is only enabled for little endian */
+#    elif defined(__aarch64__) && defined(__ARM_NEON) && !defined(__AARCH64EB__)
+#        define RAPIDFUZZ_SIMD
+#        define RAPIDFUZZ_NEON
+#        define RAPIDFUZZ_LTO_HACK 2
+#        include <rapidfuzz/details/simd_neon.hpp>
 #    endif
 #endif

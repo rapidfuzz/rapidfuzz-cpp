@@ -92,6 +92,8 @@ private:
     {
 #    ifdef RAPIDFUZZ_AVX2
         using namespace detail::simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+        using namespace detail::simd_neon;
 #    else
         using namespace detail::simd_sse2;
 #    endif

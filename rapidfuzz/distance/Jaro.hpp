@@ -87,6 +87,8 @@ private:
     {
 #    ifdef RAPIDFUZZ_AVX2
         return detail::simd_avx2::native_simd<VecType>::size;
+#    elif defined(RAPIDFUZZ_NEON)
+        return detail::simd_neon::native_simd<VecType>::size;
 #    else
         return detail::simd_sse2::native_simd<VecType>::size;
 #    endif
@@ -96,6 +98,8 @@ private:
     {
 #    ifdef RAPIDFUZZ_AVX2
         return detail::simd_avx2::native_simd<VecType>::alignment;
+#    elif defined(RAPIDFUZZ_NEON)
+        return detail::simd_neon::native_simd<VecType>::alignment;
 #    else
         return detail::simd_sse2::native_simd<VecType>::alignment;
 #    endif

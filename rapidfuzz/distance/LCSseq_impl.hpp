@@ -145,6 +145,8 @@ void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
 #    else
     using namespace simd_sse2;
 #    endif
