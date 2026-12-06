@@ -494,7 +494,7 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     native_simd<VecType> zero(VecType(0));
     native_simd<VecType> one(1);
 
-    native_simd<VecType> s1_lengths_simd(reinterpret_cast<const uint64_t*>(s1_lengths));
+    native_simd<VecType> s1_lengths_simd(s1_lengths);
     native_simd<VecType> s2_length_simd(static_cast<VecType>(s2.size()));
 
     // we always know that the number does not exceed 64, so we can operate on smaller vectors if this
@@ -526,8 +526,8 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
         boundMask_[i] = bit_mask_lsb<VecType>(Bound + 1);
     }
 
-    bounds.boundMaskSize = native_simd<VecType>(reinterpret_cast<uint64_t*>(boundMaskSize_.data()));
-    bounds.boundMask = native_simd<VecType>(reinterpret_cast<uint64_t*>(boundMask_.data()));
+    bounds.boundMaskSize = native_simd<VecType>(boundMaskSize_.data());
+    bounds.boundMask = native_simd<VecType>(boundMask_.data());
 #    endif
 
     size_t lastRelevantChar = static_cast<size_t>(maxLen) + bounds.maxBound;

@@ -349,7 +349,7 @@ void levenshtein_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatte
         alignas(alignment) std::array<VecType, vec_width> currDist_;
         unroll<size_t, vec_width>(
             [&](size_t i) { currDist_[i] = static_cast<VecType>(s1_lengths[result_index + i]); });
-        native_simd<VecType> currDist(reinterpret_cast<uint64_t*>(currDist_.data()));
+        native_simd<VecType> currDist(currDist_.data());
         /* mask used when computing D[m,j] in the paper 10^(m-1) */
         alignas(alignment) std::array<VecType, vec_width> mask_;
         unroll<size_t, vec_width>([&](size_t i) {
@@ -358,7 +358,7 @@ void levenshtein_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatte
             else
                 mask_[i] = static_cast<VecType>(UINT64_C(1) << (s1_lengths[result_index + i] - 1));
         });
-        native_simd<VecType> mask(reinterpret_cast<uint64_t*>(mask_.data()));
+        native_simd<VecType> mask(mask_.data());
 
         for (const auto& ch : s2) {
             /* Step 1: Computing D0 */

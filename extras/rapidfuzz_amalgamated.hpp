@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-11-26 10:53:08.088909
+//  Generated: 2026-12-07 00:35:44.738164
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1975,7 +1975,7 @@ public:
         xmm = _mm256_set1_epi64x(static_cast<int64_t>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -1985,10 +1985,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
         return *this;
     }
 
@@ -2045,7 +2044,7 @@ public:
         xmm = _mm256_set1_epi32(static_cast<int>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -2055,10 +2054,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
         return *this;
     }
 
@@ -2115,7 +2113,7 @@ public:
         xmm = _mm256_set1_epi16(static_cast<short>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -2125,10 +2123,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
         return *this;
     }
 
@@ -2185,7 +2182,7 @@ public:
         xmm = _mm256_set1_epi8(static_cast<char>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -2195,10 +2192,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
         return *this;
     }
 
@@ -2621,7 +2617,7 @@ public:
         xmm = _mm_set1_epi64x(static_cast<int64_t>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -2631,9 +2627,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm_set_epi64x(static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
         return *this;
     }
 
@@ -2688,7 +2684,7 @@ public:
         xmm = _mm_set1_epi32(static_cast<int>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -2698,9 +2694,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm_set_epi64x(static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
         return *this;
     }
 
@@ -2755,7 +2751,7 @@ public:
         xmm = _mm_set1_epi16(static_cast<short>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -2765,9 +2761,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm_set_epi64x(static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
         return *this;
     }
 
@@ -2822,7 +2818,7 @@ public:
         xmm = _mm_set1_epi8(static_cast<char>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -2832,9 +2828,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm_set_epi64x(static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
         return *this;
     }
 
@@ -6034,7 +6030,7 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     native_simd<VecType> zero(VecType(0));
     native_simd<VecType> one(1);
 
-    native_simd<VecType> s1_lengths_simd(reinterpret_cast<const uint64_t*>(s1_lengths));
+    native_simd<VecType> s1_lengths_simd(s1_lengths);
     native_simd<VecType> s2_length_simd(static_cast<VecType>(s2.size()));
 
     // we always know that the number does not exceed 64, so we can operate on smaller vectors if this
@@ -6066,8 +6062,8 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
         boundMask_[i] = bit_mask_lsb<VecType>(Bound + 1);
     }
 
-    bounds.boundMaskSize = native_simd<VecType>(reinterpret_cast<uint64_t*>(boundMaskSize_.data()));
-    bounds.boundMask = native_simd<VecType>(reinterpret_cast<uint64_t*>(boundMask_.data()));
+    bounds.boundMaskSize = native_simd<VecType>(boundMaskSize_.data());
+    bounds.boundMask = native_simd<VecType>(boundMask_.data());
 #    endif
 
     size_t lastRelevantChar = static_cast<size_t>(maxLen) + bounds.maxBound;
@@ -7277,7 +7273,7 @@ void levenshtein_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatte
         alignas(alignment) std::array<VecType, vec_width> currDist_;
         unroll<size_t, vec_width>(
             [&](size_t i) { currDist_[i] = static_cast<VecType>(s1_lengths[result_index + i]); });
-        native_simd<VecType> currDist(reinterpret_cast<uint64_t*>(currDist_.data()));
+        native_simd<VecType> currDist(currDist_.data());
         /* mask used when computing D[m,j] in the paper 10^(m-1) */
         alignas(alignment) std::array<VecType, vec_width> mask_;
         unroll<size_t, vec_width>([&](size_t i) {
@@ -7286,7 +7282,7 @@ void levenshtein_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatte
             else
                 mask_[i] = static_cast<VecType>(UINT64_C(1) << (s1_lengths[result_index + i] - 1));
         });
-        native_simd<VecType> mask(reinterpret_cast<uint64_t*>(mask_.data()));
+        native_simd<VecType> mask(mask_.data());
 
         for (const auto& ch : s2) {
             /* Step 1: Computing D0 */
@@ -8779,7 +8775,7 @@ void osa_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatternMatchV
         alignas(alignment) std::array<VecType, vec_width> currDist_;
         unroll<size_t, vec_width>(
             [&](size_t i) { currDist_[i] = static_cast<VecType>(s1_lengths[result_index + i]); });
-        native_simd<VecType> currDist(reinterpret_cast<uint64_t*>(currDist_.data()));
+        native_simd<VecType> currDist(currDist_.data());
         /* mask used when computing D[m,j] in the paper 10^(m-1) */
         alignas(alignment) std::array<VecType, vec_width> mask_;
         unroll<size_t, vec_width>([&](size_t i) {
@@ -8788,7 +8784,7 @@ void osa_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatternMatchV
             else
                 mask_[i] = static_cast<VecType>(UINT64_C(1) << (s1_lengths[result_index + i] - 1));
         });
-        native_simd<VecType> mask(reinterpret_cast<uint64_t*>(mask_.data()));
+        native_simd<VecType> mask(mask_.data());
 
         for (const auto& ch : s2) {
             /* Step 1: Computing D0 */
