@@ -35,7 +35,7 @@ public:
         xmm = _mm256_set1_epi64x(static_cast<int64_t>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -45,10 +45,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
         return *this;
     }
 
@@ -105,7 +104,7 @@ public:
         xmm = _mm256_set1_epi32(static_cast<int>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -115,10 +114,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
         return *this;
     }
 
@@ -175,7 +173,7 @@ public:
         xmm = _mm256_set1_epi16(static_cast<short>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -185,10 +183,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
         return *this;
     }
 
@@ -245,7 +242,7 @@ public:
         xmm = _mm256_set1_epi8(static_cast<char>(a));
     }
 
-    native_simd(const uint64_t* p) noexcept
+    native_simd(const void* p) noexcept
     {
         load(p);
     }
@@ -255,10 +252,9 @@ public:
         return xmm;
     }
 
-    native_simd load(const uint64_t* p) noexcept
+    native_simd load(const void* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
         return *this;
     }
 
