@@ -540,7 +540,10 @@ auto levenshtein_hyrroe2003_small_band(const Range<InputIt1>& s1, const Range<In
     auto iter_s1 = s1.begin();
     for (ptrdiff_t j = -static_cast<ptrdiff_t>(max); j < 0; ++iter_s1, ++j) {
         auto& x = PM[*iter_s1];
-        x.second = shr64(x.second, j - x.first) | (UINT64_C(1) << 63);
+        /* a character seen for the first time has x = {0, 0}: there are no bits to shift,
+         * and j - x.first would be a negative shift */
+        if (x.second) x.second = shr64(x.second, j - x.first);
+        x.second |= UINT64_C(1) << 63;
         x.first = j;
     }
 
