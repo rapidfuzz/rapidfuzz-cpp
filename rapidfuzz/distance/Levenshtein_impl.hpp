@@ -329,6 +329,8 @@ void levenshtein_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatte
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
 #    else
     using namespace simd_sse2;
 #    endif

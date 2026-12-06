@@ -493,12 +493,16 @@ template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK
 static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_lengths, Range<InputIt>& s2)
 #    ifdef RAPIDFUZZ_AVX2
     -> JaroSimilaritySimdBounds<simd_avx2::native_simd<VecType>>
+#    elif defined(RAPIDFUZZ_NEON)
+    -> JaroSimilaritySimdBounds<simd_neon::native_simd<VecType>>
 #    else
     -> JaroSimilaritySimdBounds<simd_sse2::native_simd<VecType>>
 #    endif
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
 #    else
     using namespace simd_sse2;
 #    endif
@@ -563,12 +567,16 @@ template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK
 static inline auto jaro_similarity_prepare_bound_long_s2(const VecType* s1_lengths, Range<InputIt>& s2)
 #    ifdef RAPIDFUZZ_AVX2
     -> JaroSimilaritySimdBounds<simd_avx2::native_simd<VecType>>
+#    elif defined(RAPIDFUZZ_NEON)
+    -> JaroSimilaritySimdBounds<simd_neon::native_simd<VecType>>
 #    else
     -> JaroSimilaritySimdBounds<simd_sse2::native_simd<VecType>>
 #    endif
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
 #    else
     using namespace simd_sse2;
 #    endif
@@ -601,6 +609,8 @@ jaro_similarity_simd_long_s2(Range<double*> scores, const detail::BlockPatternMa
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
 #    else
     using namespace simd_sse2;
 #    endif
@@ -738,6 +748,8 @@ jaro_similarity_simd_short_s2(Range<double*> scores, const detail::BlockPatternM
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
 #    else
     using namespace simd_sse2;
 #    endif
