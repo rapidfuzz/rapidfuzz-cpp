@@ -47,8 +47,8 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_set_epi64x(static_cast<int64_t>(load_u64(p, 3)), static_cast<int64_t>(load_u64(p, 2)),
+                                static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 
@@ -117,8 +117,8 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_set_epi64x(static_cast<int64_t>(load_u64(p, 3)), static_cast<int64_t>(load_u64(p, 2)),
+                                static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 
@@ -187,8 +187,8 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_set_epi64x(static_cast<int64_t>(load_u64(p, 3)), static_cast<int64_t>(load_u64(p, 2)),
+                                static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 
@@ -257,8 +257,8 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_set_epi64x(static_cast<int64_t>(load_u64(p, 3)), static_cast<int64_t>(load_u64(p, 2)),
+                                static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 

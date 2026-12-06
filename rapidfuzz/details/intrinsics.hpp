@@ -6,6 +6,7 @@
 #include <bitset>
 #include <cassert>
 #include <cstddef>
+#include <cstring>
 #include <limits>
 #include <rapidfuzz/details/config.hpp>
 #include <stdint.h>
@@ -17,6 +18,15 @@
 
 namespace rapidfuzz {
 namespace detail {
+
+/* read the i-th 64 bit word at p. Callers pass arrays of smaller integers as uint64_t*,
+ * so reading p[i] directly would break strict aliasing. Compiles to a single load. */
+static inline uint64_t load_u64(const void* p, size_t i) noexcept
+{
+    uint64_t v;
+    std::memcpy(&v, static_cast<const char*>(p) + i * sizeof(v), sizeof(v));
+    return v;
+}
 
 template <typename T>
 T bit_mask_lsb(size_t n)

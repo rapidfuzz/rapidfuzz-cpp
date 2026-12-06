@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-11-26 10:53:08.088909
+//  Generated: 2026-12-06 14:49:00.467157
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1419,6 +1419,7 @@ auto SplittedSentenceView<InputIt>::join() const -> std::vector<CharT>
 #include <bitset>
 #include <cassert>
 #include <cstddef>
+#include <cstring>
 #include <limits>
 #include <stdint.h>
 #include <type_traits>
@@ -1429,6 +1430,15 @@ auto SplittedSentenceView<InputIt>::join() const -> std::vector<CharT>
 
 namespace rapidfuzz {
 namespace detail {
+
+/* read the i-th 64 bit word at p. Callers pass arrays of smaller integers as uint64_t*,
+ * so reading p[i] directly would break strict aliasing. Compiles to a single load. */
+static inline uint64_t load_u64(const void* p, size_t i) noexcept
+{
+    uint64_t v;
+    std::memcpy(&v, static_cast<const char*>(p) + i * sizeof(v), sizeof(v));
+    return v;
+}
 
 template <typename T>
 T bit_mask_lsb(size_t n)
@@ -1987,8 +1997,8 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_set_epi64x(static_cast<int64_t>(load_u64(p, 3)), static_cast<int64_t>(load_u64(p, 2)),
+                                static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 
@@ -2057,8 +2067,8 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_set_epi64x(static_cast<int64_t>(load_u64(p, 3)), static_cast<int64_t>(load_u64(p, 2)),
+                                static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 
@@ -2127,8 +2137,8 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_set_epi64x(static_cast<int64_t>(load_u64(p, 3)), static_cast<int64_t>(load_u64(p, 2)),
+                                static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 
@@ -2197,8 +2207,8 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm256_set_epi64x(static_cast<int64_t>(p[3]), static_cast<int64_t>(p[2]),
-                                static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm256_set_epi64x(static_cast<int64_t>(load_u64(p, 3)), static_cast<int64_t>(load_u64(p, 2)),
+                                static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 
@@ -2633,7 +2643,7 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm_set_epi64x(static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm_set_epi64x(static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 
@@ -2700,7 +2710,7 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm_set_epi64x(static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm_set_epi64x(static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 
@@ -2767,7 +2777,7 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm_set_epi64x(static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm_set_epi64x(static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 
@@ -2834,7 +2844,7 @@ public:
 
     native_simd load(const uint64_t* p) noexcept
     {
-        xmm = _mm_set_epi64x(static_cast<int64_t>(p[1]), static_cast<int64_t>(p[0]));
+        xmm = _mm_set_epi64x(static_cast<int64_t>(load_u64(p, 1)), static_cast<int64_t>(load_u64(p, 0)));
         return *this;
     }
 
