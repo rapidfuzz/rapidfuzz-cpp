@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-07 21:59:03.774633
+//  Generated: 2026-12-07 21:59:04.527309
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -3207,8 +3207,9 @@ static inline native_simd<T> operator<(const native_simd<T>& a, const native_sim
 } // namespace rapidfuzz
 
 /* NEON is part of the AArch64 base architecture. The vector code reinterprets
- * 64 bit words as smaller lanes, so it is only enabled for little endian */
-#    elif defined(__aarch64__) && defined(__ARM_NEON) && !defined(__AARCH64EB__)
+ * 64 bit words as smaller lanes, so it is only enabled for little endian.
+ * MSVC defines _M_ARM64 instead; Windows on Arm is always little endian */
+#    elif (defined(__aarch64__) && defined(__ARM_NEON) && !defined(__AARCH64EB__)) || defined(_M_ARM64)
 #        define RAPIDFUZZ_SIMD
 #        define RAPIDFUZZ_NEON
 #        define RAPIDFUZZ_LTO_HACK 2
