@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-07 20:20:18.328531
+//  Generated: 2026-12-07 20:20:19.000378
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -3732,6 +3732,41 @@ static inline native_simd<T> operator<(const native_simd<T>& a, const native_sim
     return b > a;
 }
 
+/* The maximum of every byte. Like the AVX2 version it is only used on values below 256, where it gives the
+ * maximum of every lane */
+template <typename T>
+static inline native_simd<T> max8(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return vmaxq_u8(a, b);
+}
+
+/* Shift every lane left by the count in the same lane. NEON does this natively for every lane size, so
+ * unlike AVX2 no emulation is needed for 8 and 16 bit lanes. The shift uses the lowest byte of each count,
+ * so counts must be below 128; counts of the lane width or more give 0 */
+static inline native_simd<uint8_t> sllv(const native_simd<uint8_t>& a,
+                                        const native_simd<uint8_t>& count) noexcept
+{
+    return vshlq_u8(a, vreinterpretq_s8_u8(count));
+}
+
+static inline native_simd<uint16_t> sllv(const native_simd<uint16_t>& a,
+                                         const native_simd<uint16_t>& count) noexcept
+{
+    return vreinterpretq_u8_u16(vshlq_u16(vreinterpretq_u16_u8(a), vreinterpretq_s16_u8(count)));
+}
+
+static inline native_simd<uint32_t> sllv(const native_simd<uint32_t>& a,
+                                         const native_simd<uint32_t>& count) noexcept
+{
+    return vreinterpretq_u8_u32(vshlq_u32(vreinterpretq_u32_u8(a), vreinterpretq_s32_u8(count)));
+}
+
+static inline native_simd<uint64_t> sllv(const native_simd<uint64_t>& a,
+                                         const native_simd<uint64_t>& count) noexcept
+{
+    return vreinterpretq_u8_u64(vshlq_u64(vreinterpretq_u64_u8(a), vreinterpretq_s64_u8(count)));
+}
+
 } // namespace simd_neon
 } // namespace detail
 } // namespace rapidfuzz
@@ -6728,7 +6763,7 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     using namespace simd_sse2;
 #    endif
 
-#    ifndef RAPIDFUZZ_AVX2
+#    if !defined(RAPIDFUZZ_AVX2) && !defined(RAPIDFUZZ_NEON)
     static constexpr size_t alignment = native_simd<VecType>::alignment;
 #    endif
     static constexpr size_t vec_width = native_simd<VecType>::size;
@@ -6742,7 +6777,7 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     for (size_t i = 0; i < vec_width; ++i)
         if (s1_lengths[i] > maxLen) maxLen = s1_lengths[i];
 
-#    ifdef RAPIDFUZZ_AVX2
+#    if defined(RAPIDFUZZ_AVX2) || defined(RAPIDFUZZ_NEON)
     native_simd<VecType> zero(VecType(0));
     native_simd<VecType> one(1);
 
