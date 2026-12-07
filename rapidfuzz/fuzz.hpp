@@ -165,7 +165,6 @@ template <typename InputIt1, typename InputIt2>
 double partial_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                      double score_cutoff = 0);
 
-// todo add real implementation
 template <typename CharT1>
 struct CachedPartialRatio {
     template <typename>
@@ -526,7 +525,6 @@ double token_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff
 template <typename InputIt1, typename InputIt2>
 double token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
 
-// todo add real implementation
 template <typename CharT1>
 struct CachedTokenRatio {
     template <typename InputIt1>
@@ -591,7 +589,6 @@ template <typename InputIt1, typename InputIt2>
 double partial_token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                            double score_cutoff = 0);
 
-// todo add real implementation
 template <typename CharT1>
 struct CachedPartialTokenRatio {
     template <typename InputIt1>
@@ -654,7 +651,6 @@ double WRatio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0)
 template <typename InputIt1, typename InputIt2>
 double WRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
 
-// todo add real implementation
 template <typename CharT1>
 struct CachedWRatio {
     template <typename InputIt1>
