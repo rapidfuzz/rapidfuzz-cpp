@@ -507,7 +507,7 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     using namespace simd_sse2;
 #    endif
 
-#    ifndef RAPIDFUZZ_AVX2
+#    if !defined(RAPIDFUZZ_AVX2) && !defined(RAPIDFUZZ_NEON)
     static constexpr size_t alignment = native_simd<VecType>::alignment;
 #    endif
     static constexpr size_t vec_width = native_simd<VecType>::size;
@@ -521,7 +521,7 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     for (size_t i = 0; i < vec_width; ++i)
         if (s1_lengths[i] > maxLen) maxLen = s1_lengths[i];
 
-#    ifdef RAPIDFUZZ_AVX2
+#    if defined(RAPIDFUZZ_AVX2) || defined(RAPIDFUZZ_NEON)
     native_simd<VecType> zero(VecType(0));
     native_simd<VecType> one(1);
 
