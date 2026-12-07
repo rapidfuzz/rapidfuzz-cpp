@@ -460,9 +460,9 @@ $(function(){initNavTree('Levenshtein__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00393" name="l00393"></a><span class="lineno">  393</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; vec_width; ++i) {</div>
 <div class="line"><a id="l00394" name="l00394"></a><span class="lineno">  394</span>            <span class="keywordtype">size_t</span> len1 = s1_lengths[result_index];</div>
 <div class="line"><a id="l00395" name="l00395"></a><span class="lineno">  395</span>            <span class="keywordtype">size_t</span> min_dist = abs_diff(len1, s2.size());</div>
-<div class="line"><a id="l00396" name="l00396"></a><span class="lineno">  396</span>            <span class="keywordtype">size_t</span> score =</div>
-<div class="line"><a id="l00397" name="l00397"></a><span class="lineno">  397</span>                len1 ? min_dist + <span class="keyword">static_cast&lt;</span>VecType<span class="keyword">&gt;</span>(distances[i] - <span class="keyword">static_cast&lt;</span>VecType<span class="keyword">&gt;</span>(min_dist))</div>
-<div class="line"><a id="l00398" name="l00398"></a><span class="lineno">  398</span>                     : s2.size();</div>
+<div class="line"><a id="l00396" name="l00396"></a><span class="lineno">  396</span>            <span class="keywordtype">size_t</span> score = len1 ? min_dist + <span class="keyword">static_cast&lt;</span><span class="keywordtype">size_t</span><span class="keyword">&gt;</span>(<span class="keyword">static_cast&lt;</span>VecType<span class="keyword">&gt;</span>(</div>
+<div class="line"><a id="l00397" name="l00397"></a><span class="lineno">  397</span>                                                 distances[i] - <span class="keyword">static_cast&lt;</span>VecType<span class="keyword">&gt;</span>(min_dist)))</div>
+<div class="line"><a id="l00398" name="l00398"></a><span class="lineno">  398</span>                                : s2.size();</div>
 <div class="line"><a id="l00399" name="l00399"></a><span class="lineno">  399</span>            scores[result_index] = (score &lt;= score_cutoff) ? score : score_cutoff + 1;</div>
 <div class="line"><a id="l00400" name="l00400"></a><span class="lineno">  400</span>            result_index++;</div>
 <div class="line"><a id="l00401" name="l00401"></a><span class="lineno">  401</span>        }</div>
