@@ -413,6 +413,22 @@ TEST_CASE("Levenshtein small band")
     }
 }
 
+TEST_CASE("Levenshtein small band with score_cutoff")
+{
+    /* Long strings with a small score_cutoff use levenshtein_hyrroe2003_small_band. Its first loop
+     * shifted by a negative amount for characters seen for the first time (only visible with
+     * -fsanitize=undefined) */
+    std::string s1 = "a" + std::string(98, 'x') + "b";
+    std::string s2 = "c" + std::string(98, 'x') + "d";
+    for (size_t i = 10; i < 90; i += 7)
+        s1[i] = static_cast<char>('k' + i % 9);
+
+    REQUIRE(levenshtein_distance(s1, s2) == 14);
+    REQUIRE(levenshtein_distance(s1, s2, {1, 1, 1}, 14) == 14);
+    REQUIRE(levenshtein_distance(s1, s2, {1, 1, 1}, 10) == 11);
+    REQUIRE(rapidfuzz::levenshtein_editops(s1, s2).size() == 14);
+}
+
 TEST_CASE("Levenshtein large band (python-Levenshtein issue 9)")
 {
     using namespace pythonLevenshteinIssue9;
