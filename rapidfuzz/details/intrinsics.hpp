@@ -205,9 +205,9 @@ struct UnrollImpl;
 template <typename T, T N, T Pos>
 struct UnrollImpl<T, N, Pos, false> {
     template <typename F>
-    static void call(F&& f)
+    static RAPIDFUZZ_FORCE_INLINE void call(F&& f)
     {
-        f(Pos);
+        RAPIDFUZZ_FORCE_INLINE_CALLS f(Pos);
         UnrollImpl<T, N - 1, Pos + 1>::call(std::forward<F>(f));
     }
 };
@@ -220,7 +220,7 @@ struct UnrollImpl<T, N, Pos, true> {
 };
 
 template <typename T, T N, class F>
-RAPIDFUZZ_CONSTEXPR_CXX14 void unroll(F&& f)
+RAPIDFUZZ_CONSTEXPR_CXX14 RAPIDFUZZ_FORCE_INLINE void unroll(F&& f)
 {
     UnrollImpl<T, N>::call(f);
 }
