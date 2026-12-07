@@ -144,31 +144,18 @@ void osa_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatternMatchV
         alignas(alignment) std::array<VecType, vec_width> distances;
         currDist.store(distances.data());
 
-        unroll<size_t, vec_width>([&](size_t i) {
-            size_t score = 0;
-            /* strings of length 0 are not handled correctly */
-            if (s1_lengths[result_index] == 0) {
-                score = s2.size();
-            }
-            /* calculate score under consideration of wraparounds in parallel counter */
-            else {
-                RAPIDFUZZ_IF_CONSTEXPR (std::numeric_limits<VecType>::max() <
-                                        std::numeric_limits<size_t>::max())
-                {
-                    size_t min_dist = abs_diff(s1_lengths[result_index], s2.size());
-                    size_t wraparound_score = static_cast<size_t>(std::numeric_limits<VecType>::max()) + 1;
-
-                    score = (min_dist / wraparound_score) * wraparound_score;
-                    VecType remainder = static_cast<VecType>(min_dist % wraparound_score);
-
-                    if (distances[i] < remainder) score += wraparound_score;
-                }
-
-                score += distances[i];
-            }
+        /* the counters store the distance modulo 2^bits. It lies in [min_dist, min_dist + len1] and len1
+         * always fits into VecType, so it can be restored from min_dist. Empty strings are not handled by the
+         * counters */
+        for (size_t i = 0; i < vec_width; ++i) {
+            size_t len1 = s1_lengths[result_index];
+            size_t min_dist = abs_diff(len1, s2.size());
+            size_t score = len1 ? min_dist + static_cast<size_t>(static_cast<VecType>(
+                                                 distances[i] - static_cast<VecType>(min_dist)))
+                                : s2.size();
             scores[result_index] = (score <= score_cutoff) ? score : score_cutoff + 1;
             result_index++;
-        });
+        }
     }
 }
 #endif
