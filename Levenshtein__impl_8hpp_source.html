@@ -416,7 +416,7 @@ $(function(){initNavTree('Levenshtein__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span>        <span class="keyword">alignas</span>(alignment) std::array&lt;VecType, vec_width&gt; currDist_;</div>
 <div class="line"><a id="l00350" name="l00350"></a><span class="lineno">  350</span>        unroll&lt;size_t, vec_width&gt;(</div>
 <div class="line"><a id="l00351" name="l00351"></a><span class="lineno">  351</span>            [&amp;](<span class="keywordtype">size_t</span> i) { currDist_[i] = <span class="keyword">static_cast&lt;</span>VecType<span class="keyword">&gt;</span>(s1_lengths[result_index + i]); });</div>
-<div class="line"><a id="l00352" name="l00352"></a><span class="lineno">  352</span>        native_simd&lt;VecType&gt; currDist(<span class="keyword">reinterpret_cast&lt;</span>uint64_t*<span class="keyword">&gt;</span>(currDist_.data()));</div>
+<div class="line"><a id="l00352" name="l00352"></a><span class="lineno">  352</span>        native_simd&lt;VecType&gt; currDist(currDist_.data());</div>
 <div class="line"><a id="l00353" name="l00353"></a><span class="lineno">  353</span>        <span class="comment">/* mask used when computing D[m,j] in the paper 10^(m-1) */</span></div>
 <div class="line"><a id="l00354" name="l00354"></a><span class="lineno">  354</span>        <span class="keyword">alignas</span>(alignment) std::array&lt;VecType, vec_width&gt; mask_;</div>
 <div class="line"><a id="l00355" name="l00355"></a><span class="lineno">  355</span>        unroll&lt;size_t, vec_width&gt;([&amp;](<span class="keywordtype">size_t</span> i) {</div>
@@ -425,7 +425,7 @@ $(function(){initNavTree('Levenshtein__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>            <span class="keywordflow">else</span></div>
 <div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span>                mask_[i] = <span class="keyword">static_cast&lt;</span>VecType<span class="keyword">&gt;</span>(UINT64_C(1) &lt;&lt; (s1_lengths[result_index + i] - 1));</div>
 <div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span>        });</div>
-<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>        native_simd&lt;VecType&gt; mask(<span class="keyword">reinterpret_cast&lt;</span>uint64_t*<span class="keyword">&gt;</span>(mask_.data()));</div>
+<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>        native_simd&lt;VecType&gt; mask(mask_.data());</div>
 <div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span> </div>
 <div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span>        <span class="keywordflow">for</span> (<span class="keyword">const</span> <span class="keyword">auto</span>&amp; ch : s2) {</div>
 <div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>            <span class="comment">/* Step 1: Computing D0 */</span></div>
