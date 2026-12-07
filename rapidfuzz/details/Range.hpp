@@ -76,8 +76,8 @@ template <typename Iter>
 class Range {
     Iter _first;
     Iter _last;
-    // todo we might not want to cache the size for iterators
-    // that can can retrieve the size in O(1) time
+    // todo: we might not want to cache the size for iterators
+    // that can retrieve the size in O(1) time
     size_t _size;
 
 public:
