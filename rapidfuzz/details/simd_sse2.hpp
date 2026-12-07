@@ -3,7 +3,9 @@
 #pragma once
 
 #include <array>
+#include <bitset>
 #include <emmintrin.h>
+#include <limits>
 #include <ostream>
 #include <rapidfuzz/details/intrinsics.hpp>
 #include <stdint.h>
