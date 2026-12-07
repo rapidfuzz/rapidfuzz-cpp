@@ -508,10 +508,6 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     // expensive for 8 / 16 bit since it has to be emulated maybe there is a better solution
     bounds.boundMaskSize = sllv(one, boundSizes << 1) - one;
     bounds.boundMask = sllv(one, boundSizes + one) - one;
-
-    bounds.maxBound = (s2.size() > maxLen) ? s2.size() : maxLen;
-    bounds.maxBound /= 2;
-    if (bounds.maxBound > 0) bounds.maxBound--;
 #    else
     alignas(alignment) std::array<VecType, vec_width> boundMaskSize_;
     alignas(alignment) std::array<VecType, vec_width> boundMask_;
@@ -520,8 +516,6 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     for (size_t i = 0; i < vec_width; ++i) {
         size_t Bound = jaro_bounds(static_cast<size_t>(s1_lengths[i]), s2.size());
 
-        if (Bound > bounds.maxBound) bounds.maxBound = Bound;
-
         boundMaskSize_[i] = bit_mask_lsb<VecType>(2 * Bound);
         boundMask_[i] = bit_mask_lsb<VecType>(Bound + 1);
     }
@@ -529,6 +523,8 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     bounds.boundMaskSize = native_simd<VecType>(boundMaskSize_.data());
     bounds.boundMask = native_simd<VecType>(boundMask_.data());
 #    endif
+
+    bounds.maxBound = jaro_bounds(static_cast<size_t>(maxLen), s2.size());
 
     size_t lastRelevantChar = static_cast<size_t>(maxLen) + bounds.maxBound;
     if (s2.size() > lastRelevantChar) s2.remove_suffix(s2.size() - lastRelevantChar);
