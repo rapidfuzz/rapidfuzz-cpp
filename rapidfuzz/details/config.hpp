@@ -30,3 +30,20 @@
 #else
 #    define RAPIDFUZZ_CONSTEXPR_CXX14 inline
 #endif
+
+/* MSVC does not inline unroll in hot loops: it calls a function for every character and keeps the
+ * interleaved vectors in memory. RAPIDFUZZ_FORCE_INLINE forces the helpers inline and
+ * RAPIDFUZZ_FORCE_INLINE_CALLS the calls to the lambdas passed to them (accepted in C++14 and C++17 since
+ * MSVC 19.37). GCC and Clang are left alone, since forcing it there makes some loops slower.
+ * Only for functions that are already inline; place it after inline or constexpr */
+#if defined(_MSC_VER) && !defined(__clang__)
+#    define RAPIDFUZZ_FORCE_INLINE __forceinline
+#else
+#    define RAPIDFUZZ_FORCE_INLINE
+#endif
+
+#if defined(_MSC_VER) && !defined(__clang__) && _MSC_VER >= 1937
+#    define RAPIDFUZZ_FORCE_INLINE_CALLS [[msvc::forceinline_calls]]
+#else
+#    define RAPIDFUZZ_FORCE_INLINE_CALLS
+#endif

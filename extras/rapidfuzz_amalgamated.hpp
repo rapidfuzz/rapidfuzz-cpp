@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-07 20:20:19.000378
+//  Generated: 2026-12-07 21:59:03.774633
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -457,6 +457,23 @@ private:
 #    define RAPIDFUZZ_CONSTEXPR_CXX14 constexpr
 #else
 #    define RAPIDFUZZ_CONSTEXPR_CXX14 inline
+#endif
+
+/* MSVC does not inline unroll in hot loops: it calls a function for every character and keeps the
+ * interleaved vectors in memory. RAPIDFUZZ_FORCE_INLINE forces the helpers inline and
+ * RAPIDFUZZ_FORCE_INLINE_CALLS the calls to the lambdas passed to them (accepted in C++14 and C++17 since
+ * MSVC 19.37). GCC and Clang are left alone, since forcing it there makes some loops slower.
+ * Only for functions that are already inline; place it after inline or constexpr */
+#if defined(_MSC_VER) && !defined(__clang__)
+#    define RAPIDFUZZ_FORCE_INLINE __forceinline
+#else
+#    define RAPIDFUZZ_FORCE_INLINE
+#endif
+
+#if defined(_MSC_VER) && !defined(__clang__) && _MSC_VER >= 1937
+#    define RAPIDFUZZ_FORCE_INLINE_CALLS [[msvc::forceinline_calls]]
+#else
+#    define RAPIDFUZZ_FORCE_INLINE_CALLS
 #endif
 
 #include <stddef.h>
@@ -1617,9 +1634,9 @@ struct UnrollImpl;
 template <typename T, T N, T Pos>
 struct UnrollImpl<T, N, Pos, false> {
     template <typename F>
-    static void call(F&& f)
+    static RAPIDFUZZ_FORCE_INLINE void call(F&& f)
     {
-        f(Pos);
+        RAPIDFUZZ_FORCE_INLINE_CALLS f(Pos);
         UnrollImpl<T, N - 1, Pos + 1>::call(std::forward<F>(f));
     }
 };
@@ -1632,7 +1649,7 @@ struct UnrollImpl<T, N, Pos, true> {
 };
 
 template <typename T, T N, class F>
-RAPIDFUZZ_CONSTEXPR_CXX14 void unroll(F&& f)
+RAPIDFUZZ_CONSTEXPR_CXX14 RAPIDFUZZ_FORCE_INLINE void unroll(F&& f)
 {
     UnrollImpl<T, N>::call(f);
 }
