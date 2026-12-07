@@ -132,8 +132,11 @@ static void BM_LCS_SIMD(benchmark::State& state)
         for (const auto& str1 : seq1)
             scorer.insert(str1);
 
-        for (const auto& str2 : seq2)
-            scorer.similarity(&results[0], results.size(), str2);
+        for (const auto& str2 : seq2) {
+            size_t score_cutoff = 0;
+            benchmark::DoNotOptimize(score_cutoff);
+            scorer.similarity(&results[0], results.size(), str2, score_cutoff);
+        }
 
         num += seq1.size() * seq2.size();
     }
