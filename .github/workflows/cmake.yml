@@ -36,6 +36,8 @@ jobs:
           fuzzing/fuzz_indel_editops -max_total_time=30
           fuzzing/fuzz_osa_distance -max_total_time=30
           fuzzing/fuzz_damerau_levenshtein_distance -max_total_time=30
+          fuzzing/fuzz_jaro_similarity -max_total_time=30
+          fuzzing/fuzz_partial_ratio -max_total_time=30
 
   build_linux_clang_32:
     runs-on: ubuntu-latest
@@ -75,6 +77,8 @@ jobs:
           fuzzing/fuzz_indel_editops -max_total_time=30
           fuzzing/fuzz_osa_distance -max_total_time=30
           fuzzing/fuzz_damerau_levenshtein_distance -max_total_time=30
+          fuzzing/fuzz_jaro_similarity -max_total_time=30
+          fuzzing/fuzz_partial_ratio -max_total_time=30
 
   build_linux_gcc:
     runs-on: ubuntu-latest
