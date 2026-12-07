@@ -1,5 +1,10 @@
 ## Changelog
 
+## [3.4.0] -
+### Fixed
+- fixed negative shift in levenshtein causing undefined behavior
+- fixed strict aliasing in simd vectors
+
 ## [3.3.5] - 2026-11-26
 ### Fixed
 - fixed some issues with score cutoff calculation for Jaro/JaroWinkler
