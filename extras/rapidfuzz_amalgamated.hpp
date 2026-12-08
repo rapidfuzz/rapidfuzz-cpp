@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-08 02:34:29.808412
+//  Generated: 2026-12-08 02:47:26.106089
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -5810,13 +5810,16 @@ template <typename CharT>
 static inline uint64_t jaro_get_word(const BlockPatternMatchVector& PM, CharT T_j, size_t word,
                                      size_t& row_word, const uint64_t*& PM_row)
 {
-    RAPIDFUZZ_IF_CONSTEXPR (BlockPatternMatchVector::extended_ascii_only<CharT>()) return PM.get(word, T_j);
-
-    if (word != row_word && word % BlockPatternMatchVector::group_size == 0) {
-        PM_row = PM.get_row(word, T_j);
-        row_word = word;
+    RAPIDFUZZ_IF_CONSTEXPR (BlockPatternMatchVector::extended_ascii_only<CharT>()) {
+        return PM.get(word, T_j);
     }
-    return PM_row[word - row_word];
+    else {
+        if (word != row_word && word % BlockPatternMatchVector::group_size == 0) {
+            PM_row = PM.get_row(word, T_j);
+            row_word = word;
+        }
+        return PM_row[word - row_word];
+    }
 }
 
 template <typename CharT>

@@ -140,13 +140,16 @@ template <typename CharT>
 static inline uint64_t jaro_get_word(const BlockPatternMatchVector& PM, CharT T_j, size_t word,
                                      size_t& row_word, const uint64_t*& PM_row)
 {
-    RAPIDFUZZ_IF_CONSTEXPR (BlockPatternMatchVector::extended_ascii_only<CharT>()) return PM.get(word, T_j);
-
-    if (word != row_word && word % BlockPatternMatchVector::group_size == 0) {
-        PM_row = PM.get_row(word, T_j);
-        row_word = word;
+    RAPIDFUZZ_IF_CONSTEXPR (BlockPatternMatchVector::extended_ascii_only<CharT>()) {
+        return PM.get(word, T_j);
     }
-    return PM_row[word - row_word];
+    else {
+        if (word != row_word && word % BlockPatternMatchVector::group_size == 0) {
+            PM_row = PM.get_row(word, T_j);
+            row_word = word;
+        }
+        return PM_row[word - row_word];
+    }
 }
 
 template <typename CharT>
