@@ -7,6 +7,7 @@
 
 ### Performance
 - improve performance for non char string types
+- added simd backend for arm neon
 
 ## [3.3.5] - 2026-11-26
 ### Fixed
