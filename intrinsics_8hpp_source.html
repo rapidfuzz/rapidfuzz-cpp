@@ -288,9 +288,9 @@ $(function(){initNavTree('intrinsics_8hpp_source.html','',''); });
 <div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T, T N, T Pos&gt;</div>
 <div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span><span class="keyword">struct </span>UnrollImpl&lt;T, N, Pos, false&gt; {</div>
 <div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> F&gt;</div>
-<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> call(F&amp;&amp; f)</div>
+<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>    <span class="keyword">static</span> RAPIDFUZZ_FORCE_INLINE <span class="keywordtype">void</span> call(F&amp;&amp; f)</div>
 <div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>    {</div>
-<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span>        f(Pos);</div>
+<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span>        RAPIDFUZZ_FORCE_INLINE_CALLS f(Pos);</div>
 <div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span>        UnrollImpl&lt;T, N - 1, Pos + 1&gt;::call(std::forward&lt;F&gt;(f));</div>
 <div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span>    }</div>
 <div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span>};</div>
@@ -303,7 +303,7 @@ $(function(){initNavTree('intrinsics_8hpp_source.html','',''); });
 <div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span>};</div>
 <div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span> </div>
 <div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T, T N, <span class="keyword">class</span> F&gt;</div>
-<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span>RAPIDFUZZ_CONSTEXPR_CXX14 <span class="keywordtype">void</span> unroll(F&amp;&amp; f)</div>
+<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span>RAPIDFUZZ_CONSTEXPR_CXX14 RAPIDFUZZ_FORCE_INLINE <span class="keywordtype">void</span> unroll(F&amp;&amp; f)</div>
 <div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span>{</div>
 <div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>    UnrollImpl&lt;T, N&gt;::call(f);</div>
 <div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span>}</div>
