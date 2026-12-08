@@ -4,7 +4,6 @@
 #pragma once
 
 #include <algorithm>
-#include <utility>
 #include <cassert>
 #include <cstddef>
 #include <iterator>
@@ -13,6 +12,7 @@
 #include <stdexcept>
 #include <stdint.h>
 #include <sys/types.h>
+#include <utility>
 #include <vector>
 
 #include <rapidfuzz/details/type_traits.hpp>

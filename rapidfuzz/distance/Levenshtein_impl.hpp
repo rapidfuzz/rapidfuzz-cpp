@@ -362,10 +362,7 @@ void levenshtein_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatte
 
         for (const auto& ch : s2) {
             /* Step 1: Computing D0 */
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, ch); });
-
-            native_simd<VecType> X(stored.data());
+            native_simd<VecType> X(block.get_row(cur_vec, ch));
             auto D0 = (((X & VP) + VP) ^ VP) | X | VN;
 
             /* Step 2: Computing HP and HN */
@@ -407,6 +404,9 @@ template <typename InputIt1, typename InputIt2>
 size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, const Range<InputIt1>& s1,
                                          const Range<InputIt2>& s2, size_t max)
 {
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
     /* VP is set to 1^m. */
     uint64_t VP = ~UINT64_C(0) << (64 - max - 1);
     uint64_t VN = 0;
@@ -433,9 +433,14 @@ size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, cons
                 size_t word = static_cast<size_t>(start_pos) / 64;
                 size_t word_pos = static_cast<size_t>(start_pos) % 64;
 
-                PM_j = PM.get(word, s2[i]) >> word_pos;
+                const uint64_t* PM_row = PM.get_row(word, s2[i]);
+                PM_j = PM_row[0] >> word_pos;
 
-                if (word + 1 < words && word_pos != 0) PM_j |= PM.get(word + 1, s2[i]) << (64 - word_pos);
+                if (word + 1 < words && word_pos != 0) {
+                    bool same_row =
+                        extended_ascii_only || (word + 1) % BlockPatternMatchVector::group_size != 0;
+                    PM_j |= (same_row ? PM_row[1] : PM.get(word + 1, s2[i])) << (64 - word_pos);
+                }
             }
             uint64_t X = PM_j;
             uint64_t D0 = (((X & VP) + VP) ^ VP) | X | VN;
@@ -465,9 +470,13 @@ size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, cons
             size_t word = static_cast<size_t>(start_pos) / 64;
             size_t word_pos = static_cast<size_t>(start_pos) % 64;
 
-            PM_j = PM.get(word, s2[i]) >> word_pos;
+            const uint64_t* PM_row = PM.get_row(word, s2[i]);
+            PM_j = PM_row[0] >> word_pos;
 
-            if (word + 1 < words && word_pos != 0) PM_j |= PM.get(word + 1, s2[i]) << (64 - word_pos);
+            if (word + 1 < words && word_pos != 0) {
+                bool same_row = extended_ascii_only || (word + 1) % BlockPatternMatchVector::group_size != 0;
+                PM_j |= (same_row ? PM_row[1] : PM.get(word + 1, s2[i])) << (64 - word_pos);
+            }
         }
         uint64_t X = PM_j;
         uint64_t D0 = (((X & VP) + VP) ^ VP) | X | VN;
@@ -492,8 +501,8 @@ size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, cons
 }
 
 template <bool RecordMatrix, typename InputIt1, typename InputIt2>
-auto levenshtein_hyrroe2003_small_band(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
-                                       size_t max) -> LevenshteinResult<RecordMatrix, false>
+auto levenshtein_hyrroe2003_small_band(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max)
+    -> LevenshteinResult<RecordMatrix, false>
 {
     assert(max <= s1.size());
     assert(max <= s2.size());
@@ -634,6 +643,9 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
                                   size_t stop_row = std::numeric_limits<size_t>::max())
     -> LevenshteinResult<RecordMatrix, RecordBitRow>
 {
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
     LevenshteinResult<RecordMatrix, RecordBitRow> res;
     if (max < abs_diff(s1.size(), s2.size())) {
         res.dist = max + 1;
@@ -686,9 +698,8 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
             res_.VN.set_offset(row, static_cast<ptrdiff_t>(first_block * word_size));
         }
 
-        auto advance_block = [&](size_t word) {
+        auto advance_block = [&](size_t word, uint64_t PM_j) {
             /* Step 1: Computing D0 */
-            uint64_t PM_j = PM.get(word, *iter_s2);
             uint64_t VN = vecs[word].VN;
             uint64_t VP = vecs[word].VP;
 
@@ -731,9 +742,15 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
             return (word + 1) * word_size - 1;
         };
 
+        /* 1 byte characters fetch the row once, others reload it at the start of each group */
+        const uint64_t* PM_row = extended_ascii_only ? PM.get_row(0, *iter_s2) + first_block : nullptr;
         for (size_t word = first_block; word <= last_block /* - 1*/; word++) {
+            if (!extended_ascii_only &&
+                (word == first_block || word % BlockPatternMatchVector::group_size == 0))
+                PM_row = PM.get_row(word, *iter_s2);
             /* Step 3: Computing the value D[m,j] */
-            scores[word] = static_cast<size_t>(static_cast<ptrdiff_t>(scores[word]) + advance_block(word));
+            scores[word] =
+                static_cast<size_t>(static_cast<ptrdiff_t>(scores[word]) + advance_block(word, *PM_row++));
         }
 
         max = static_cast<size_t>(
@@ -761,8 +778,9 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
                 scores[last_block] = scores[last_block - 1] + chars_in_block -
                                      opt_static_cast<size_t>(HP_carry) + opt_static_cast<size_t>(HN_carry);
                 // todo probably wrong types
-                scores[last_block] = static_cast<size_t>(static_cast<ptrdiff_t>(scores[last_block]) +
-                                                         advance_block(last_block));
+                scores[last_block] =
+                    static_cast<size_t>(static_cast<ptrdiff_t>(scores[last_block]) +
+                                        advance_block(last_block, PM.get(last_block, *iter_s2)));
             }
         }
 

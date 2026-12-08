@@ -149,7 +149,6 @@ void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const
     using namespace simd_sse2;
 #    endif
     auto score_iter = scores.begin();
-    static constexpr size_t alignment = native_simd<VecType>::alignment;
     static constexpr size_t vecs = native_simd<uint64_t>::size;
     assert(block.size() % vecs == 0);
 
@@ -162,10 +161,7 @@ void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const
 
         for (const auto& ch : s2) {
             unroll<size_t, interleaveCount>([&](size_t j) {
-                alignas(32) std::array<uint64_t, vecs> stored;
-                unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + j * vecs + i, ch); });
-
-                native_simd<VecType> Matches(stored.data());
+                native_simd<VecType> Matches(block.get_row(cur_vec + j * vecs, ch));
                 native_simd<VecType> u = S[j] & Matches;
                 S[j] = (S[j] + u) | (S[j] - u);
             });
@@ -184,10 +180,7 @@ void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const
         native_simd<VecType> S = static_cast<VecType>(-1);
 
         for (const auto& ch : s2) {
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, ch); });
-
-            native_simd<VecType> Matches(stored.data());
+            native_simd<VecType> Matches(block.get_row(cur_vec, ch));
             native_simd<VecType> u = S & Matches;
             S = (S + u) | (S - u);
         }
@@ -203,9 +196,13 @@ void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const
 #endif
 
 template <size_t N, bool RecordMatrix, typename PMV, typename InputIt1, typename InputIt2>
-auto lcs_unroll(const PMV& block, const Range<InputIt1>&, const Range<InputIt2>& s2,
-                size_t score_cutoff = 0) -> LCSseqResult<RecordMatrix>
+auto lcs_unroll(const PMV& block, const Range<InputIt1>&, const Range<InputIt2>& s2, size_t score_cutoff = 0)
+    -> LCSseqResult<RecordMatrix>
 {
+    static constexpr size_t group_size = PMV::group_size;
+    static constexpr bool extended_ascii_only = PMV::template extended_ascii_only<iter_value_t<InputIt2>>();
+    static constexpr size_t row_count = (N + group_size - 1) / group_size;
+
     uint64_t S[N];
     unroll<size_t, N>([&](size_t i) { S[i] = ~UINT64_C(0); });
 
@@ -218,12 +215,17 @@ auto lcs_unroll(const PMV& block, const Range<InputIt1>&, const Range<InputIt2>&
     auto iter_s2 = s2.begin();
     for (size_t i = 0; i < s2.size(); ++i) {
         uint64_t carry = 0;
+        /* 1 byte characters are read using get, which allows GCC to fold the row offset into the loads */
+        const uint64_t* PM_rows[row_count] = {};
+        unroll<size_t, extended_ascii_only ? 0 : row_count>(
+            [&](size_t row) { PM_rows[row] = block.get_row(row * group_size, *iter_s2); });
 
         static constexpr size_t unroll_factor = 3;
         for (unsigned int j = 0; j < N / unroll_factor; ++j) {
             unroll<size_t, unroll_factor>([&](size_t word_) {
                 size_t word = word_ + j * unroll_factor;
-                uint64_t Matches = block.get(word, *iter_s2);
+                uint64_t Matches = extended_ascii_only ? block.get(word, *iter_s2)
+                                                       : PM_rows[word / group_size][word % group_size];
                 uint64_t u = S[word] & Matches;
                 uint64_t x = addc64(S[word], u, carry, &carry);
                 S[word] = x | (S[word] - u);
@@ -237,7 +239,8 @@ auto lcs_unroll(const PMV& block, const Range<InputIt1>&, const Range<InputIt2>&
 
         unroll<size_t, N % unroll_factor>([&](size_t word_) {
             size_t word = word_ + N / unroll_factor * unroll_factor;
-            uint64_t Matches = block.get(word, *iter_s2);
+            uint64_t Matches = extended_ascii_only ? block.get(word, *iter_s2)
+                                                   : PM_rows[word / group_size][word % group_size];
             uint64_t u = S[word] & Matches;
             uint64_t x = addc64(S[word], u, carry, &carry);
             S[word] = x | (S[word] - u);
@@ -300,18 +303,25 @@ auto lcs_blockwise(const PMV& PM, const Range<InputIt1>& s1, const Range<InputIt
             res_.S.set_offset(row, static_cast<ptrdiff_t>(first_block * word_size));
         }
 
-        for (size_t word = first_block; word < last_block; ++word) {
-            const uint64_t Matches = PM.get(word, *iter_s2);
-            uint64_t Stemp = S[word];
+        for (size_t word = first_block; word < last_block;) {
+            const uint64_t* PM_row = PM.get_row(word, *iter_s2);
+            size_t group_end = last_block;
+            RAPIDFUZZ_IF_CONSTEXPR (!PMV::template extended_ascii_only<iter_value_t<InputIt2>>())
+                group_end = std::min(last_block, (word / PMV::group_size + 1) * PMV::group_size);
 
-            uint64_t u = Stemp & Matches;
+            for (; word < group_end; ++word) {
+                const uint64_t Matches = *PM_row++;
+                uint64_t Stemp = S[word];
 
-            uint64_t x = addc64(Stemp, u, carry, &carry);
-            S[word] = x | (Stemp - u);
+                uint64_t u = Stemp & Matches;
 
-            RAPIDFUZZ_IF_CONSTEXPR (RecordMatrix) {
-                auto& res_ = getMatrixRef(res);
-                res_.S[row][word - first_block] = S[word];
+                uint64_t x = addc64(Stemp, u, carry, &carry);
+                S[word] = x | (Stemp - u);
+
+                RAPIDFUZZ_IF_CONSTEXPR (RecordMatrix) {
+                    auto& res_ = getMatrixRef(res);
+                    res_.S[row][word - first_block] = S[word];
+                }
             }
         }
 

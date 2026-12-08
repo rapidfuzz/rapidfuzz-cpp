@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-07 00:35:44.738164
+//  Generated: 2026-12-08 02:34:29.808412
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1944,7 +1944,9 @@ SplittedSentenceView<InputIt> sorted_split(InputIt first, InputIt last)
 #        define RAPIDFUZZ_LTO_HACK 0
 
 #        include <array>
+#        include <bitset>
 #        include <immintrin.h>
+#        include <limits>
 #        include <ostream>
 #        include <stdint.h>
 
@@ -2588,7 +2590,9 @@ static inline native_simd<uint64_t> sllv(const native_simd<uint64_t>& a,
 #        define RAPIDFUZZ_LTO_HACK 1
 
 #        include <array>
+#        include <bitset>
 #        include <emmintrin.h>
+#        include <limits>
 #        include <ostream>
 #        include <stdint.h>
 
@@ -4285,6 +4289,8 @@ CachedHamming(InputIt1 first1, InputIt1 last1, bool pad_ = true) -> CachedHammin
 #include <array>
 #include <stdint.h>
 #include <stdio.h>
+#include <type_traits>
+#include <vector>
 
 namespace rapidfuzz {
 namespace detail {
@@ -4297,6 +4303,12 @@ struct BitvectorHashmap {
     uint64_t get(CharT key) const noexcept
     {
         return m_map[lookup(static_cast<uint64_t>(key))].value;
+    }
+
+    template <typename CharT>
+    const uint64_t* get_ptr(CharT key) const noexcept
+    {
+        return &m_map[lookup(static_cast<uint64_t>(key))].value;
     }
 
     template <typename CharT>
@@ -4388,6 +4400,34 @@ struct PatternMatchVector {
         return get(key);
     }
 
+    static constexpr size_t group_size = 1;
+
+    /**
+     * all values of 1 byte character types are stored in the extended ascii table. They never require a
+     * hashmap lookup and a pointer returned by get_row is valid for all following blocks
+     */
+    template <typename CharT>
+    static constexpr bool extended_ascii_only() noexcept
+    {
+        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
+    }
+
+    template <typename CharT>
+    const uint64_t* get_row(size_t block, CharT key) const noexcept
+    {
+        assert(block == 0);
+        (void)block;
+        if (key >= 0 && key <= 255)
+            return &m_extendedAscii[static_cast<uint8_t>(key)];
+        else
+            return m_map.get_ptr(key);
+    }
+
+    const uint64_t* get_row(size_t block, char key) const noexcept
+    {
+        return get_row(block, static_cast<uint8_t>(key));
+    }
+
     void insert_mask(char key, uint64_t mask) noexcept
     {
         /** treat char as value between 0 and 127 for performance reasons */
@@ -4409,21 +4449,34 @@ private:
 };
 
 struct BlockPatternMatchVector {
+    /**
+     * characters outside of 0-255 are stored per group of group_size consecutive blocks:
+     * a hashmap maps the character to a row holding its bitvectors for all blocks of the group.
+     * The simd kernels load a whole simd vector of blocks from a single row, so group_size has to be a
+     * multiple of the number of 64 bit words in a simd vector (4 for AVX2).
+     */
+    static constexpr size_t group_size = 4;
+
+    /**
+     * all values of 1 byte character types are stored in the extended ascii table. They never require a
+     * hashmap lookup and a pointer returned by get_row is valid for all following blocks
+     */
+    template <typename CharT>
+    static constexpr bool extended_ascii_only() noexcept
+    {
+        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
+    }
+
     BlockPatternMatchVector() = delete;
 
     BlockPatternMatchVector(size_t str_len)
-        : m_block_count(ceil_div(str_len, 64)), m_map(nullptr), m_extendedAscii(256, m_block_count, 0)
+        : m_block_count(ceil_div(str_len, 64)), m_extendedAscii(256, m_block_count, 0)
     {}
 
     template <typename InputIt>
     BlockPatternMatchVector(const Range<InputIt>& s) : BlockPatternMatchVector(s.size())
     {
         insert(s);
-    }
-
-    ~BlockPatternMatchVector()
-    {
-        delete[] m_map;
     }
 
     size_t size() const noexcept
@@ -4463,8 +4516,8 @@ struct BlockPatternMatchVector {
         if (key >= 0 && key <= 255)
             m_extendedAscii[static_cast<uint8_t>(key)][block] |= mask;
         else {
-            if (!m_map) m_map = new BitvectorHashmap[m_block_count];
-            m_map[block][key] |= mask;
+            if (m_groups.empty()) m_groups.resize(ceil_div(m_block_count, group_size));
+            m_groups[block / group_size].insert_mask(static_cast<uint64_t>(key), block % group_size, mask);
         }
     }
 
@@ -4478,20 +4531,91 @@ struct BlockPatternMatchVector {
     {
         if (key >= 0 && key <= 255)
             return m_extendedAscii[static_cast<uint8_t>(key)][block];
-        else if (m_map)
-            return m_map[block].get(key);
         else
-            return 0;
+            return group_row(block, key)[block % group_size];
     }
 
-    uint64_t get(size_t block, char ch) const noexcept
+    uint64_t get(size_t block, char key) const noexcept
     {
-        return get(block, static_cast<uint8_t>(ch));
+        return get(block, static_cast<uint8_t>(key));
+    }
+
+    /**
+     * returns a pointer p with p[i] == get(block + i, key) for all blocks block + i in the group of block
+     */
+    template <typename CharT>
+    const uint64_t* get_row(size_t block, CharT key) const noexcept
+    {
+        if (key >= 0 && key <= 255)
+            return &m_extendedAscii[static_cast<uint8_t>(key)][block];
+        else
+            return group_row(block, key) + block % group_size;
+    }
+
+    const uint64_t* get_row(size_t block, char key) const noexcept
+    {
+        return get_row(block, static_cast<uint8_t>(key));
     }
 
 private:
+    static const uint64_t* zero_row() noexcept
+    {
+        static const uint64_t zeros[group_size] = {};
+        return zeros;
+    }
+
+    struct Group {
+        static constexpr size_t slot_count = 128 * group_size;
+
+        struct Slot {
+            uint64_t key;
+            size_t row; /* index of the row + 1, 0 marks an empty slot */
+        };
+
+        Group() : m_slots()
+        {}
+
+        size_t lookup(uint64_t key) const noexcept
+        {
+            size_t i = key % slot_count;
+            uint64_t perturb = key;
+            while (m_slots[i].row && m_slots[i].key != key) {
+                i = (i * 5 + perturb + 1) % slot_count;
+                perturb >>= 5;
+            }
+            return i;
+        }
+
+        const uint64_t* row(uint64_t key) const noexcept
+        {
+            const Slot& slot = m_slots[lookup(key)];
+            return slot.row ? &m_rows[(slot.row - 1) * group_size] : zero_row();
+        }
+
+        void insert_mask(uint64_t key, size_t pos, uint64_t mask)
+        {
+            Slot& slot = m_slots[lookup(key)];
+            if (!slot.row) {
+                slot.key = key;
+                m_rows.resize(m_rows.size() + group_size, 0);
+                slot.row = m_rows.size() / group_size;
+            }
+            m_rows[(slot.row - 1) * group_size + pos] |= mask;
+        }
+
+        std::array<Slot, slot_count> m_slots;
+        std::vector<uint64_t> m_rows;
+    };
+
+    template <typename CharT>
+    const uint64_t* group_row(size_t block, CharT key) const noexcept
+    {
+        if (m_groups.empty()) return zero_row();
+        return m_groups[block / group_size].row(static_cast<uint64_t>(key));
+    }
+
     size_t m_block_count;
-    BitvectorHashmap* m_map;
+    std::vector<Group> m_groups;
     BitMatrix<uint64_t> m_extendedAscii;
 };
 
@@ -4639,7 +4763,6 @@ void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const
     using namespace simd_sse2;
 #    endif
     auto score_iter = scores.begin();
-    static constexpr size_t alignment = native_simd<VecType>::alignment;
     static constexpr size_t vecs = native_simd<uint64_t>::size;
     assert(block.size() % vecs == 0);
 
@@ -4652,10 +4775,7 @@ void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const
 
         for (const auto& ch : s2) {
             unroll<size_t, interleaveCount>([&](size_t j) {
-                alignas(32) std::array<uint64_t, vecs> stored;
-                unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + j * vecs + i, ch); });
-
-                native_simd<VecType> Matches(stored.data());
+                native_simd<VecType> Matches(block.get_row(cur_vec + j * vecs, ch));
                 native_simd<VecType> u = S[j] & Matches;
                 S[j] = (S[j] + u) | (S[j] - u);
             });
@@ -4674,10 +4794,7 @@ void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const
         native_simd<VecType> S = static_cast<VecType>(-1);
 
         for (const auto& ch : s2) {
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, ch); });
-
-            native_simd<VecType> Matches(stored.data());
+            native_simd<VecType> Matches(block.get_row(cur_vec, ch));
             native_simd<VecType> u = S & Matches;
             S = (S + u) | (S - u);
         }
@@ -4696,6 +4813,10 @@ template <size_t N, bool RecordMatrix, typename PMV, typename InputIt1, typename
 auto lcs_unroll(const PMV& block, const Range<InputIt1>&, const Range<InputIt2>& s2, size_t score_cutoff = 0)
     -> LCSseqResult<RecordMatrix>
 {
+    static constexpr size_t group_size = PMV::group_size;
+    static constexpr bool extended_ascii_only = PMV::template extended_ascii_only<iter_value_t<InputIt2>>();
+    static constexpr size_t row_count = (N + group_size - 1) / group_size;
+
     uint64_t S[N];
     unroll<size_t, N>([&](size_t i) { S[i] = ~UINT64_C(0); });
 
@@ -4708,12 +4829,17 @@ auto lcs_unroll(const PMV& block, const Range<InputIt1>&, const Range<InputIt2>&
     auto iter_s2 = s2.begin();
     for (size_t i = 0; i < s2.size(); ++i) {
         uint64_t carry = 0;
+        /* 1 byte characters are read using get, which allows GCC to fold the row offset into the loads */
+        const uint64_t* PM_rows[row_count] = {};
+        unroll<size_t, extended_ascii_only ? 0 : row_count>(
+            [&](size_t row) { PM_rows[row] = block.get_row(row * group_size, *iter_s2); });
 
         static constexpr size_t unroll_factor = 3;
         for (unsigned int j = 0; j < N / unroll_factor; ++j) {
             unroll<size_t, unroll_factor>([&](size_t word_) {
                 size_t word = word_ + j * unroll_factor;
-                uint64_t Matches = block.get(word, *iter_s2);
+                uint64_t Matches = extended_ascii_only ? block.get(word, *iter_s2)
+                                                       : PM_rows[word / group_size][word % group_size];
                 uint64_t u = S[word] & Matches;
                 uint64_t x = addc64(S[word], u, carry, &carry);
                 S[word] = x | (S[word] - u);
@@ -4727,7 +4853,8 @@ auto lcs_unroll(const PMV& block, const Range<InputIt1>&, const Range<InputIt2>&
 
         unroll<size_t, N % unroll_factor>([&](size_t word_) {
             size_t word = word_ + N / unroll_factor * unroll_factor;
-            uint64_t Matches = block.get(word, *iter_s2);
+            uint64_t Matches = extended_ascii_only ? block.get(word, *iter_s2)
+                                                   : PM_rows[word / group_size][word % group_size];
             uint64_t u = S[word] & Matches;
             uint64_t x = addc64(S[word], u, carry, &carry);
             S[word] = x | (S[word] - u);
@@ -4790,18 +4917,25 @@ auto lcs_blockwise(const PMV& PM, const Range<InputIt1>& s1, const Range<InputIt
             res_.S.set_offset(row, static_cast<ptrdiff_t>(first_block * word_size));
         }
 
-        for (size_t word = first_block; word < last_block; ++word) {
-            const uint64_t Matches = PM.get(word, *iter_s2);
-            uint64_t Stemp = S[word];
+        for (size_t word = first_block; word < last_block;) {
+            const uint64_t* PM_row = PM.get_row(word, *iter_s2);
+            size_t group_end = last_block;
+            RAPIDFUZZ_IF_CONSTEXPR (!PMV::template extended_ascii_only<iter_value_t<InputIt2>>())
+                group_end = std::min(last_block, (word / PMV::group_size + 1) * PMV::group_size);
 
-            uint64_t u = Stemp & Matches;
+            for (; word < group_end; ++word) {
+                const uint64_t Matches = *PM_row++;
+                uint64_t Stemp = S[word];
 
-            uint64_t x = addc64(Stemp, u, carry, &carry);
-            S[word] = x | (Stemp - u);
+                uint64_t u = Stemp & Matches;
 
-            RAPIDFUZZ_IF_CONSTEXPR (RecordMatrix) {
-                auto& res_ = getMatrixRef(res);
-                res_.S[row][word - first_block] = S[word];
+                uint64_t x = addc64(Stemp, u, carry, &carry);
+                S[word] = x | (Stemp - u);
+
+                RAPIDFUZZ_IF_CONSTEXPR (RecordMatrix) {
+                    auto& res_ = getMatrixRef(res);
+                    res_.S[row][word - first_block] = S[word];
+                }
             }
         }
 
@@ -5667,6 +5801,24 @@ static inline FlaggedCharsWord flag_similar_characters_word(const PM_Vec& PM,
     return flagged;
 }
 
+/**
+ * the words of T_j are read in order, so the row of T_j only has to be fetched again at the start of a group.
+ * row_word is the word PM_row points to. 1 byte characters are read using get, which generates better code on
+ * gcc
+ */
+template <typename CharT>
+static inline uint64_t jaro_get_word(const BlockPatternMatchVector& PM, CharT T_j, size_t word,
+                                     size_t& row_word, const uint64_t*& PM_row)
+{
+    RAPIDFUZZ_IF_CONSTEXPR (BlockPatternMatchVector::extended_ascii_only<CharT>()) return PM.get(word, T_j);
+
+    if (word != row_word && word % BlockPatternMatchVector::group_size == 0) {
+        PM_row = PM.get_row(word, T_j);
+        row_word = word;
+    }
+    return PM_row[word - row_word];
+}
+
 template <typename CharT>
 static inline void flag_similar_characters_step(const BlockPatternMatchVector& PM, CharT T_j,
                                                 FlaggedCharsMultiword& flagged, size_t j,
@@ -5676,10 +5828,13 @@ static inline void flag_similar_characters_step(const BlockPatternMatchVector& P
     size_t j_pos = j % 64;
     size_t word = BoundMask.empty_words;
     size_t last_word = word + BoundMask.words;
+    size_t row_word = word;
+    const uint64_t* PM_row =
+        BlockPatternMatchVector::extended_ascii_only<CharT>() ? nullptr : PM.get_row(word, T_j);
 
     if (BoundMask.words == 1) {
-        uint64_t PM_j =
-            PM.get(word, T_j) & BoundMask.last_mask & BoundMask.first_mask & (~flagged.P_flag[word]);
+        uint64_t PM_j = jaro_get_word(PM, T_j, word, row_word, PM_row) & BoundMask.last_mask &
+                        BoundMask.first_mask & (~flagged.P_flag[word]);
 
         flagged.P_flag[word] |= blsi(PM_j);
         flagged.T_flag[j_word] |= static_cast<uint64_t>(PM_j != 0) << j_pos;
@@ -5687,7 +5842,8 @@ static inline void flag_similar_characters_step(const BlockPatternMatchVector& P
     }
 
     if (BoundMask.first_mask) {
-        uint64_t PM_j = PM.get(word, T_j) & BoundMask.first_mask & (~flagged.P_flag[word]);
+        uint64_t PM_j =
+            jaro_get_word(PM, T_j, word, row_word, PM_row) & BoundMask.first_mask & (~flagged.P_flag[word]);
 
         if (PM_j) {
             flagged.P_flag[word] |= blsi(PM_j);
@@ -5697,7 +5853,8 @@ static inline void flag_similar_characters_step(const BlockPatternMatchVector& P
         word++;
     }
 
-    /* unroll for better performance on long sequences when access is fast */
+    /* unroll for better performance on long sequences when access is fast. PM_row stays valid afterwards,
+     * since the row of these characters covers all blocks */
     if (T_j >= 0 && T_j < 256) {
         for (; word + 3 < last_word - 1; word += 4) {
             uint64_t PM_j[4];
@@ -5729,7 +5886,7 @@ static inline void flag_similar_characters_step(const BlockPatternMatchVector& P
     }
 
     for (; word < last_word - 1; ++word) {
-        uint64_t PM_j = PM.get(word, T_j) & (~flagged.P_flag[word]);
+        uint64_t PM_j = jaro_get_word(PM, T_j, word, row_word, PM_row) & (~flagged.P_flag[word]);
 
         if (PM_j) {
             flagged.P_flag[word] |= blsi(PM_j);
@@ -5739,7 +5896,8 @@ static inline void flag_similar_characters_step(const BlockPatternMatchVector& P
     }
 
     if (BoundMask.last_mask) {
-        uint64_t PM_j = PM.get(word, T_j) & BoundMask.last_mask & (~flagged.P_flag[word]);
+        uint64_t PM_j =
+            jaro_get_word(PM, T_j, word, row_word, PM_row) & BoundMask.last_mask & (~flagged.P_flag[word]);
 
         flagged.P_flag[word] |= blsi(PM_j);
         flagged.T_flag[j_word] |= static_cast<uint64_t>(PM_j != 0) << j_pos;
@@ -6044,10 +6202,6 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     // expensive for 8 / 16 bit since it has to be emulated maybe there is a better solution
     bounds.boundMaskSize = sllv(one, boundSizes << 1) - one;
     bounds.boundMask = sllv(one, boundSizes + one) - one;
-
-    bounds.maxBound = (s2.size() > maxLen) ? s2.size() : maxLen;
-    bounds.maxBound /= 2;
-    if (bounds.maxBound > 0) bounds.maxBound--;
 #    else
     alignas(alignment) std::array<VecType, vec_width> boundMaskSize_;
     alignas(alignment) std::array<VecType, vec_width> boundMask_;
@@ -6056,8 +6210,6 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     for (size_t i = 0; i < vec_width; ++i) {
         size_t Bound = jaro_bounds(static_cast<size_t>(s1_lengths[i]), s2.size());
 
-        if (Bound > bounds.maxBound) bounds.maxBound = Bound;
-
         boundMaskSize_[i] = bit_mask_lsb<VecType>(2 * Bound);
         boundMask_[i] = bit_mask_lsb<VecType>(Bound + 1);
     }
@@ -6065,6 +6217,8 @@ static inline auto jaro_similarity_prepare_bound_short_s2(const VecType* s1_leng
     bounds.boundMaskSize = native_simd<VecType>(boundMaskSize_.data());
     bounds.boundMask = native_simd<VecType>(boundMask_.data());
 #    endif
+
+    bounds.maxBound = jaro_bounds(static_cast<size_t>(maxLen), s2.size());
 
     size_t lastRelevantChar = static_cast<size_t>(maxLen) + bounds.maxBound;
     if (s2.size() > lastRelevantChar) s2.remove_suffix(s2.size() - lastRelevantChar);
@@ -6167,9 +6321,7 @@ jaro_similarity_simd_long_s2(Range<double*> scores, const detail::BlockPatternMa
         // the first bit inside boundMask is no longer set
         size_t j = 0;
         for (; j < std::min(bounds.maxBound, s2_cur.size()); ++j) {
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, s2_cur[j]); });
-            native_simd<VecType> X(stored.data());
+            native_simd<VecType> X(block.get_row(cur_vec, s2_cur[j]));
             native_simd<VecType> PM_j = andnot(X & bounds.boundMask, P_flag);
 
             P_flag |= blsi(PM_j);
@@ -6181,9 +6333,7 @@ jaro_similarity_simd_long_s2(Range<double*> scores, const detail::BlockPatternMa
         }
 
         for (; j < s2_cur.size(); ++j) {
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, s2_cur[j]); });
-            native_simd<VecType> X(stored.data());
+            native_simd<VecType> X(block.get_row(cur_vec, s2_cur[j]));
             native_simd<VecType> PM_j = andnot(X & bounds.boundMask, P_flag);
 
             P_flag |= blsi(PM_j);
@@ -6284,9 +6434,7 @@ jaro_similarity_simd_short_s2(Range<double*> scores, const detail::BlockPatternM
         // the first bit inside boundMask is no longer set
         size_t j = 0;
         for (; j < std::min(bounds.maxBound, s2_cur.size()); ++j) {
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, s2_cur[j]); });
-            native_simd<VecType> X(stored.data());
+            native_simd<VecType> X(block.get_row(cur_vec, s2_cur[j]));
             native_simd<VecType> PM_j = andnot(X & bounds.boundMask, P_flag);
 
             P_flag |= blsi(PM_j);
@@ -6297,9 +6445,7 @@ jaro_similarity_simd_short_s2(Range<double*> scores, const detail::BlockPatternM
         }
 
         for (; j < s2_cur.size(); ++j) {
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, s2_cur[j]); });
-            native_simd<VecType> X(stored.data());
+            native_simd<VecType> X(block.get_row(cur_vec, s2_cur[j]));
             native_simd<VecType> PM_j = andnot(X & bounds.boundMask, P_flag);
 
             P_flag |= blsi(PM_j);
@@ -7286,10 +7432,7 @@ void levenshtein_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatte
 
         for (const auto& ch : s2) {
             /* Step 1: Computing D0 */
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, ch); });
-
-            native_simd<VecType> X(stored.data());
+            native_simd<VecType> X(block.get_row(cur_vec, ch));
             auto D0 = (((X & VP) + VP) ^ VP) | X | VN;
 
             /* Step 2: Computing HP and HN */
@@ -7311,31 +7454,18 @@ void levenshtein_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatte
         alignas(alignment) std::array<VecType, vec_width> distances;
         currDist.store(distances.data());
 
-        unroll<size_t, vec_width>([&](size_t i) {
-            size_t score = 0;
-            /* strings of length 0 are not handled correctly */
-            if (s1_lengths[result_index] == 0) {
-                score = s2.size();
-            }
-            /* calculate score under consideration of wraparounds in parallel counter */
-            else {
-                RAPIDFUZZ_IF_CONSTEXPR (std::numeric_limits<VecType>::max() <
-                                        std::numeric_limits<size_t>::max())
-                {
-                    size_t min_dist = abs_diff(s1_lengths[result_index], s2.size());
-                    size_t wraparound_score = static_cast<size_t>(std::numeric_limits<VecType>::max()) + 1;
-
-                    score = (min_dist / wraparound_score) * wraparound_score;
-                    VecType remainder = static_cast<VecType>(min_dist % wraparound_score);
-
-                    if (distances[i] < remainder) score += wraparound_score;
-                }
-
-                score += distances[i];
-            }
+        /* the counters store the distance modulo 2^bits. It lies in [min_dist, min_dist + len1] and len1
+         * always fits into VecType, so it can be restored from min_dist. Empty strings are not handled by the
+         * counters */
+        for (size_t i = 0; i < vec_width; ++i) {
+            size_t len1 = s1_lengths[result_index];
+            size_t min_dist = abs_diff(len1, s2.size());
+            size_t score = len1 ? min_dist + static_cast<size_t>(static_cast<VecType>(
+                                                 distances[i] - static_cast<VecType>(min_dist)))
+                                : s2.size();
             scores[result_index] = (score <= score_cutoff) ? score : score_cutoff + 1;
             result_index++;
-        });
+        }
     }
 }
 #endif
@@ -7344,6 +7474,9 @@ template <typename InputIt1, typename InputIt2>
 size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, const Range<InputIt1>& s1,
                                          const Range<InputIt2>& s2, size_t max)
 {
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
     /* VP is set to 1^m. */
     uint64_t VP = ~UINT64_C(0) << (64 - max - 1);
     uint64_t VN = 0;
@@ -7370,9 +7503,14 @@ size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, cons
                 size_t word = static_cast<size_t>(start_pos) / 64;
                 size_t word_pos = static_cast<size_t>(start_pos) % 64;
 
-                PM_j = PM.get(word, s2[i]) >> word_pos;
+                const uint64_t* PM_row = PM.get_row(word, s2[i]);
+                PM_j = PM_row[0] >> word_pos;
 
-                if (word + 1 < words && word_pos != 0) PM_j |= PM.get(word + 1, s2[i]) << (64 - word_pos);
+                if (word + 1 < words && word_pos != 0) {
+                    bool same_row =
+                        extended_ascii_only || (word + 1) % BlockPatternMatchVector::group_size != 0;
+                    PM_j |= (same_row ? PM_row[1] : PM.get(word + 1, s2[i])) << (64 - word_pos);
+                }
             }
             uint64_t X = PM_j;
             uint64_t D0 = (((X & VP) + VP) ^ VP) | X | VN;
@@ -7402,9 +7540,13 @@ size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, cons
             size_t word = static_cast<size_t>(start_pos) / 64;
             size_t word_pos = static_cast<size_t>(start_pos) % 64;
 
-            PM_j = PM.get(word, s2[i]) >> word_pos;
+            const uint64_t* PM_row = PM.get_row(word, s2[i]);
+            PM_j = PM_row[0] >> word_pos;
 
-            if (word + 1 < words && word_pos != 0) PM_j |= PM.get(word + 1, s2[i]) << (64 - word_pos);
+            if (word + 1 < words && word_pos != 0) {
+                bool same_row = extended_ascii_only || (word + 1) % BlockPatternMatchVector::group_size != 0;
+                PM_j |= (same_row ? PM_row[1] : PM.get(word + 1, s2[i])) << (64 - word_pos);
+            }
         }
         uint64_t X = PM_j;
         uint64_t D0 = (((X & VP) + VP) ^ VP) | X | VN;
@@ -7571,6 +7713,9 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
                                   size_t stop_row = std::numeric_limits<size_t>::max())
     -> LevenshteinResult<RecordMatrix, RecordBitRow>
 {
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
     LevenshteinResult<RecordMatrix, RecordBitRow> res;
     if (max < abs_diff(s1.size(), s2.size())) {
         res.dist = max + 1;
@@ -7623,9 +7768,8 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
             res_.VN.set_offset(row, static_cast<ptrdiff_t>(first_block * word_size));
         }
 
-        auto advance_block = [&](size_t word) {
+        auto advance_block = [&](size_t word, uint64_t PM_j) {
             /* Step 1: Computing D0 */
-            uint64_t PM_j = PM.get(word, *iter_s2);
             uint64_t VN = vecs[word].VN;
             uint64_t VP = vecs[word].VP;
 
@@ -7668,9 +7812,15 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
             return (word + 1) * word_size - 1;
         };
 
+        /* 1 byte characters fetch the row once, others reload it at the start of each group */
+        const uint64_t* PM_row = extended_ascii_only ? PM.get_row(0, *iter_s2) + first_block : nullptr;
         for (size_t word = first_block; word <= last_block /* - 1*/; word++) {
+            if (!extended_ascii_only &&
+                (word == first_block || word % BlockPatternMatchVector::group_size == 0))
+                PM_row = PM.get_row(word, *iter_s2);
             /* Step 3: Computing the value D[m,j] */
-            scores[word] = static_cast<size_t>(static_cast<ptrdiff_t>(scores[word]) + advance_block(word));
+            scores[word] =
+                static_cast<size_t>(static_cast<ptrdiff_t>(scores[word]) + advance_block(word, *PM_row++));
         }
 
         max = static_cast<size_t>(
@@ -7698,8 +7848,9 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
                 scores[last_block] = scores[last_block - 1] + chars_in_block -
                                      opt_static_cast<size_t>(HP_carry) + opt_static_cast<size_t>(HN_carry);
                 // todo probably wrong types
-                scores[last_block] = static_cast<size_t>(static_cast<ptrdiff_t>(scores[last_block]) +
-                                                         advance_block(last_block));
+                scores[last_block] =
+                    static_cast<size_t>(static_cast<ptrdiff_t>(scores[last_block]) +
+                                        advance_block(last_block, PM.get(last_block, *iter_s2)));
             }
         }
 
@@ -8791,10 +8942,7 @@ void osa_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatternMatchV
 
         for (const auto& ch : s2) {
             /* Step 1: Computing D0 */
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, ch); });
-
-            native_simd<VecType> PM_j(stored.data());
+            native_simd<VecType> PM_j(block.get_row(cur_vec, ch));
             auto TR = (andnot(PM_j, D0) << 1) & PM_j_old;
             D0 = (((PM_j & VP) + VP) ^ VP) | PM_j | VN;
             D0 = D0 | TR;
@@ -8819,31 +8967,18 @@ void osa_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatternMatchV
         alignas(alignment) std::array<VecType, vec_width> distances;
         currDist.store(distances.data());
 
-        unroll<size_t, vec_width>([&](size_t i) {
-            size_t score = 0;
-            /* strings of length 0 are not handled correctly */
-            if (s1_lengths[result_index] == 0) {
-                score = s2.size();
-            }
-            /* calculate score under consideration of wraparounds in parallel counter */
-            else {
-                RAPIDFUZZ_IF_CONSTEXPR (std::numeric_limits<VecType>::max() <
-                                        std::numeric_limits<size_t>::max())
-                {
-                    size_t min_dist = abs_diff(s1_lengths[result_index], s2.size());
-                    size_t wraparound_score = static_cast<size_t>(std::numeric_limits<VecType>::max()) + 1;
-
-                    score = (min_dist / wraparound_score) * wraparound_score;
-                    VecType remainder = static_cast<VecType>(min_dist % wraparound_score);
-
-                    if (distances[i] < remainder) score += wraparound_score;
-                }
-
-                score += distances[i];
-            }
+        /* the counters store the distance modulo 2^bits. It lies in [min_dist, min_dist + len1] and len1
+         * always fits into VecType, so it can be restored from min_dist. Empty strings are not handled by the
+         * counters */
+        for (size_t i = 0; i < vec_width; ++i) {
+            size_t len1 = s1_lengths[result_index];
+            size_t min_dist = abs_diff(len1, s2.size());
+            size_t score = len1 ? min_dist + static_cast<size_t>(static_cast<VecType>(
+                                                 distances[i] - static_cast<VecType>(min_dist)))
+                                : s2.size();
             scores[result_index] = (score <= score_cutoff) ? score : score_cutoff + 1;
             result_index++;
-        });
+        }
     }
 }
 #endif
@@ -8852,6 +8987,9 @@ template <typename InputIt1, typename InputIt2>
 size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<InputIt1>& s1,
                             const Range<InputIt2>& s2, size_t max = std::numeric_limits<size_t>::max())
 {
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
     struct Row {
         uint64_t VP;
         uint64_t VN;
@@ -8876,7 +9014,10 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
         uint64_t HP_carry = 1;
         uint64_t HN_carry = 0;
 
+        const uint64_t* PM_row = PM.get_row(0, *iter_s2);
         for (size_t word = 0; word < words; word++) {
+            if (!extended_ascii_only && word != 0 && word % BlockPatternMatchVector::group_size == 0)
+                PM_row = PM.get_row(word, *iter_s2);
             /* retrieve bit vectors from last iterations */
             uint64_t VN = old_vecs[word + 1].VN;
             uint64_t VP = old_vecs[word + 1].VP;
@@ -8889,7 +9030,7 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
             /* PM of last word */
             uint64_t PM_last = new_vecs[word].PM;
 
-            uint64_t PM_j = PM.get(word, *iter_s2);
+            uint64_t PM_j = *PM_row++;
             uint64_t X = PM_j;
             uint64_t TR = ((((~D0) & X) << 1) | (((~D0_last) & PM_last) >> 63)) & PM_j_old;
 
@@ -9873,7 +10014,6 @@ template <typename InputIt1, typename InputIt2>
 double partial_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                      double score_cutoff = 0);
 
-// todo add real implementation
 template <typename CharT1>
 struct CachedPartialRatio {
     template <typename>
@@ -10234,7 +10374,6 @@ double token_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff
 template <typename InputIt1, typename InputIt2>
 double token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
 
-// todo add real implementation
 template <typename CharT1>
 struct CachedTokenRatio {
     template <typename InputIt1>
@@ -10299,7 +10438,6 @@ template <typename InputIt1, typename InputIt2>
 double partial_token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                            double score_cutoff = 0);
 
-// todo add real implementation
 template <typename CharT1>
 struct CachedPartialTokenRatio {
     template <typename InputIt1>
@@ -10362,7 +10500,6 @@ double WRatio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0)
 template <typename InputIt1, typename InputIt2>
 double WRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
 
-// todo add real implementation
 template <typename CharT1>
 struct CachedWRatio {
     template <typename InputIt1>

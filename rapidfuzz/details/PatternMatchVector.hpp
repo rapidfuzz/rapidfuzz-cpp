@@ -5,6 +5,8 @@
 #include <array>
 #include <stdint.h>
 #include <stdio.h>
+#include <type_traits>
+#include <vector>
 
 #include <rapidfuzz/details/GrowingHashmap.hpp>
 #include <rapidfuzz/details/Matrix.hpp>
@@ -22,6 +24,12 @@ struct BitvectorHashmap {
     uint64_t get(CharT key) const noexcept
     {
         return m_map[lookup(static_cast<uint64_t>(key))].value;
+    }
+
+    template <typename CharT>
+    const uint64_t* get_ptr(CharT key) const noexcept
+    {
+        return &m_map[lookup(static_cast<uint64_t>(key))].value;
     }
 
     template <typename CharT>
@@ -113,6 +121,34 @@ struct PatternMatchVector {
         return get(key);
     }
 
+    static constexpr size_t group_size = 1;
+
+    /**
+     * all values of 1 byte character types are stored in the extended ascii table. They never require a
+     * hashmap lookup and a pointer returned by get_row is valid for all following blocks
+     */
+    template <typename CharT>
+    static constexpr bool extended_ascii_only() noexcept
+    {
+        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
+    }
+
+    template <typename CharT>
+    const uint64_t* get_row(size_t block, CharT key) const noexcept
+    {
+        assert(block == 0);
+        (void)block;
+        if (key >= 0 && key <= 255)
+            return &m_extendedAscii[static_cast<uint8_t>(key)];
+        else
+            return m_map.get_ptr(key);
+    }
+
+    const uint64_t* get_row(size_t block, char key) const noexcept
+    {
+        return get_row(block, static_cast<uint8_t>(key));
+    }
+
     void insert_mask(char key, uint64_t mask) noexcept
     {
         /** treat char as value between 0 and 127 for performance reasons */
@@ -134,21 +170,34 @@ private:
 };
 
 struct BlockPatternMatchVector {
+    /**
+     * characters outside of 0-255 are stored per group of group_size consecutive blocks:
+     * a hashmap maps the character to a row holding its bitvectors for all blocks of the group.
+     * The simd kernels load a whole simd vector of blocks from a single row, so group_size has to be a
+     * multiple of the number of 64 bit words in a simd vector (4 for AVX2).
+     */
+    static constexpr size_t group_size = 4;
+
+    /**
+     * all values of 1 byte character types are stored in the extended ascii table. They never require a
+     * hashmap lookup and a pointer returned by get_row is valid for all following blocks
+     */
+    template <typename CharT>
+    static constexpr bool extended_ascii_only() noexcept
+    {
+        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
+    }
+
     BlockPatternMatchVector() = delete;
 
     BlockPatternMatchVector(size_t str_len)
-        : m_block_count(ceil_div(str_len, 64)), m_map(nullptr), m_extendedAscii(256, m_block_count, 0)
+        : m_block_count(ceil_div(str_len, 64)), m_extendedAscii(256, m_block_count, 0)
     {}
 
     template <typename InputIt>
     BlockPatternMatchVector(const Range<InputIt>& s) : BlockPatternMatchVector(s.size())
     {
         insert(s);
-    }
-
-    ~BlockPatternMatchVector()
-    {
-        delete[] m_map;
     }
 
     size_t size() const noexcept
@@ -188,8 +237,8 @@ struct BlockPatternMatchVector {
         if (key >= 0 && key <= 255)
             m_extendedAscii[static_cast<uint8_t>(key)][block] |= mask;
         else {
-            if (!m_map) m_map = new BitvectorHashmap[m_block_count];
-            m_map[block][key] |= mask;
+            if (m_groups.empty()) m_groups.resize(ceil_div(m_block_count, group_size));
+            m_groups[block / group_size].insert_mask(static_cast<uint64_t>(key), block % group_size, mask);
         }
     }
 
@@ -203,20 +252,91 @@ struct BlockPatternMatchVector {
     {
         if (key >= 0 && key <= 255)
             return m_extendedAscii[static_cast<uint8_t>(key)][block];
-        else if (m_map)
-            return m_map[block].get(key);
         else
-            return 0;
+            return group_row(block, key)[block % group_size];
     }
 
-    uint64_t get(size_t block, char ch) const noexcept
+    uint64_t get(size_t block, char key) const noexcept
     {
-        return get(block, static_cast<uint8_t>(ch));
+        return get(block, static_cast<uint8_t>(key));
+    }
+
+    /**
+     * returns a pointer p with p[i] == get(block + i, key) for all blocks block + i in the group of block
+     */
+    template <typename CharT>
+    const uint64_t* get_row(size_t block, CharT key) const noexcept
+    {
+        if (key >= 0 && key <= 255)
+            return &m_extendedAscii[static_cast<uint8_t>(key)][block];
+        else
+            return group_row(block, key) + block % group_size;
+    }
+
+    const uint64_t* get_row(size_t block, char key) const noexcept
+    {
+        return get_row(block, static_cast<uint8_t>(key));
     }
 
 private:
+    static const uint64_t* zero_row() noexcept
+    {
+        static const uint64_t zeros[group_size] = {};
+        return zeros;
+    }
+
+    struct Group {
+        static constexpr size_t slot_count = 128 * group_size;
+
+        struct Slot {
+            uint64_t key;
+            size_t row; /* index of the row + 1, 0 marks an empty slot */
+        };
+
+        Group() : m_slots()
+        {}
+
+        size_t lookup(uint64_t key) const noexcept
+        {
+            size_t i = key % slot_count;
+            uint64_t perturb = key;
+            while (m_slots[i].row && m_slots[i].key != key) {
+                i = (i * 5 + perturb + 1) % slot_count;
+                perturb >>= 5;
+            }
+            return i;
+        }
+
+        const uint64_t* row(uint64_t key) const noexcept
+        {
+            const Slot& slot = m_slots[lookup(key)];
+            return slot.row ? &m_rows[(slot.row - 1) * group_size] : zero_row();
+        }
+
+        void insert_mask(uint64_t key, size_t pos, uint64_t mask)
+        {
+            Slot& slot = m_slots[lookup(key)];
+            if (!slot.row) {
+                slot.key = key;
+                m_rows.resize(m_rows.size() + group_size, 0);
+                slot.row = m_rows.size() / group_size;
+            }
+            m_rows[(slot.row - 1) * group_size + pos] |= mask;
+        }
+
+        std::array<Slot, slot_count> m_slots;
+        std::vector<uint64_t> m_rows;
+    };
+
+    template <typename CharT>
+    const uint64_t* group_row(size_t block, CharT key) const noexcept
+    {
+        if (m_groups.empty()) return zero_row();
+        return m_groups[block / group_size].row(static_cast<uint64_t>(key));
+    }
+
     size_t m_block_count;
-    BitvectorHashmap* m_map;
+    std::vector<Group> m_groups;
     BitMatrix<uint64_t> m_extendedAscii;
 };
 

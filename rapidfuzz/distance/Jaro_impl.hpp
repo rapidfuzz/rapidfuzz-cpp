@@ -131,6 +131,24 @@ static inline FlaggedCharsWord flag_similar_characters_word(const PM_Vec& PM,
     return flagged;
 }
 
+/**
+ * the words of T_j are read in order, so the row of T_j only has to be fetched again at the start of a group.
+ * row_word is the word PM_row points to. 1 byte characters are read using get, which generates better code on
+ * gcc
+ */
+template <typename CharT>
+static inline uint64_t jaro_get_word(const BlockPatternMatchVector& PM, CharT T_j, size_t word,
+                                     size_t& row_word, const uint64_t*& PM_row)
+{
+    RAPIDFUZZ_IF_CONSTEXPR (BlockPatternMatchVector::extended_ascii_only<CharT>()) return PM.get(word, T_j);
+
+    if (word != row_word && word % BlockPatternMatchVector::group_size == 0) {
+        PM_row = PM.get_row(word, T_j);
+        row_word = word;
+    }
+    return PM_row[word - row_word];
+}
+
 template <typename CharT>
 static inline void flag_similar_characters_step(const BlockPatternMatchVector& PM, CharT T_j,
                                                 FlaggedCharsMultiword& flagged, size_t j,
@@ -140,10 +158,13 @@ static inline void flag_similar_characters_step(const BlockPatternMatchVector& P
     size_t j_pos = j % 64;
     size_t word = BoundMask.empty_words;
     size_t last_word = word + BoundMask.words;
+    size_t row_word = word;
+    const uint64_t* PM_row =
+        BlockPatternMatchVector::extended_ascii_only<CharT>() ? nullptr : PM.get_row(word, T_j);
 
     if (BoundMask.words == 1) {
-        uint64_t PM_j =
-            PM.get(word, T_j) & BoundMask.last_mask & BoundMask.first_mask & (~flagged.P_flag[word]);
+        uint64_t PM_j = jaro_get_word(PM, T_j, word, row_word, PM_row) & BoundMask.last_mask &
+                        BoundMask.first_mask & (~flagged.P_flag[word]);
 
         flagged.P_flag[word] |= blsi(PM_j);
         flagged.T_flag[j_word] |= static_cast<uint64_t>(PM_j != 0) << j_pos;
@@ -151,7 +172,8 @@ static inline void flag_similar_characters_step(const BlockPatternMatchVector& P
     }
 
     if (BoundMask.first_mask) {
-        uint64_t PM_j = PM.get(word, T_j) & BoundMask.first_mask & (~flagged.P_flag[word]);
+        uint64_t PM_j =
+            jaro_get_word(PM, T_j, word, row_word, PM_row) & BoundMask.first_mask & (~flagged.P_flag[word]);
 
         if (PM_j) {
             flagged.P_flag[word] |= blsi(PM_j);
@@ -161,7 +183,8 @@ static inline void flag_similar_characters_step(const BlockPatternMatchVector& P
         word++;
     }
 
-    /* unroll for better performance on long sequences when access is fast */
+    /* unroll for better performance on long sequences when access is fast. PM_row stays valid afterwards,
+     * since the row of these characters covers all blocks */
     if (T_j >= 0 && T_j < 256) {
         for (; word + 3 < last_word - 1; word += 4) {
             uint64_t PM_j[4];
@@ -193,7 +216,7 @@ static inline void flag_similar_characters_step(const BlockPatternMatchVector& P
     }
 
     for (; word < last_word - 1; ++word) {
-        uint64_t PM_j = PM.get(word, T_j) & (~flagged.P_flag[word]);
+        uint64_t PM_j = jaro_get_word(PM, T_j, word, row_word, PM_row) & (~flagged.P_flag[word]);
 
         if (PM_j) {
             flagged.P_flag[word] |= blsi(PM_j);
@@ -203,7 +226,8 @@ static inline void flag_similar_characters_step(const BlockPatternMatchVector& P
     }
 
     if (BoundMask.last_mask) {
-        uint64_t PM_j = PM.get(word, T_j) & BoundMask.last_mask & (~flagged.P_flag[word]);
+        uint64_t PM_j =
+            jaro_get_word(PM, T_j, word, row_word, PM_row) & BoundMask.last_mask & (~flagged.P_flag[word]);
 
         flagged.P_flag[word] |= blsi(PM_j);
         flagged.T_flag[j_word] |= static_cast<uint64_t>(PM_j != 0) << j_pos;
@@ -627,9 +651,7 @@ jaro_similarity_simd_long_s2(Range<double*> scores, const detail::BlockPatternMa
         // the first bit inside boundMask is no longer set
         size_t j = 0;
         for (; j < std::min(bounds.maxBound, s2_cur.size()); ++j) {
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, s2_cur[j]); });
-            native_simd<VecType> X(stored.data());
+            native_simd<VecType> X(block.get_row(cur_vec, s2_cur[j]));
             native_simd<VecType> PM_j = andnot(X & bounds.boundMask, P_flag);
 
             P_flag |= blsi(PM_j);
@@ -641,9 +663,7 @@ jaro_similarity_simd_long_s2(Range<double*> scores, const detail::BlockPatternMa
         }
 
         for (; j < s2_cur.size(); ++j) {
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, s2_cur[j]); });
-            native_simd<VecType> X(stored.data());
+            native_simd<VecType> X(block.get_row(cur_vec, s2_cur[j]));
             native_simd<VecType> PM_j = andnot(X & bounds.boundMask, P_flag);
 
             P_flag |= blsi(PM_j);
@@ -744,9 +764,7 @@ jaro_similarity_simd_short_s2(Range<double*> scores, const detail::BlockPatternM
         // the first bit inside boundMask is no longer set
         size_t j = 0;
         for (; j < std::min(bounds.maxBound, s2_cur.size()); ++j) {
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, s2_cur[j]); });
-            native_simd<VecType> X(stored.data());
+            native_simd<VecType> X(block.get_row(cur_vec, s2_cur[j]));
             native_simd<VecType> PM_j = andnot(X & bounds.boundMask, P_flag);
 
             P_flag |= blsi(PM_j);
@@ -757,9 +775,7 @@ jaro_similarity_simd_short_s2(Range<double*> scores, const detail::BlockPatternM
         }
 
         for (; j < s2_cur.size(); ++j) {
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, s2_cur[j]); });
-            native_simd<VecType> X(stored.data());
+            native_simd<VecType> X(block.get_row(cur_vec, s2_cur[j]));
             native_simd<VecType> PM_j = andnot(X & bounds.boundMask, P_flag);
 
             P_flag |= blsi(PM_j);

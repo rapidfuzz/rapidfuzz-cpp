@@ -116,10 +116,7 @@ void osa_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatternMatchV
 
         for (const auto& ch : s2) {
             /* Step 1: Computing D0 */
-            alignas(alignment) std::array<uint64_t, vecs> stored;
-            unroll<size_t, vecs>([&](size_t i) { stored[i] = block.get(cur_vec + i, ch); });
-
-            native_simd<VecType> PM_j(stored.data());
+            native_simd<VecType> PM_j(block.get_row(cur_vec, ch));
             auto TR = (andnot(PM_j, D0) << 1) & PM_j_old;
             D0 = (((PM_j & VP) + VP) ^ VP) | PM_j | VN;
             D0 = D0 | TR;
@@ -164,6 +161,9 @@ template <typename InputIt1, typename InputIt2>
 size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<InputIt1>& s1,
                             const Range<InputIt2>& s2, size_t max = std::numeric_limits<size_t>::max())
 {
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
     struct Row {
         uint64_t VP;
         uint64_t VN;
@@ -188,7 +188,10 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
         uint64_t HP_carry = 1;
         uint64_t HN_carry = 0;
 
+        const uint64_t* PM_row = PM.get_row(0, *iter_s2);
         for (size_t word = 0; word < words; word++) {
+            if (!extended_ascii_only && word != 0 && word % BlockPatternMatchVector::group_size == 0)
+                PM_row = PM.get_row(word, *iter_s2);
             /* retrieve bit vectors from last iterations */
             uint64_t VN = old_vecs[word + 1].VN;
             uint64_t VP = old_vecs[word + 1].VP;
@@ -201,7 +204,7 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
             /* PM of last word */
             uint64_t PM_last = new_vecs[word].PM;
 
-            uint64_t PM_j = PM.get(word, *iter_s2);
+            uint64_t PM_j = *PM_row++;
             uint64_t X = PM_j;
             uint64_t TR = ((((~D0) & X) << 1) | (((~D0_last) & PM_last) >> 63)) & PM_j_old;
 
