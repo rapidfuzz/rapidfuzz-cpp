@@ -371,12 +371,12 @@ $(function(){initNavTree('Levenshtein_8hpp_source.html','',''); });
 <div class="line"><a id="l00488" name="l00488"></a><span class="lineno">  488</span> </div>
 <div class="line"><a id="l00489" name="l00489"></a><span class="lineno">  489</span><span class="preprocessor">#ifdef RAPIDFUZZ_DEDUCTION_GUIDES</span></div>
 <div class="line"><a id="l00490" name="l00490"></a><span class="lineno">  490</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence1&gt;</div>
-<div class="line"><a id="l00491" name="l00491"></a><span class="lineno">  491</span><span class="keyword">explicit</span> CachedLevenshtein(<span class="keyword">const</span> Sentence1&amp; s1_, LevenshteinWeightTable aWeights = {</div>
-<div class="line"><a id="l00492" name="l00492"></a><span class="lineno">  492</span>                                                     1, 1, 1}) -&gt; CachedLevenshtein&lt;char_type&lt;Sentence1&gt;&gt;;</div>
+<div class="line"><a id="l00491" name="l00491"></a><span class="lineno">  491</span><span class="keyword">explicit</span> CachedLevenshtein(<span class="keyword">const</span> Sentence1&amp; s1_, LevenshteinWeightTable aWeights = {1, 1, 1})</div>
+<div class="line"><a id="l00492" name="l00492"></a><span class="lineno">  492</span>    -&gt; CachedLevenshtein&lt;char_type&lt;Sentence1&gt;&gt;;</div>
 <div class="line"><a id="l00493" name="l00493"></a><span class="lineno">  493</span> </div>
 <div class="line"><a id="l00494" name="l00494"></a><span class="lineno">  494</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1&gt;</div>
-<div class="line"><a id="l00495" name="l00495"></a><span class="lineno">  495</span>CachedLevenshtein(InputIt1 first1, InputIt1 last1,</div>
-<div class="line"><a id="l00496" name="l00496"></a><span class="lineno">  496</span>                  LevenshteinWeightTable aWeights = {1, 1, 1}) -&gt; CachedLevenshtein&lt;iter_value_t&lt;InputIt1&gt;&gt;;</div>
+<div class="line"><a id="l00495" name="l00495"></a><span class="lineno">  495</span>CachedLevenshtein(InputIt1 first1, InputIt1 last1, LevenshteinWeightTable aWeights = {1, 1, 1})</div>
+<div class="line"><a id="l00496" name="l00496"></a><span class="lineno">  496</span>    -&gt; CachedLevenshtein&lt;iter_value_t&lt;InputIt1&gt;&gt;;</div>
 <div class="line"><a id="l00497" name="l00497"></a><span class="lineno">  497</span><span class="preprocessor">#endif</span></div>
 <div class="line"><a id="l00498" name="l00498"></a><span class="lineno">  498</span></div>
 <div class="line"><a id="l00500" name="l00500"></a><span class="lineno">  500</span> </div>

@@ -285,12 +285,12 @@ $(function(){initNavTree('JaroWinkler_8hpp_source.html','',''); });
 <div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span> </div>
 <div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span><span class="preprocessor">#ifdef RAPIDFUZZ_DEDUCTION_GUIDES</span></div>
 <div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence1&gt;</div>
-<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span><span class="keyword">explicit</span> CachedJaroWinkler(<span class="keyword">const</span> Sentence1&amp; s1_,</div>
-<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>                           <span class="keywordtype">double</span> _prefix_weight = 0.1) -&gt; CachedJaroWinkler&lt;char_type&lt;Sentence1&gt;&gt;;</div>
+<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span><span class="keyword">explicit</span> CachedJaroWinkler(<span class="keyword">const</span> Sentence1&amp; s1_, <span class="keywordtype">double</span> _prefix_weight = 0.1)</div>
+<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>    -&gt; CachedJaroWinkler&lt;char_type&lt;Sentence1&gt;&gt;;</div>
 <div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span> </div>
 <div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1&gt;</div>
-<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span>CachedJaroWinkler(InputIt1 first1, InputIt1 last1,</div>
-<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span>                  <span class="keywordtype">double</span> _prefix_weight = 0.1) -&gt; CachedJaroWinkler&lt;iter_value_t&lt;InputIt1&gt;&gt;;</div>
+<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span>CachedJaroWinkler(InputIt1 first1, InputIt1 last1, <span class="keywordtype">double</span> _prefix_weight = 0.1)</div>
+<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span>    -&gt; CachedJaroWinkler&lt;iter_value_t&lt;InputIt1&gt;&gt;;</div>
 <div class="line"><a id="l00214" name="l00214"></a><span class="lineno">  214</span><span class="preprocessor">#endif</span></div>
 <div class="line"><a id="l00215" name="l00215"></a><span class="lineno">  215</span></div>
 <div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span> </div>
