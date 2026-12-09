@@ -10,10 +10,15 @@ jobs:
       fail-fast: false
       matrix:
         compiler:
-          - g++-13
-          - clang-18
+          - g++-15
+          - clang-22
         build_type: [Debug, Release]
         std: [11, 14, 17, 20]
+        include:
+          - compiler: g++-15
+            cxx: g++-15
+          - compiler: clang-22
+            cxx: clang++-22
 
     steps:
     - uses: actions/checkout@v4
