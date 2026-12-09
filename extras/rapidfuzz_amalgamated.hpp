@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-09 02:56:19.785704
+//  Generated: 2026-12-09 18:56:08.955644
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1974,6 +1974,9 @@ namespace simd_avx2 {
 template <typename T>
 class native_simd;
 
+template <typename T>
+native_simd<T> operator~(const native_simd<T>& a) noexcept;
+
 template <>
 class native_simd<uint64_t> {
 public:
@@ -2041,6 +2044,24 @@ public:
         xmm = _mm256_sub_epi64(xmm, b);
         return *this;
     }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi64(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        __m256i sign64 = native_simd<uint64_t>(0x8000000000000000);
+        __m256i aflip = _mm256_xor_si256(xmm, sign64);
+        __m256i bflip = _mm256_xor_si256(b, sign64);
+        return _mm256_cmpgt_epi64(aflip, bflip); // signed compare
+    }
 };
 
 template <>
@@ -2084,6 +2105,25 @@ public:
         _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
     }
 
+    /* unaligned store */
+    void storeu(uint32_t* p) const noexcept
+    {
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return _mm256_max_epu32(xmm, b);
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        __m256i t = _mm256_permute2x128_si256(xmm, carry, 0x21);
+        return _mm256_alignr_epi8(t, xmm, 4);
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return _mm256_add_epi32(xmm, b);
@@ -2109,6 +2149,24 @@ public:
     {
         xmm = _mm256_sub_epi32(xmm, b);
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi32(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi32(_mm256_max_epu32(xmm, b), xmm); // a == max(a,b)
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        __m256i signbit = _mm256_set1_epi32(static_cast<int32_t>(0x80000000));
+        __m256i a1 = _mm256_xor_si256(xmm, signbit);
+        __m256i b1 = _mm256_xor_si256(b, signbit);
+        return _mm256_cmpgt_epi32(a1, b1); // signed compare
     }
 };
 
@@ -2153,6 +2211,25 @@ public:
         _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
     }
 
+    /* unaligned store */
+    void storeu(uint16_t* p) const noexcept
+    {
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return _mm256_max_epu16(xmm, b);
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        __m256i t = _mm256_permute2x128_si256(xmm, carry, 0x21); // [a.high, carry.low]
+        return _mm256_alignr_epi8(t, xmm, 2);
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return _mm256_add_epi16(xmm, b);
@@ -2178,6 +2255,21 @@ public:
     {
         xmm = _mm256_sub_epi16(xmm, b);
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi16(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi16(_mm256_max_epu16(xmm, b), xmm); // a == max(a,b)
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return ~(b >= *this);
     }
 };
 
@@ -2247,6 +2339,21 @@ public:
     {
         xmm = _mm256_sub_epi8(xmm, b);
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi8(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi8(_mm256_max_epu8(xmm, b), xmm); // a == max(a,b)
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return ~(b >= *this);
     }
 };
 
@@ -2325,30 +2432,6 @@ template <typename T>
 native_simd<T> andnot(const native_simd<T>& a, const native_simd<T>& b)
 {
     return _mm256_andnot_si256(b, a);
-}
-
-static inline native_simd<uint8_t> operator==(const native_simd<uint8_t>& a,
-                                              const native_simd<uint8_t>& b) noexcept
-{
-    return _mm256_cmpeq_epi8(a, b);
-}
-
-static inline native_simd<uint16_t> operator==(const native_simd<uint16_t>& a,
-                                               const native_simd<uint16_t>& b) noexcept
-{
-    return _mm256_cmpeq_epi16(a, b);
-}
-
-static inline native_simd<uint32_t> operator==(const native_simd<uint32_t>& a,
-                                               const native_simd<uint32_t>& b) noexcept
-{
-    return _mm256_cmpeq_epi32(a, b);
-}
-
-static inline native_simd<uint64_t> operator==(const native_simd<uint64_t>& a,
-                                               const native_simd<uint64_t>& b) noexcept
-{
-    return _mm256_cmpeq_epi64(a, b);
 }
 
 template <typename T>
@@ -2446,68 +2529,10 @@ native_simd<T> operator~(const native_simd<T>& a) noexcept
     return _mm256_xor_si256(a, _mm256_set1_epi32(-1));
 }
 
-// potentially we want a special native_simd<bool> for this
-static inline native_simd<uint8_t> operator>=(const native_simd<uint8_t>& a,
-                                              const native_simd<uint8_t>& b) noexcept
-{
-    return _mm256_cmpeq_epi8(_mm256_max_epu8(a, b), a); // a == max(a,b)
-}
-
-static inline native_simd<uint16_t> operator>=(const native_simd<uint16_t>& a,
-                                               const native_simd<uint16_t>& b) noexcept
-{
-    return _mm256_cmpeq_epi16(_mm256_max_epu16(a, b), a); // a == max(a,b)
-}
-
-static inline native_simd<uint32_t> operator>=(const native_simd<uint32_t>& a,
-                                               const native_simd<uint32_t>& b) noexcept
-{
-    return _mm256_cmpeq_epi32(_mm256_max_epu32(a, b), a); // a == max(a,b)
-}
-
-static inline native_simd<uint64_t> operator>(const native_simd<uint64_t>& a,
-                                              const native_simd<uint64_t>& b) noexcept;
-
-static inline native_simd<uint64_t> operator>=(const native_simd<uint64_t>& a,
-                                               const native_simd<uint64_t>& b) noexcept
-{
-    return ~(b > a);
-}
-
 template <typename T>
 static inline native_simd<T> operator<=(const native_simd<T>& a, const native_simd<T>& b) noexcept
 {
     return b >= a;
-}
-
-static inline native_simd<uint8_t> operator>(const native_simd<uint8_t>& a,
-                                             const native_simd<uint8_t>& b) noexcept
-{
-    return ~(b >= a);
-}
-
-static inline native_simd<uint16_t> operator>(const native_simd<uint16_t>& a,
-                                              const native_simd<uint16_t>& b) noexcept
-{
-    return ~(b >= a);
-}
-
-static inline native_simd<uint32_t> operator>(const native_simd<uint32_t>& a,
-                                              const native_simd<uint32_t>& b) noexcept
-{
-    __m256i signbit = _mm256_set1_epi32(static_cast<int32_t>(0x80000000));
-    __m256i a1 = _mm256_xor_si256(a, signbit);
-    __m256i b1 = _mm256_xor_si256(b, signbit);
-    return _mm256_cmpgt_epi32(a1, b1); // signed compare
-}
-
-static inline native_simd<uint64_t> operator>(const native_simd<uint64_t>& a,
-                                              const native_simd<uint64_t>& b) noexcept
-{
-    __m256i sign64 = native_simd<uint64_t>(0x8000000000000000);
-    __m256i aflip = _mm256_xor_si256(a, sign64);
-    __m256i bflip = _mm256_xor_si256(b, sign64);
-    return _mm256_cmpgt_epi64(aflip, bflip); // signed compare
 }
 
 template <typename T>
@@ -2520,18 +2545,6 @@ template <typename T>
 static inline native_simd<T> max8(const native_simd<T>& a, const native_simd<T>& b) noexcept
 {
     return _mm256_max_epu8(a, b);
-}
-
-template <typename T>
-static inline native_simd<T> max16(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm256_max_epu16(a, b);
-}
-
-template <typename T>
-static inline native_simd<T> max32(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm256_max_epu32(a, b);
 }
 
 template <typename T>
@@ -2620,6 +2633,9 @@ namespace simd_sse2 {
 template <typename T>
 class native_simd;
 
+template <typename T>
+native_simd<T> operator~(const native_simd<T>& a) noexcept;
+
 template <>
 class native_simd<uint64_t> {
 public:
@@ -2685,6 +2701,37 @@ public:
         xmm = _mm_sub_epi64(xmm, b);
         return *this;
     }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        // no 64 compare instruction. Do two 32 bit compares
+        __m128i com32 = _mm_cmpeq_epi32(xmm, b);         // 32 bit compares
+        __m128i com32s = _mm_shuffle_epi32(com32, 0xB1); // swap low and high dwords
+        __m128i test = _mm_and_si128(com32, com32s);     // low & high
+        __m128i teste = _mm_srai_epi32(test, 31);        // extend sign bit to 32 bits
+        __m128i testee = _mm_shuffle_epi32(teste, 0xF5); // extend sign bit to 64 bits
+        return testee;
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        __m128i sign32 = _mm_set1_epi32(static_cast<int32_t>(0x80000000)); // sign bit of each dword
+        __m128i aflip = _mm_xor_si128(xmm, sign32);        // a with sign bits flipped to use signed compare
+        __m128i bflip = _mm_xor_si128(b, sign32);          // b with sign bits flipped to use signed compare
+        __m128i equal = _mm_cmpeq_epi32(xmm, b);           // a == b, dwords
+        __m128i bigger = _mm_cmpgt_epi32(aflip, bflip);    // a > b, dwords
+        __m128i biggerl = _mm_shuffle_epi32(bigger, 0xA0); // a > b, low dwords copied to high dwords
+        __m128i eqbig = _mm_and_si128(equal, biggerl);     // high part equal and low part bigger
+        __m128i hibig =
+            _mm_or_si128(bigger, eqbig); // high part bigger or high part equal and low part bigger
+        __m128i big = _mm_shuffle_epi32(hibig, 0xF5); // result copied to low part
+        return big;
+    }
 };
 
 template <>
@@ -2726,6 +2773,12 @@ public:
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
+    /* unaligned store */
+    void storeu(uint32_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return _mm_add_epi32(xmm, b);
@@ -2751,6 +2804,29 @@ public:
     {
         xmm = _mm_sub_epi32(xmm, b);
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi32(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        /* sse4.1 */
+#        if 0
+        return (Vec4ib)_mm_cmpeq_epi32(_mm_max_epu32(xmm, b), xmm); // a == max(a,b)
+#        endif
+
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        __m128i signbit = _mm_set1_epi32(static_cast<int32_t>(0x80000000));
+        __m128i a1 = _mm_xor_si128(xmm, signbit);
+        __m128i b1 = _mm_xor_si128(b, signbit);
+        return _mm_cmpgt_epi32(a1, b1); // signed compare
     }
 };
 
@@ -2793,6 +2869,12 @@ public:
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
+    /* unaligned store */
+    void storeu(uint16_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return _mm_add_epi16(xmm, b);
@@ -2818,6 +2900,201 @@ public:
     {
         xmm = _mm_sub_epi16(xmm, b);
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi16(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        /* sse4.1 */
+#        if 0
+        return _mm_cmpeq_epi16(_mm_max_epu16(xmm, b), xmm); // a == max(a,b)
+#        endif
+
+        __m128i s = _mm_subs_epu16(b, xmm);             // b-a, saturated
+        return _mm_cmpeq_epi16(s, _mm_setzero_si128()); // s == 0
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return ~(b >= *this);
+    }
+};
+
+template <>
+class native_simd<int16_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 8;
+    __m128i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m128i val) noexcept : xmm(val)
+    {}
+
+    native_simd(int16_t a) noexcept : xmm(_mm_set1_epi16(a))
+    {}
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m128i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
+        return *this;
+    }
+
+    void store(int16_t* p) const noexcept
+    {
+        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    void storeu(int16_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return _mm_max_epi16(xmm, b);
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return _mm_or_si128(_mm_srli_si128(xmm, 2), _mm_slli_si128(carry, 14));
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm_add_epi16(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm_add_epi16(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm_sub_epi16(xmm, b);
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi16(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return _mm_cmpgt_epi16(xmm, b);
+    }
+};
+
+template <>
+class native_simd<int32_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 4;
+    __m128i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m128i val) noexcept : xmm(val)
+    {}
+
+    native_simd(int32_t a) noexcept : xmm(_mm_set1_epi32(a))
+    {}
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m128i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
+        return *this;
+    }
+
+    void store(int32_t* p) const noexcept
+    {
+        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    void storeu(int32_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        /* pmaxsd is SSE4.1 */
+        __m128i gt = _mm_cmpgt_epi32(xmm, b);
+        return _mm_or_si128(_mm_and_si128(gt, xmm), _mm_andnot_si128(gt, b));
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return _mm_or_si128(_mm_srli_si128(xmm, 4), _mm_slli_si128(carry, 12));
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm_add_epi32(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm_add_epi32(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm_sub_epi32(xmm, b);
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi32(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return _mm_cmpgt_epi32(xmm, b);
     }
 };
 
@@ -2885,6 +3162,21 @@ public:
     {
         xmm = _mm_sub_epi8(xmm, b);
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi8(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi8(_mm_max_epu8(xmm, b), xmm); // a == max(a,b)
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return ~(b >= *this);
     }
 };
 
@@ -2988,36 +3280,6 @@ native_simd<T> andnot(const native_simd<T>& a, const native_simd<T>& b)
     return _mm_andnot_si128(b, a);
 }
 
-static inline native_simd<uint8_t> operator==(const native_simd<uint8_t>& a,
-                                              const native_simd<uint8_t>& b) noexcept
-{
-    return _mm_cmpeq_epi8(a, b);
-}
-
-static inline native_simd<uint16_t> operator==(const native_simd<uint16_t>& a,
-                                               const native_simd<uint16_t>& b) noexcept
-{
-    return _mm_cmpeq_epi16(a, b);
-}
-
-static inline native_simd<uint32_t> operator==(const native_simd<uint32_t>& a,
-                                               const native_simd<uint32_t>& b) noexcept
-{
-    return _mm_cmpeq_epi32(a, b);
-}
-
-static inline native_simd<uint64_t> operator==(const native_simd<uint64_t>& a,
-                                               const native_simd<uint64_t>& b) noexcept
-{
-    // no 64 compare instruction. Do two 32 bit compares
-    __m128i com32 = _mm_cmpeq_epi32(a, b);           // 32 bit compares
-    __m128i com32s = _mm_shuffle_epi32(com32, 0xB1); // swap low and high dwords
-    __m128i test = _mm_and_si128(com32, com32s);     // low & high
-    __m128i teste = _mm_srai_epi32(test, 31);        // extend sign bit to 32 bits
-    __m128i testee = _mm_shuffle_epi32(teste, 0xF5); // extend sign bit to 64 bits
-    return testee;
-}
-
 template <typename T>
 static inline native_simd<T> operator!=(const native_simd<T>& a, const native_simd<T>& b) noexcept
 {
@@ -3113,87 +3375,10 @@ native_simd<T> operator~(const native_simd<T>& a) noexcept
     return _mm_xor_si128(a, _mm_set1_epi32(-1));
 }
 
-// potentially we want a special native_simd<bool> for this
-static inline native_simd<uint8_t> operator>=(const native_simd<uint8_t>& a,
-                                              const native_simd<uint8_t>& b) noexcept
-{
-    return _mm_cmpeq_epi8(_mm_max_epu8(a, b), a); // a == max(a,b)
-}
-
-static inline native_simd<uint16_t> operator>=(const native_simd<uint16_t>& a,
-                                               const native_simd<uint16_t>& b) noexcept
-{
-    /* sse4.1 */
-#        if 0
-    return _mm_cmpeq_epi16(_mm_max_epu16(a, b), a); // a == max(a,b)
-#        endif
-
-    __m128i s = _mm_subs_epu16(b, a);               // b-a, saturated
-    return _mm_cmpeq_epi16(s, _mm_setzero_si128()); // s == 0
-}
-
-static inline native_simd<uint64_t> operator>(const native_simd<uint64_t>& a,
-                                              const native_simd<uint64_t>& b) noexcept;
-static inline native_simd<uint32_t> operator>(const native_simd<uint32_t>& a,
-                                              const native_simd<uint32_t>& b) noexcept;
-
-static inline native_simd<uint32_t> operator>=(const native_simd<uint32_t>& a,
-                                               const native_simd<uint32_t>& b) noexcept
-{
-    /* sse4.1 */
-#        if 0
-    return (Vec4ib)_mm_cmpeq_epi32(_mm_max_epu32(a, b), a); // a == max(a,b)
-#        endif
-
-    return ~(b > a);
-}
-
-static inline native_simd<uint64_t> operator>=(const native_simd<uint64_t>& a,
-                                               const native_simd<uint64_t>& b) noexcept
-{
-    return ~(b > a);
-}
-
 template <typename T>
 static inline native_simd<T> operator<=(const native_simd<T>& a, const native_simd<T>& b) noexcept
 {
     return b >= a;
-}
-
-static inline native_simd<uint8_t> operator>(const native_simd<uint8_t>& a,
-                                             const native_simd<uint8_t>& b) noexcept
-{
-    return ~(b >= a);
-}
-
-static inline native_simd<uint16_t> operator>(const native_simd<uint16_t>& a,
-                                              const native_simd<uint16_t>& b) noexcept
-{
-    return ~(b >= a);
-}
-
-static inline native_simd<uint32_t> operator>(const native_simd<uint32_t>& a,
-                                              const native_simd<uint32_t>& b) noexcept
-{
-    __m128i signbit = _mm_set1_epi32(static_cast<int32_t>(0x80000000));
-    __m128i a1 = _mm_xor_si128(a, signbit);
-    __m128i b1 = _mm_xor_si128(b, signbit);
-    return _mm_cmpgt_epi32(a1, b1); // signed compare
-}
-
-static inline native_simd<uint64_t> operator>(const native_simd<uint64_t>& a,
-                                              const native_simd<uint64_t>& b) noexcept
-{
-    __m128i sign32 = _mm_set1_epi32(static_cast<int32_t>(0x80000000)); // sign bit of each dword
-    __m128i aflip = _mm_xor_si128(a, sign32);          // a with sign bits flipped to use signed compare
-    __m128i bflip = _mm_xor_si128(b, sign32);          // b with sign bits flipped to use signed compare
-    __m128i equal = _mm_cmpeq_epi32(a, b);             // a == b, dwords
-    __m128i bigger = _mm_cmpgt_epi32(aflip, bflip);    // a > b, dwords
-    __m128i biggerl = _mm_shuffle_epi32(bigger, 0xA0); // a > b, low dwords copied to high dwords
-    __m128i eqbig = _mm_and_si128(equal, biggerl);     // high part equal and low part bigger
-    __m128i hibig = _mm_or_si128(bigger, eqbig);  // high part bigger or high part equal and low part bigger
-    __m128i big = _mm_shuffle_epi32(hibig, 0xF5); // result copied to low part
-    return big;
 }
 
 template <typename T>
@@ -3301,6 +3486,21 @@ public:
         *this = *this - b;
         return *this;
     }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u64(vceqq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u64(vcgeq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u64(vcgtq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
+    }
 };
 
 template <>
@@ -3343,6 +3543,24 @@ public:
         vst1q_u32(p, vreinterpretq_u32_u8(vec));
     }
 
+    /* unaligned store */
+    void storeu(uint32_t* p) const noexcept
+    {
+        vst1q_u32(p, vreinterpretq_u32_u8(vec));
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vmaxq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return vreinterpretq_u8_u32(vextq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(carry.vec), 1));
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return vreinterpretq_u8_u32(vaddq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
@@ -3368,6 +3586,21 @@ public:
     {
         *this = *this - b;
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vceqq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vcgeq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vcgtq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
     }
 };
 
@@ -3411,6 +3644,24 @@ public:
         vst1q_u16(p, vreinterpretq_u16_u8(vec));
     }
 
+    /* unaligned store */
+    void storeu(uint16_t* p) const noexcept
+    {
+        vst1q_u16(p, vreinterpretq_u16_u8(vec));
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vmaxq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return vreinterpretq_u8_u16(vextq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(carry.vec), 1));
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return vreinterpretq_u8_u16(vaddq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
@@ -3436,6 +3687,21 @@ public:
     {
         *this = *this - b;
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vceqq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vcgeq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vcgtq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
     }
 };
 
@@ -3505,6 +3771,21 @@ public:
         *this = *this - b;
         return *this;
     }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vceqq_u8(vec, b.vec);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vcgeq_u8(vec, b.vec);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vcgtq_u8(vec, b.vec);
+    }
 };
 
 template <typename T>
@@ -3568,30 +3849,6 @@ template <typename T>
 native_simd<T> andnot(const native_simd<T>& a, const native_simd<T>& b)
 {
     return vbicq_u8(a, b);
-}
-
-static inline native_simd<uint8_t> operator==(const native_simd<uint8_t>& a,
-                                              const native_simd<uint8_t>& b) noexcept
-{
-    return vceqq_u8(a, b);
-}
-
-static inline native_simd<uint16_t> operator==(const native_simd<uint16_t>& a,
-                                               const native_simd<uint16_t>& b) noexcept
-{
-    return vreinterpretq_u8_u16(vceqq_u16(vreinterpretq_u16_u8(a), vreinterpretq_u16_u8(b)));
-}
-
-static inline native_simd<uint32_t> operator==(const native_simd<uint32_t>& a,
-                                               const native_simd<uint32_t>& b) noexcept
-{
-    return vreinterpretq_u8_u32(vceqq_u32(vreinterpretq_u32_u8(a), vreinterpretq_u32_u8(b)));
-}
-
-static inline native_simd<uint64_t> operator==(const native_simd<uint64_t>& a,
-                                               const native_simd<uint64_t>& b) noexcept
-{
-    return vreinterpretq_u8_u64(vceqq_u64(vreinterpretq_u64_u8(a), vreinterpretq_u64_u8(b)));
 }
 
 template <typename T>
@@ -3688,60 +3945,10 @@ native_simd<T> operator~(const native_simd<T>& a) noexcept
     return vmvnq_u8(a);
 }
 
-/* NEON has unsigned compares for every lane size, so unlike SSE2 no sign flipping or
- * saturating tricks are needed */
-static inline native_simd<uint8_t> operator>=(const native_simd<uint8_t>& a,
-                                              const native_simd<uint8_t>& b) noexcept
-{
-    return vcgeq_u8(a, b);
-}
-
-static inline native_simd<uint16_t> operator>=(const native_simd<uint16_t>& a,
-                                               const native_simd<uint16_t>& b) noexcept
-{
-    return vreinterpretq_u8_u16(vcgeq_u16(vreinterpretq_u16_u8(a), vreinterpretq_u16_u8(b)));
-}
-
-static inline native_simd<uint32_t> operator>=(const native_simd<uint32_t>& a,
-                                               const native_simd<uint32_t>& b) noexcept
-{
-    return vreinterpretq_u8_u32(vcgeq_u32(vreinterpretq_u32_u8(a), vreinterpretq_u32_u8(b)));
-}
-
-static inline native_simd<uint64_t> operator>=(const native_simd<uint64_t>& a,
-                                               const native_simd<uint64_t>& b) noexcept
-{
-    return vreinterpretq_u8_u64(vcgeq_u64(vreinterpretq_u64_u8(a), vreinterpretq_u64_u8(b)));
-}
-
 template <typename T>
 static inline native_simd<T> operator<=(const native_simd<T>& a, const native_simd<T>& b) noexcept
 {
     return b >= a;
-}
-
-static inline native_simd<uint8_t> operator>(const native_simd<uint8_t>& a,
-                                             const native_simd<uint8_t>& b) noexcept
-{
-    return vcgtq_u8(a, b);
-}
-
-static inline native_simd<uint16_t> operator>(const native_simd<uint16_t>& a,
-                                              const native_simd<uint16_t>& b) noexcept
-{
-    return vreinterpretq_u8_u16(vcgtq_u16(vreinterpretq_u16_u8(a), vreinterpretq_u16_u8(b)));
-}
-
-static inline native_simd<uint32_t> operator>(const native_simd<uint32_t>& a,
-                                              const native_simd<uint32_t>& b) noexcept
-{
-    return vreinterpretq_u8_u32(vcgtq_u32(vreinterpretq_u32_u8(a), vreinterpretq_u32_u8(b)));
-}
-
-static inline native_simd<uint64_t> operator>(const native_simd<uint64_t>& a,
-                                              const native_simd<uint64_t>& b) noexcept
-{
-    return vreinterpretq_u8_u64(vcgtq_u64(vreinterpretq_u64_u8(a), vreinterpretq_u64_u8(b)));
 }
 
 template <typename T>
@@ -11286,8 +11493,632 @@ CachedQRatio(InputIt1 first1, InputIt1 last1) -> CachedQRatio<iter_value_t<Input
 
 #include <limits>
 
+/*
+ * Semi-local LCS (seaweed combing, Tiskin 2008, "Semi-local string comparison: algorithmic
+ * techniques and applications", Algorithm 5.1) of s1 against every prefix, window of length
+ * len1 and suffix of s2. Requires len1 <= len2. Runs in O(len1 * len2) time and
+ * O(len1 + len2) memory, independent of any score cutoff.
+ *
+ * Seaweeds are strands that travel through the LCS alignment grid (rows = s1, columns = s2).
+ * Strand ids 0..len1-1 enter from the left, ids len1..len1+len2-1 enter from the top.
+ * After combing, lcs(s1, s2[i:j]) = (j - i) - #{strands that enter from the top in columns
+ * [i, j) and leave at the bottom in columns [i, j)}. Sliding this count over s2 takes O(1)
+ * per step.
+ *
+ * Layout of this file:
+ *   1. SeaweedTraits          what differs between the SIMD backends and the scalar fallback
+ *   2. seaweed_comb_*         the combing, in three variants (scalar, SIMD diagonals, SIMD registers)
+ *   3. seaweed_comb           picks the variant
+ *   4. SeaweedWorkspace,      the memory of one call and the input of the comb
+ *      seaweed_char_ids
+ *   5. SeaweedLcs             combs and turns the strands into LCS tables
+ */
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <type_traits>
+#include <vector>
+
+namespace rapidfuzz {
+namespace detail {
+
+/* ------------------------------------------------------------------------------------------------------
+ * 1. Backend traits
+ * ------------------------------------------------------------------------------------------------------ */
+
+#ifdef RAPIDFUZZ_SIMD
+#    ifdef RAPIDFUZZ_AVX2
+namespace seaweed_simd = ::rapidfuzz::detail::simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+namespace seaweed_simd = ::rapidfuzz::detail::simd_neon;
+#    else
+namespace seaweed_simd = ::rapidfuzz::detail::simd_sse2;
+#    endif
+
+/* The type of the strands (and characters). SSE2 only has a signed max (the unsigned one is SSE4.1, and there
+ * is no 32 bit one at all), so there the strands are signed. AVX2 and NEON have unsigned versions. */
+#    if defined(RAPIDFUZZ_AVX2) || defined(RAPIDFUZZ_NEON)
+using SeaweedStrand16 = uint16_t;
+using SeaweedStrand32 = uint32_t;
+#    else
+using SeaweedStrand16 = int16_t;
+using SeaweedStrand32 = int32_t;
+#    endif
+
+template <typename T>
+using SeaweedVec = seaweed_simd::native_simd<T>;
+#else
+using SeaweedStrand16 = uint16_t;
+using SeaweedStrand32 = uint32_t;
+#endif
+
+/* T is the type of the strands and characters: SeaweedStrand16 or SeaweedStrand32. The scalar comb has no
+ * vectors, which makes every size below that depends on lanes() zero. */
+template <typename T>
+struct SeaweedTraits {
+#ifdef RAPIDFUZZ_SIMD
+    using Vec = SeaweedVec<T>;
+
+    static constexpr size_t lanes()
+    {
+        return Vec::size;
+    }
+#else
+    static constexpr size_t lanes()
+    {
+        return 0;
+    }
+#endif
+
+    /* The strands are numbered 0 .. len1 + len2 - 1 and have to fit into the lanes. */
+    static constexpr uint64_t max_strands()
+    {
+        return uint64_t(std::numeric_limits<T>::max()) + 1;
+    }
+
+    /* h, v and s1_rev have to be readable and writable for this many elements after their end, since the
+     * last vector of a diagonal usually covers cells that are not part of it */
+    static constexpr size_t padding()
+    {
+        return lanes();
+    }
+
+    /* s2 has to be readable for this many elements before and after it, see seaweed_comb_registers */
+    static constexpr size_t s2_padding()
+    {
+        return 4 * lanes();
+    }
+
+    /* number of rows that seaweed_comb_registers supports */
+    static constexpr size_t register_rows()
+    {
+        return 4 * lanes();
+    }
+};
+
+/* ------------------------------------------------------------------------------------------------------
+ * 2. The combing
+ *
+ * All variants take the characters as ids of the same width as the strands, so
+ * the comparison is a single lane compare. T is SeaweedStrand16 or SeaweedStrand32, and the strands (< len1 +
+ * len2) have to be below SeaweedTraits<T>::max_strands(). s1 is passed reversed. h[len1 - 1 - i] / v[j] hold
+ * the strand leaving row i to the right / column j at the bottom.
+ * ------------------------------------------------------------------------------------------------------ */
+
+template <typename T>
+void seaweed_init_strands(size_t len1, size_t len2, T* h, T* v)
+{
+    for (size_t i = 0; i < len1; ++i)
+        h[i] = static_cast<T>(i);
+    for (size_t j = 0; j < len2; ++j)
+        v[j] = static_cast<T>(len1 + j);
+}
+
+/* The cells of anti-diagonal d are independent of each other and contiguous in memory (s1 is reversed):
+ * cell k of the diagonal combs s1_rev[row + k] against s2[col + k], with the strands h[row + k] and
+ * v[col + k]. */
+struct SeaweedDiagonal {
+    size_t col;
+    size_t count;
+    size_t row;
+
+    SeaweedDiagonal(size_t d, size_t len1, size_t len2)
+        : col((d + 1 > len1) ? d + 1 - len1 : 0), count(std::min(d + 1, len2) - col), row(col + len1 - 1 - d)
+    {}
+};
+
+/* Plain combing, one anti-diagonal at a time. Without SIMD this relies on the auto-vectorizer.
+ * On a match the strands pass straight through (swap). On a mismatch they cross unless they already
+ * crossed before, which gives (min, max). Only for unsigned strands. */
+template <typename T>
+void seaweed_comb_scalar(const T* s1_rev, const T* s2, size_t len1, size_t len2, T* h, T* v)
+{
+    /* the all ones mask of a match is the maximum of T only for unsigned types */
+    static_assert(std::is_unsigned<T>::value, "seaweed_comb_scalar needs unsigned strands");
+
+    seaweed_init_strands(len1, len2, h, v);
+
+    for (size_t d = 0; d + 1 < len1 + len2; ++d) {
+        const SeaweedDiagonal diag(d, len1, len2);
+        T* hp = h + diag.row;
+        T* vp = v + diag.col;
+        const T* ap = s1_rev + diag.row;
+        const T* bp = s2 + diag.col;
+
+        for (size_t k = 0; k < diag.count; ++k) {
+            T hs = hp[k];
+            T vs = vp[k];
+            /* all ones on a match */
+            T mask = static_cast<T>(T(0) - static_cast<T>(ap[k] == bp[k]));
+            hp[k] = std::min(static_cast<T>(hs | mask), vs);
+            vp[k] = std::max(static_cast<T>(vs & ~mask), hs);
+        }
+    }
+}
+
+#ifdef RAPIDFUZZ_SIMD
+
+/* Like seaweed_comb_scalar, but a whole vector of cells of a diagonal is processed at once.
+ *
+ * Either way the cell outputs the same two strands, possibly swapped, so only the new v is needed:
+ *   new_v = match ? hs : max(hs, vs) = max(vs & ~match, hs)      (match is all ones on a match)
+ * The lanes in which the strands swap are those where new_v differs from vs, so that
+ *   new_h = hs ^ swap and new_v = vs ^ swap.
+ * The max is signed with SSE2, which is fine since the strands are signed there (SeaweedStrand16/32), and
+ * since vs & ~match is either vs or 0. Note that the library's andnot(a, b) is a & ~b (unlike
+ * _mm_andnot_si128).
+ *
+ * The padding of v may be overwritten, the padding of the other arrays is not modified. */
+template <typename T>
+void seaweed_comb_simd(const T* s1_rev, const T* s2, size_t len1, size_t len2, T* h, T* v)
+{
+    using Traits = SeaweedTraits<T>;
+    using Vec = typename Traits::Vec;
+
+    seaweed_init_strands(len1, len2, h, v);
+
+    T iota[Vec::size];
+    for (size_t i = 0; i < Vec::size; ++i)
+        iota[i] = static_cast<T>(i);
+    const Vec lane_index(iota);
+
+    /* lanes in which the strands of the cells swap */
+    auto swap_mask = [](const Vec& hs, const Vec& vs, const Vec& match) {
+        Vec new_v = seaweed_simd::andnot(vs, match).max(hs);
+        return new_v ^ vs;
+    };
+
+    for (size_t d = 0; d + 1 < len1 + len2; ++d) {
+        const SeaweedDiagonal diag(d, len1, len2);
+        T* hp = h + diag.row;
+        T* vp = v + diag.col;
+        const T* ap = s1_rev + diag.row;
+        const T* bp = s2 + diag.col;
+
+        size_t k = 0;
+        for (; k + Vec::size <= diag.count; k += Vec::size) {
+            Vec hs(hp + k);
+            Vec vs(vp + k);
+            Vec swap = swap_mask(hs, vs, Vec(ap + k) == Vec(bp + k));
+            (hs ^ swap).storeu(hp + k);
+            (vs ^ swap).storeu(vp + k);
+        }
+
+        if (k < diag.count) {
+            /* last vector: the lanes beyond the diagonal do not swap, so they keep their old value */
+            Vec hs(hp + k);
+            Vec vs(vp + k);
+            Vec swap = swap_mask(hs, vs, Vec(ap + k) == Vec(bp + k)) &
+                       (lane_index < Vec(static_cast<T>(diag.count - k)));
+            (hs ^ swap).storeu(hp + k);
+            (vs ^ swap).storeu(vp + k);
+        }
+    }
+}
+
+/* Variant of the SIMD comb for up to N <= 4 vectors of rows (64 rows with 16 bit strands on AVX2). Each
+ * step of seaweed_comb_simd stores the strands of a diagonal and loads them shifted by one lane in the
+ * next step, which the CPU cannot forward from the store buffer, so a step takes about as long as that
+ * round trip however few cells it has. Here the strands stay in registers instead: lane l holds row
+ * len1 - 1 - l, so the strands that move to the next row only have to be shifted down by one lane
+ * (shift_down). The characters of s2 are loaded from memory in the order the diagonals reach them.
+ *
+ * Lanes beyond the last row are "virtual rows above the first row": they hold the strands of the columns
+ * that are going to enter, and never match. Rows that have not started yet hold a strand that is larger
+ * than every other one (inert), which every cell passes on. Cells outside of the grid are not allowed to
+ * match, since that would swap strands in a row. All strands in the vectors stay below max_strands, which
+ * is why the grid is only supported while len1 + len2 + register_rows() is below it.
+ *
+ * Needs s2 to be readable for SeaweedTraits<T>::s2_padding() elements before and after it. */
+template <typename T, size_t N>
+void seaweed_comb_registers_n(const T* s1_rev, const T* s2, size_t len1, size_t len2, T* h, T* v)
+{
+    using Traits = SeaweedTraits<T>;
+    using Vec = typename Traits::Vec;
+    constexpr size_t S = Vec::size;
+    constexpr size_t L = N * S; /* number of lanes, rows + virtual rows */
+    const T inert = static_cast<T>(Traits::max_strands() - 1);
+
+    /* The state has to stay in local variables: as members of an object that is not completely inlined,
+     * clang keeps it in memory, since the stores to v may alias it. */
+    T tmp[L];
+    Vec chars[N]; /* characters of s1 */
+    Vec hs[N];    /* strand moving right in the row of every lane */
+    Vec vs[N];    /* strand moving down in the column of every lane */
+    detail::unroll<size_t, N>([&](size_t r) { chars[r] = Vec(s1_rev + r * S); });
+
+    for (size_t l = 0; l < L; ++l)
+        tmp[l] = (l < len1) ? static_cast<T>(l) : T(0);
+    detail::unroll<size_t, N>([&](size_t r) { hs[r] = Vec(tmp + r * S); });
+
+    for (size_t l = 0; l < L; ++l)
+        tmp[l] = (l + 1 >= len1) ? static_cast<T>(l + 1) : inert;
+    detail::unroll<size_t, N>([&](size_t r) { vs[r] = Vec(tmp + r * S); });
+
+    for (size_t l = 0; l < S; ++l)
+        tmp[l] = static_cast<T>(l);
+    const Vec lane_index(tmp);
+    /* lanes of the last vector that are rows */
+    const Vec real_last = lane_index < Vec(static_cast<T>(len1 - (N - 1) * S));
+    const Vec one(static_cast<T>(1));
+    /* the strand that enters the top lane at the next step */
+    Vec next_strand(static_cast<T>(L + 1));
+
+    /* The new v is the next link of the dependency chain, so it is assigned directly instead of through
+     * the swap mask (which would only be cancelled again by a compiler that notices). */
+    auto update = [&](size_t r, const Vec& match) {
+        Vec new_v = seaweed_simd::andnot(vs[r], match).max(hs[r]);
+        hs[r] = hs[r] ^ vs[r] ^ new_v;
+        vs[r] = new_v;
+    };
+
+    /* the cells of vector r on diagonal d that match. The characters of s2 are loaded from memory in
+     * the order the diagonals reach them. */
+    auto matches = [&](size_t d, size_t r) {
+        Vec match = Vec(s2 + (d + r * S) - (len1 - 1)) == chars[r];
+        return (r == N - 1) ? (match & real_last) : match;
+    };
+
+    /* Combs the diagonal d. All cells are inside of the grid. */
+    auto step = [&](size_t d) { detail::unroll<size_t, N>([&](size_t r) { update(r, matches(d, r)); }); };
+
+    /* Combs the diagonal d, where cells outside of the grid are not allowed to match, since that would
+     * swap strands in a row. The lanes in [lo, hi) are the cells inside of the grid. */
+    auto step_masked = [&](size_t d) {
+        const Vec lo(d + 1 < len1 ? static_cast<T>(len1 - 1 - d) : T(0));
+        const Vec hi(d >= len2 ? static_cast<T>(len2 + len1 - 1 - d) : static_cast<T>(L));
+        detail::unroll<size_t, N>([&](size_t r) {
+            Vec lane = lane_index + Vec(static_cast<T>(r * S));
+            update(r, matches(d, r) & (lane >= lo) & (lane < hi));
+        });
+    };
+
+    /* the strands move on to the next row */
+    auto shift_down = [&]() {
+        detail::unroll<size_t, N - 1>([&](size_t r) { vs[r] = vs[r].shift_down(vs[r + 1]); });
+        vs[N - 1] = vs[N - 1].shift_down(next_strand);
+        next_strand += one;
+    };
+
+    /* lane 0 is the strand leaving the last row, the following lanes are overwritten in later steps */
+    auto store = [&](size_t d) { vs[0].storeu(v + (d + 1 - len1)); };
+
+    /* the splitting into three loops keeps the masks out of the loop in the middle, where all the cells
+     * are inside of the grid. Without a column that has left the last row there is nothing to store. */
+    const size_t steps = len1 + len2 - 1;
+    const size_t head = len1 - 1;
+    const size_t middle_end = std::max(head, len2);
+    size_t d = 0;
+
+    for (; d < head; ++d) {
+        step_masked(d);
+        shift_down();
+    }
+
+    for (; d < middle_end; ++d) {
+        step(d);
+        store(d);
+        shift_down();
+    }
+
+    for (; d < steps; ++d) {
+        step_masked(d);
+        store(d);
+        shift_down();
+    }
+
+    /* the strands that left the rows to the right */
+    detail::unroll<size_t, N>([&](size_t r) { hs[r].storeu(tmp + r * S); });
+    for (size_t l = 0; l < len1; ++l)
+        h[l] = tmp[l];
+}
+
+/* returns false when the grid is not supported, which is when it has more than 4 vectors of rows or the
+ * strands in the lanes above the first row would not fit anymore */
+template <typename T>
+bool seaweed_comb_registers(const T* s1_rev, const T* s2, size_t len1, size_t len2, T* h, T* v)
+{
+    using Traits = SeaweedTraits<T>;
+    constexpr size_t S = Traits::lanes();
+    if (len1 == 0 || len1 > Traits::register_rows() ||
+        len1 + len2 + Traits::register_rows() >= Traits::max_strands())
+        return false;
+
+    switch ((len1 + S - 1) / S) {
+    case 1: seaweed_comb_registers_n<T, 1>(s1_rev, s2, len1, len2, h, v); break;
+    case 2: seaweed_comb_registers_n<T, 2>(s1_rev, s2, len1, len2, h, v); break;
+    case 3: seaweed_comb_registers_n<T, 3>(s1_rev, s2, len1, len2, h, v); break;
+    default: seaweed_comb_registers_n<T, 4>(s1_rev, s2, len1, len2, h, v); break;
+    }
+    return true;
+}
+
+#endif /* RAPIDFUZZ_SIMD */
+
+/* ------------------------------------------------------------------------------------------------------
+ * 3. Dispatch
+ *
+ * The arrays have to be padded, see SeaweedTraits<T>::padding() (h, v, s1_rev) and
+ * SeaweedTraits<T>::s2_padding() (s2, before and after).
+ * ------------------------------------------------------------------------------------------------------ */
+template <typename T>
+void seaweed_comb(const T* s1_rev, const T* s2, size_t len1, size_t len2, T* h, T* v)
+{
+#ifdef RAPIDFUZZ_SIMD
+    if (seaweed_comb_registers<T>(s1_rev, s2, len1, len2, h, v)) return;
+    seaweed_comb_simd<T>(s1_rev, s2, len1, len2, h, v);
+#else
+    seaweed_comb_scalar<T>(s1_rev, s2, len1, len2, h, v);
+#endif
+}
+
+/* ------------------------------------------------------------------------------------------------------
+ * 4. Input preparation
+ * ------------------------------------------------------------------------------------------------------ */
+
+/* All the memory of one call. It is a single allocation: with the default allocator several large
+ * buffers are handed back to the system and faulted in again on every call, which costs more than the
+ * combing for small inputs. The storage is zero-initialized, which the padding relies on.
+ *
+ *   s1_rev    s1 as ids, reversed                      len1 (+ padding)
+ *   s2        s2 as ids, readable before and after     len2 (+ s2 padding on both sides)
+ *   h, v      the strands leaving the grid             len1 / len2 (+ padding)
+ *   prefix, window, suffix   the LCS tables of SeaweedLcs
+ *
+ * s2 is not needed anymore once the strands are combed, so SeaweedLcs builds its end columns there. */
+template <typename T>
+class SeaweedWorkspace {
+public:
+    T* s1_rev;
+    T* s2;
+    T* h;
+    T* v;
+    T* prefix; /* len1 + 1 */
+    T* window; /* len2 - len1 + 1 */
+    T* suffix; /* len1 - 1 */
+
+    SeaweedWorkspace(size_t len1, size_t len2)
+    {
+        constexpr size_t pad = SeaweedTraits<T>::padding();
+        constexpr size_t s2_pad = SeaweedTraits<T>::s2_padding();
+
+        const size_t s1_rev_size = len1 + pad;
+        const size_t s2_size = s2_pad + len2 + s2_pad;
+        const size_t h_size = len1 + pad;
+        const size_t v_size = len2 + pad;
+        const size_t prefix_size = len1 + 1;
+        const size_t window_size = len2 - len1 + 1;
+        const size_t suffix_size = len1 - 1;
+
+        m_storage.resize(s1_rev_size + s2_size + h_size + v_size + prefix_size + window_size + suffix_size);
+        T* next = m_storage.data();
+        auto take = [&next](size_t size) {
+            T* p = next;
+            next += size;
+            return p;
+        };
+        s1_rev = take(s1_rev_size);
+        s2 = take(s2_size) + s2_pad;
+        h = take(h_size);
+        v = take(v_size);
+        prefix = take(prefix_size);
+        window = take(window_size);
+        suffix = take(suffix_size);
+    }
+
+    /* the pointers point into m_storage */
+    SeaweedWorkspace(const SeaweedWorkspace&) = delete;
+    SeaweedWorkspace& operator=(const SeaweedWorkspace&) = delete;
+
+private:
+    std::vector<T> m_storage;
+};
+
+/* Maps the characters to ids of type T, so that two characters are equal exactly when their ids are equal
+ * (equality as the pattern match vector defines it, which compares the characters as uint64_t).
+ * s1 is stored reversed. s1_rev and s2_ids have to have room for len1 / len2 ids. */
+template <typename T, typename InputIt1, typename InputIt2>
+void seaweed_char_ids(const Range<InputIt1>& s1, const Range<InputIt2>& s2, T* s1_rev, T* s2_ids)
+{
+    using CharT1 = iter_value_t<InputIt1>;
+    using CharT2 = iter_value_t<InputIt2>;
+    const size_t len1 = s1.size();
+
+    /* for characters of the same signedness that fit into T, the (sign extended) value is the id */
+    constexpr bool direct = sizeof(CharT1) <= sizeof(T) && sizeof(CharT2) <= sizeof(T) &&
+                            std::is_signed<CharT1>::value == std::is_signed<CharT2>::value;
+    if (direct) {
+        size_t i = len1;
+        for (auto ch : s1)
+            s1_rev[--i] = static_cast<T>(ch);
+        i = 0;
+        for (auto ch : s2)
+            s2_ids[i++] = static_cast<T>(ch);
+        return;
+    }
+
+    /* otherwise number the distinct characters of s1. Characters of s2 that do not occur in s1 never match
+     * anything, so they get an id that no character of s1 has (ids of s1 are < len1 <= max / 2) */
+    std::vector<uint64_t> keys;
+    keys.reserve(len1);
+    for (auto ch : s1)
+        keys.push_back(static_cast<uint64_t>(ch));
+    std::sort(keys.begin(), keys.end());
+    keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+
+    auto id_of = [&](uint64_t key) {
+        auto it = std::lower_bound(keys.begin(), keys.end(), key);
+        if (it == keys.end() || *it != key) return static_cast<T>(~T(0));
+        return static_cast<T>(it - keys.begin());
+    };
+
+    size_t i = len1;
+    for (auto ch : s1)
+        s1_rev[--i] = id_of(static_cast<uint64_t>(ch));
+    i = 0;
+    for (auto ch : s2)
+        s2_ids[i++] = id_of(static_cast<uint64_t>(ch));
+}
+
+/* ------------------------------------------------------------------------------------------------------
+ * 5. LCS tables
+ * ------------------------------------------------------------------------------------------------------ */
+
+/* LCS of s1 with all prefixes, windows and suffixes of s2: combs the strands and turns them into tables.
+ * All values are below len1 + len2, so they fit into the strand type T. The memory of the object is a
+ * single SeaweedWorkspace. */
+template <typename T>
+class SeaweedLcs {
+    SeaweedWorkspace<T> m_ws;
+    size_t m_len2_minus_len1;
+
+public:
+    /* requires 0 < len1 <= len2 and len1 + len2 < SeaweedTraits<T>::max_strands() */
+    template <typename InputIt1, typename InputIt2>
+    SeaweedLcs(const Range<InputIt1>& s1, const Range<InputIt2>& s2)
+        : m_ws(s1.size(), s2.size()), m_len2_minus_len1(s2.size() - s1.size())
+    {
+        const size_t len1 = s1.size();
+        const size_t len2 = s2.size();
+
+        seaweed_char_ids(s1, s2, m_ws.s1_rev, m_ws.s2);
+        seaweed_comb<T>(m_ws.s1_rev, m_ws.s2, len1, len2, m_ws.h, m_ws.v);
+
+        /* s2 is not needed anymore, so the end columns are built in its memory */
+        const Strands strands(m_ws.v, m_ws.s2, len1, len2);
+
+        size_t inside = 0;
+        build_prefix(m_ws.prefix, strands, inside);
+        m_ws.window[0] = m_ws.prefix[len1];
+        slide_window(m_ws.window, strands, inside);
+        build_suffix(m_ws.suffix, m_len2_minus_len1 + 1, strands, inside);
+    }
+
+    /* LCS of s1 and s2[0:k], k = 1..len1 */
+    size_t prefix_lcs(size_t k) const
+    {
+        return static_cast<size_t>(m_ws.prefix[k]);
+    }
+
+    /* LCS of s1 and s2[i:i+len1], i = 0..len2-len1 */
+    size_t window_lcs(size_t i) const
+    {
+        return static_cast<size_t>(m_ws.window[i]);
+    }
+
+    /* LCS of s1 and s2[i:], i = len2-len1..len2-1 */
+    size_t suffix_lcs(size_t i) const
+    {
+        /* the first suffix is the last window */
+        return static_cast<size_t>((i == m_len2_minus_len1) ? m_ws.window[i]
+                                                            : m_ws.suffix[i - m_len2_minus_len1 - 1]);
+    }
+
+    /* the pointers point into m_ws */
+    SeaweedLcs(const SeaweedLcs&) = delete;
+    SeaweedLcs& operator=(const SeaweedLcs&) = delete;
+
+private:
+    /* the top->bottom strands of the combed grid */
+    struct Strands {
+        const T* v;
+        T* end_col;
+        size_t len1;
+        size_t len2;
+
+        /* end_col[s]: bottom column where the strand starting at top column s ends, the maximum of T
+         * (which is never a column) if it leaves through the right side */
+        Strands(const T* v_, T* end_col_, size_t len1_, size_t len2_)
+            : v(v_), end_col(end_col_), len1(len1_), len2(len2_)
+        {
+            std::fill(end_col, end_col + len2, std::numeric_limits<T>::max());
+            for (size_t t = 0; t < len2; ++t) {
+                size_t strand = static_cast<size_t>(v[t]);
+                if (strand >= len1) end_col[strand - len1] = static_cast<T>(t);
+            }
+        }
+
+        /* the top column where the strand ending at bottom column t started, which wraps around to a
+         * huge number if it entered from the left */
+        size_t start_col(size_t t) const
+        {
+            return static_cast<size_t>(v[t]) - len1;
+        }
+
+        static size_t in_range(size_t x, size_t first, size_t last)
+        {
+            return static_cast<size_t>((x - first) < (last - first));
+        }
+
+        /* number of top->bottom strands that start or end at column k and start and end in the columns
+         * [first, last). A strand that starts and ends at k is only counted once. */
+        size_t at_column(size_t k, size_t first, size_t last) const
+        {
+            const size_t end = static_cast<size_t>(end_col[k]);
+            return in_range(end, first, last) + in_range(start_col(k), first, last) - (end == k);
+        }
+    };
+
+    /* number of top->bottom strands that start and end in the columns [0, k] */
+    static void build_prefix(T* prefix_out, const Strands& strands, size_t& inside)
+    {
+        for (size_t k = 0; k < strands.len1; ++k) {
+            inside += strands.at_column(k, 0, k + 1);
+            prefix_out[k + 1] = static_cast<T>(k + 1 - inside);
+        }
+    }
+
+    /* moves the window of length len1 over s2 */
+    static void slide_window(T* window_out, const Strands& strands, size_t& inside)
+    {
+        const size_t len1 = strands.len1;
+        for (size_t i = 0; i + len1 < strands.len2; ++i) {
+            size_t j = i + len1;
+            inside -= strands.at_column(i, i, j);
+            inside += strands.at_column(j, i + 1, j + 1);
+            window_out[i + 1] = static_cast<T>(len1 - inside);
+        }
+    }
+
+    /* shrinks the last window to the suffixes */
+    static void build_suffix(T* suffix_out, size_t first, const Strands& strands, size_t& inside)
+    {
+        const size_t len2 = strands.len2;
+        for (size_t k = len2 - strands.len1; k + 1 < len2; ++k) {
+            inside -= strands.at_column(k, k, len2);
+            suffix_out[k + 1 - first] = static_cast<T>(len2 - k - 1 - inside);
+        }
+    }
+};
+
+} // namespace detail
+} // namespace rapidfuzz
+
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <iterator>
 #include <sys/types.h>
 #include <vector>
@@ -11345,15 +12176,18 @@ static inline size_t score_cutoff_to_distance(double score_cutoff, size_t lensum
     return static_cast<size_t>(std::ceil(static_cast<double>(lensum) * (1.0 - score_cutoff / 100)));
 }
 
-template <typename InputIt1, typename InputIt2, typename CachedCharT1>
-ScoreAlignment<double>
-partial_ratio_impl(const detail::Range<InputIt1>& s1, const detail::Range<InputIt2>& s2,
-                   const CachedRatio<CachedCharT1>& cached_ratio,
-                   const detail::CharSet<iter_value_t<InputIt1>>& s1_char_set, double score_cutoff)
+/*
+ * Visits the candidates of partial_ratio in a fixed order and returns the best alignment. The
+ * similarity of a candidate is delegated to a provider, so the order (and therefore the chosen
+ * alignment on ties) is identical no matter how the similarities are calculated:
+ *   provider.window_distance(i)         indel distance of s2[i:i+len1] to s1
+ *   provider.prefix_similarity(i, cut)  ratio of s2[0:i] (0 if it is below cut or can be skipped)
+ *   provider.suffix_similarity(i, cut)  ratio of s2[i:]   (0 if it is below cut or can be skipped)
+ */
+template <typename Provider>
+ScoreAlignment<double> partial_ratio_search(size_t len1, size_t len2, Provider& provider, double score_cutoff)
 {
     ScoreAlignment<double> res;
-    size_t len1 = s1.size();
-    size_t len2 = s2.size();
     res.src_start = 0;
     res.src_end = len1;
     res.dest_start = 0;
@@ -11364,23 +12198,34 @@ partial_ratio_impl(const detail::Range<InputIt1>& s1, const detail::Range<InputI
         double norm_cutoff_sim = rapidfuzz::detail::NormSim_to_NormDist(score_cutoff / 100);
         size_t cutoff_dist = static_cast<size_t>(std::ceil(static_cast<double>(maximum) * norm_cutoff_sim));
         size_t best_dist = std::numeric_limits<size_t>::max();
-        std::vector<size_t> scores(len2 - len1, std::numeric_limits<size_t>::max());
-        std::vector<std::pair<size_t, size_t>> windows = {{0, len2 - len1 - 1}};
-        std::vector<std::pair<size_t, size_t>> new_windows;
+        constexpr size_t unknown = std::numeric_limits<size_t>::max();
+
+        /* A range of windows [first, second] with the distances of its end points, once they are known.
+         * The distances are passed down to the sub ranges instead of being kept in an array with one entry
+         * per window, since that array alone costs more than the whole search in typical cases. A range is
+         * only split into a left and a right range at once, so a left range hands the distance of its
+         * center (its second window) to the range that follows it. */
+        struct WindowRange {
+            size_t first;
+            size_t second;
+            size_t first_dist;
+            size_t second_dist;
+        };
+        std::vector<WindowRange> windows;
+        std::vector<WindowRange> new_windows;
+        /* a level of the search rarely has more than about a thousand ranges (1180 at most for a haystack of
+         * 12800 random characters). Reserving them at once avoids a series of growing reallocations. */
+        windows.reserve(std::min<size_t>(len2 - len1, 1024));
+        new_windows.reserve(std::min<size_t>(len2 - len1, 1024));
+        windows.push_back({0, len2 - len1 - 1, unknown, unknown});
 
         while (!windows.empty()) {
-            for (const auto& window : windows) {
-                auto subseq1_first = s2.begin() + static_cast<ptrdiff_t>(window.first);
-                auto subseq2_first = s2.begin() + static_cast<ptrdiff_t>(window.second);
-                auto subseq1 =
-                    detail::make_range(subseq1_first, subseq1_first + static_cast<ptrdiff_t>(len1));
-                auto subseq2 =
-                    detail::make_range(subseq2_first, subseq2_first + static_cast<ptrdiff_t>(len1));
-
-                if (scores[window.first] == std::numeric_limits<size_t>::max()) {
-                    scores[window.first] = cached_ratio.cached_indel.distance(subseq1);
-                    if (scores[window.first] < cutoff_dist) {
-                        cutoff_dist = best_dist = scores[window.first];
+            for (size_t k = 0; k < windows.size(); ++k) {
+                WindowRange window = windows[k];
+                if (window.first_dist == unknown) {
+                    window.first_dist = provider.window_distance(window.first);
+                    if (window.first_dist < cutoff_dist) {
+                        cutoff_dist = best_dist = window.first_dist;
                         res.dest_start = window.first;
                         res.dest_end = window.first + len1;
                         if (best_dist == 0) {
@@ -11389,10 +12234,10 @@ partial_ratio_impl(const detail::Range<InputIt1>& s1, const detail::Range<InputI
                         }
                     }
                 }
-                if (scores[window.second] == std::numeric_limits<size_t>::max()) {
-                    scores[window.second] = cached_ratio.cached_indel.distance(subseq2);
-                    if (scores[window.second] < cutoff_dist) {
-                        cutoff_dist = best_dist = scores[window.second];
+                if (window.second_dist == unknown) {
+                    window.second_dist = provider.window_distance(window.second);
+                    if (window.second_dist < cutoff_dist) {
+                        cutoff_dist = best_dist = window.second_dist;
                         res.dest_start = window.second;
                         res.dest_end = window.second + len1;
                         if (best_dist == 0) {
@@ -11400,22 +12245,27 @@ partial_ratio_impl(const detail::Range<InputIt1>& s1, const detail::Range<InputI
                             return res;
                         }
                     }
+                    /* the center of a split range is the second window of the left and the first of the right
+                     * range. Only the initial range has no right neighbor, but it is not split from one. */
+                    if (k % 2 == 0 && k + 1 < windows.size() && windows[k + 1].first == window.second)
+                        windows[k + 1].first_dist = window.second_dist;
                 }
 
                 size_t cell_diff = window.second - window.first;
                 if (cell_diff == 1) continue;
 
                 /* find the minimum score possible in the range first <-> last */
-                size_t known_edits = detail::abs_diff(scores[window.first], scores[window.second]);
+                size_t known_edits = detail::abs_diff(window.first_dist, window.second_dist);
                 /* half of the cells that are not needed for known_edits can lead to a better score */
                 size_t max_score_improvement = (cell_diff - known_edits / 2) / 2 * 2;
                 ptrdiff_t min_score =
-                    static_cast<ptrdiff_t>(std::min(scores[window.first], scores[window.second])) -
+                    static_cast<ptrdiff_t>(std::min(window.first_dist, window.second_dist)) -
                     static_cast<ptrdiff_t>(max_score_improvement);
                 if (min_score < static_cast<ptrdiff_t>(cutoff_dist)) {
                     size_t center = cell_diff / 2;
-                    new_windows.emplace_back(window.first, window.first + center);
-                    new_windows.emplace_back(window.first + center, window.second);
+                    new_windows.push_back({window.first, window.first + center, window.first_dist, unknown});
+                    new_windows.push_back(
+                        {window.first + center, window.second, unknown, window.second_dist});
                 }
             }
 
@@ -11432,10 +12282,7 @@ partial_ratio_impl(const detail::Range<InputIt1>& s1, const detail::Range<InputI
      * For len2 > len1 the prefix of length len1 was already handled by the window search. */
     size_t prefix_start = (len2 > len1) ? len1 - 1 : len1;
     for (size_t i = prefix_start; i > 0; --i) {
-        auto subseq = rapidfuzz::detail::make_range(s2.begin(), s2.begin() + static_cast<ptrdiff_t>(i));
-        if (!s1_char_set.find(subseq.back())) continue;
-
-        double ls_ratio = cached_ratio.similarity(subseq, score_cutoff);
+        double ls_ratio = provider.prefix_similarity(i, score_cutoff);
         if (ls_ratio > res.score) {
             score_cutoff = res.score = ls_ratio;
             res.dest_start = 0;
@@ -11447,10 +12294,7 @@ partial_ratio_impl(const detail::Range<InputIt1>& s1, const detail::Range<InputI
     /* for len1 == len2 the full string was already checked in the prefix loop */
     size_t suffix_start = (len2 > len1) ? len2 - len1 : 1;
     for (size_t i = suffix_start; i < len2; ++i) {
-        auto subseq = rapidfuzz::detail::make_range(s2.begin() + static_cast<ptrdiff_t>(i), s2.end());
-        if (!s1_char_set.find(subseq.front())) continue;
-
-        double ls_ratio = cached_ratio.similarity(subseq, score_cutoff);
+        double ls_ratio = provider.suffix_similarity(i, score_cutoff);
         if (ls_ratio > res.score) {
             score_cutoff = res.score = ls_ratio;
             res.dest_start = i;
@@ -11462,10 +12306,152 @@ partial_ratio_impl(const detail::Range<InputIt1>& s1, const detail::Range<InputI
     return res;
 }
 
+/* calculates every candidate with the bit-parallel Indel implementation */
+template <typename InputIt1, typename InputIt2, typename CachedCharT1>
+struct DirectPartialRatioProvider {
+    const detail::Range<InputIt2>& s2;
+    size_t len1;
+    const CachedRatio<CachedCharT1>& cached_ratio;
+    const detail::CharSet<iter_value_t<InputIt1>>& s1_char_set;
+
+    size_t window_distance(size_t i) const
+    {
+        auto first = s2.begin() + static_cast<ptrdiff_t>(i);
+        return cached_ratio.cached_indel.distance(
+            detail::make_range(first, first + static_cast<ptrdiff_t>(len1)));
+    }
+
+    double prefix_similarity(size_t i, double score_cutoff) const
+    {
+        auto subseq = detail::make_range(s2.begin(), s2.begin() + static_cast<ptrdiff_t>(i));
+        if (!s1_char_set.find(subseq.back())) return 0.0;
+        return cached_ratio.similarity(subseq, score_cutoff);
+    }
+
+    double suffix_similarity(size_t i, double score_cutoff) const
+    {
+        auto subseq = detail::make_range(s2.begin() + static_cast<ptrdiff_t>(i), s2.end());
+        if (!s1_char_set.find(subseq.front())) return 0.0;
+        return cached_ratio.similarity(subseq, score_cutoff);
+    }
+};
+
+/* looks the candidates up in the semi-local LCS */
+template <typename T>
+class SeaweedPartialRatioProvider {
+public:
+    template <typename InputIt1, typename InputIt2>
+    SeaweedPartialRatioProvider(const detail::Range<InputIt1>& s1, const detail::Range<InputIt2>& s2)
+        : lcs(s1, s2), len1(s1.size()), len2(s2.size())
+    {}
+
+    size_t window_distance(size_t i) const
+    {
+        return 2 * (len1 - lcs.window_lcs(i));
+    }
+
+    double prefix_similarity(size_t i, double score_cutoff) const
+    {
+        return lcs_to_ratio(lcs.prefix_lcs(i), len1 + i, score_cutoff);
+    }
+
+    double suffix_similarity(size_t i, double score_cutoff) const
+    {
+        return lcs_to_ratio(lcs.suffix_lcs(i), len1 + len2 - i, score_cutoff);
+    }
+
+private:
+    /* mirrors CachedIndel::normalized_similarity so we get the same probing pattern */
+    static double lcs_to_ratio(size_t lcs, size_t lensum, double score_cutoff)
+    {
+        score_cutoff /= 100;
+        double cutoff_score = rapidfuzz::detail::NormSim_to_NormDist(score_cutoff);
+        size_t cutoff_distance = static_cast<size_t>(std::ceil(static_cast<double>(lensum) * cutoff_score));
+        size_t dist = lensum - 2 * lcs;
+        if (dist > cutoff_distance) dist = cutoff_distance + 1;
+        double norm_dist = lensum ? static_cast<double>(dist) / static_cast<double>(lensum) : 0.0;
+        if (norm_dist > cutoff_score) norm_dist = 1.0;
+        double norm_sim = 1.0 - norm_dist;
+        return ((norm_sim >= score_cutoff) ? norm_sim : 0.0) * 100;
+    }
+
+    detail::SeaweedLcs<T> lcs;
+    size_t len1;
+    size_t len2;
+};
+
+/* Seaweed needs O(len1 * len2) time for any input. The bit-parallel search is faster for short needles and
+ * for similar text, but on text without a good match it evaluates nearly every window and grows cubically
+ * with the needle length.
+ *
+ * Break even points measured on random text: with SIMD, seaweed wins from about 16-48 characters
+ * (depending on the haystack length) and always from 192 characters on. Without SIMD the comb is much
+ * slower, so it only wins for long needles in short haystacks. */
+static inline bool use_seaweed(size_t len1, size_t len2)
+{
+#ifdef RAPIDFUZZ_SIMD
+    if (len1 >= 192) return true;
+    using Traits = detail::SeaweedTraits<detail::SeaweedStrand16>;
+    size_t min_len1 = (len2 < 2 * len1) ? 48 : (len2 < 4 * len1) ? 24 : 16;
+    size_t max_ratio = (len1 <= Traits::register_rows()) ? 200 : len1 * Traits::lanes() / 16;
+    return len1 >= min_len1 && len2 <= len1 * max_ratio;
+#else
+    return len1 >= 192 && len2 <= len1 * len1 / 128;
+#endif
+}
+
+template <typename T, typename InputIt1, typename InputIt2>
+ScoreAlignment<double> partial_ratio_seaweed_impl(const detail::Range<InputIt1>& s1,
+                                                  const detail::Range<InputIt2>& s2, double score_cutoff)
+{
+    SeaweedPartialRatioProvider<T> provider(s1, s2);
+    return partial_ratio_search(s1.size(), s2.size(), provider, score_cutoff);
+}
+
+template <typename InputIt1, typename InputIt2>
+bool partial_ratio_seaweed(const detail::Range<InputIt1>& s1, const detail::Range<InputIt2>& s2,
+                           double score_cutoff, ScoreAlignment<double>& res)
+{
+    size_t len1 = s1.size();
+    size_t len2 = s2.size();
+
+    if (!use_seaweed(len1, len2)) return false;
+
+    /* The strands are numbered 0 .. len1 + len2 - 1. They are stored in 16 bit lanes when they fit, since
+     * that doubles the number of cells per vector. */
+    uint64_t strands = static_cast<uint64_t>(len1) + static_cast<uint64_t>(len2);
+    if (strands < detail::SeaweedTraits<detail::SeaweedStrand16>::max_strands()) {
+        res = partial_ratio_seaweed_impl<detail::SeaweedStrand16>(s1, s2, score_cutoff);
+        return true;
+    }
+    if (strands < detail::SeaweedTraits<detail::SeaweedStrand32>::max_strands()) {
+        res = partial_ratio_seaweed_impl<detail::SeaweedStrand32>(s1, s2, score_cutoff);
+        return true;
+    }
+    return false;
+}
+
+template <typename InputIt1, typename InputIt2, typename CachedCharT1>
+ScoreAlignment<double>
+partial_ratio_impl(const detail::Range<InputIt1>& s1, const detail::Range<InputIt2>& s2,
+                   const CachedRatio<CachedCharT1>& cached_ratio,
+                   const detail::CharSet<iter_value_t<InputIt1>>& s1_char_set, double score_cutoff)
+{
+    ScoreAlignment<double> res;
+    if (partial_ratio_seaweed(s1, s2, score_cutoff, res)) return res;
+
+    DirectPartialRatioProvider<InputIt1, InputIt2, CachedCharT1> provider{s2, s1.size(), cached_ratio,
+                                                                          s1_char_set};
+    return partial_ratio_search(s1.size(), s2.size(), provider, score_cutoff);
+}
+
 template <typename InputIt1, typename InputIt2, typename CharT1 = iter_value_t<InputIt1>>
 ScoreAlignment<double> partial_ratio_impl(const detail::Range<InputIt1>& s1,
                                           const detail::Range<InputIt2>& s2, double score_cutoff)
 {
+    ScoreAlignment<double> res;
+    if (partial_ratio_seaweed(s1, s2, score_cutoff, res)) return res;
+
     CachedRatio<CharT1> cached_ratio(s1);
 
     detail::CharSet<CharT1> s1_char_set;

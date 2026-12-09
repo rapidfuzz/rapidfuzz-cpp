@@ -5,7 +5,10 @@
 #    include <catch2/matchers/catch_matchers_floating_point.hpp>
 #endif
 
+#include <rapidfuzz/distance/LCSseq.hpp>
 #include <rapidfuzz/fuzz.hpp>
+
+#include <random>
 
 #include "common.hpp"
 
@@ -254,4 +257,371 @@ TEST_CASE("RatioTest")
         score_test(97.5274725, fuzz::partial_ratio(str1, str2, 97.5));
         score_test(97.5274725, fuzz::partial_ratio(str2, str1, 97.5));
     }
+}
+
+/* Seaweed (semi-local LCS) used by partial_ratio. The tests are layered, so a failure points at the broken
+ * part: comb variants -> LCS tables -> partial_ratio search -> public partial_ratio */
+
+namespace {
+namespace rd = rapidfuzz::detail;
+namespace fd = rapidfuzz::fuzz::fuzz_detail;
+using Strand16 = rd::SeaweedStrand16;
+using Strand32 = rd::SeaweedStrand32;
+
+template <typename T = char>
+std::vector<T> random_vec(std::mt19937& gen, size_t len, size_t alphabet)
+{
+    std::vector<T> v(len);
+    for (auto& ch : v)
+        ch = static_cast<T>('a' + gen() % alphabet);
+    return v;
+}
+
+std::string random_text(std::mt19937& gen, size_t len, size_t alphabet)
+{
+    auto v = random_vec(gen, len, alphabet);
+    return std::string(v.begin(), v.end());
+}
+
+/* ---- 1. comb ---------------------------------------------------------------------------------------- */
+
+/* reference: combing row by row */
+template <typename T>
+void seaweed_comb_rows(const std::vector<T>& s1, const std::vector<T>& s2, std::vector<T>& h,
+                       std::vector<T>& v)
+{
+    size_t len1 = s1.size(), len2 = s2.size();
+    h.resize(len1);
+    v.resize(len2);
+    for (size_t i = 0; i < len1; ++i)
+        h[i] = static_cast<T>(i);
+    for (size_t j = 0; j < len2; ++j)
+        v[j] = static_cast<T>(len1 + j);
+    for (size_t i = 0; i < len1; ++i) {
+        T hs = h[len1 - 1 - i];
+        for (size_t j = 0; j < len2; ++j) {
+            T vs = v[j];
+            bool swap_strands = (s1[i] == s2[j]) || (hs > vs);
+            v[j] = swap_strands ? hs : vs;
+            hs = swap_strands ? vs : hs;
+        }
+        h[len1 - 1 - i] = hs;
+    }
+}
+
+/* Runs a comb variant (returns false if it does not support the grid) on random text and compares it with
+ * the reference. The arrays are padded as the contract of the comb demands, with characters from the
+ * alphabet, so that the lanes beyond a diagonal can match. */
+template <typename T, typename Comb>
+bool check_comb(Comb comb, std::mt19937& gen, size_t len1, size_t len2)
+{
+    constexpr size_t pad = rd::SeaweedTraits<T>::padding();
+    constexpr size_t s2_pad = rd::SeaweedTraits<T>::s2_padding();
+    const size_t alphabet = 1 + gen() % 4;
+    auto noise = [&](size_t n) { return random_vec<T>(gen, n, alphabet); };
+
+    std::vector<T> s1 = noise(len1), s2 = noise(len2);
+    std::vector<T> s1_rev(s1.rbegin(), s1.rend());
+    for (T ch : noise(pad))
+        s1_rev.push_back(ch);
+    std::vector<T> s2_padded = noise(s2_pad);
+    s2_padded.insert(s2_padded.end(), s2.begin(), s2.end());
+    for (T ch : noise(s2_pad))
+        s2_padded.push_back(ch);
+
+    std::vector<T> h(len1 + pad, static_cast<T>(7)), v(len2 + pad, static_cast<T>(9)), ref_h, ref_v;
+    if (!comb(s1_rev.data(), s2_padded.data() + s2_pad, len1, len2, h.data(), v.data())) return false;
+
+    seaweed_comb_rows(s1, s2, ref_h, ref_v);
+    INFO("len1 = " << len1 << ", len2 = " << len2 << ", alphabet = " << alphabet);
+    REQUIRE(std::equal(ref_h.begin(), ref_h.end(), h.begin()));
+    REQUIRE(std::equal(ref_v.begin(), ref_v.end(), v.begin()));
+    /* the padding of h is not touched (the padding of v is scratch space) */
+    for (size_t i = 0; i < pad; ++i)
+        REQUIRE(h[len1 + i] == static_cast<T>(7));
+    return true;
+}
+
+/* Checks a variant on sizes around the points where it changes behaviour (whole vectors of rows, the last
+ * partial vector, grids barely longer than high) and on random sizes. It has to support exactly the grids
+ * with len1 <= max_rows. */
+template <typename T, typename Comb>
+void check_comb_variant(Comb comb, size_t max_rows, uint32_t seed)
+{
+    std::mt19937 gen(seed);
+    auto check = [&](size_t len1, size_t len2) {
+        REQUIRE(check_comb<T>(comb, gen, len1, len2) == (len1 <= max_rows));
+    };
+
+    const size_t lanes = rd::SeaweedTraits<T>::lanes() ? rd::SeaweedTraits<T>::lanes() : 16;
+    for (size_t len1 : {size_t(1), size_t(2), size_t(3), lanes - 1, lanes, lanes + 1, 2 * lanes + 1,
+                        3 * lanes, 4 * lanes - 1, 4 * lanes, 4 * lanes + 1, 5 * lanes + 3})
+    {
+        for (size_t extra : {size_t(0), size_t(1), lanes - 1, lanes, lanes + 1, 3 * len1 + 5})
+            check(len1, len1 + extra);
+    }
+    for (int it = 0; it < 200; ++it) {
+        size_t len1 = 1 + gen() % 80;
+        check(len1, len1 + gen() % 200);
+    }
+}
+
+template <typename T>
+void check_all_combs(uint32_t seed)
+{
+    check_comb_variant<T>(
+        [](const T* s1, const T* s2, size_t l1, size_t l2, T* h, T* v) {
+            rd::seaweed_comb<T>(s1, s2, l1, l2, h, v);
+            return true;
+        },
+        SIZE_MAX, seed);
+#ifdef RAPIDFUZZ_SIMD
+    check_comb_variant<T>(
+        [](const T* s1, const T* s2, size_t l1, size_t l2, T* h, T* v) {
+            rd::seaweed_comb_simd<T>(s1, s2, l1, l2, h, v);
+            return true;
+        },
+        SIZE_MAX, seed + 1);
+    check_comb_variant<T>([](const T* s1, const T* s2, size_t l1, size_t l2, T* h,
+                             T* v) { return rd::seaweed_comb_registers<T>(s1, s2, l1, l2, h, v); },
+                          rd::SeaweedTraits<T>::register_rows(), seed + 2);
+#endif
+}
+
+/* ---- 2. LCS tables ---------------------------------------------------------------------------------- */
+
+/* compares all prefixes, windows and suffixes with the LCS of the substring */
+template <typename T, typename C1, typename C2>
+void check_lcs_tables(const C1& s1, const C2& s2)
+{
+    const size_t len1 = s1.size();
+    const size_t len2 = s2.size();
+    auto sub = [&](size_t first, size_t last) {
+        return C2(s2.begin() + static_cast<std::ptrdiff_t>(first),
+                  s2.begin() + static_cast<std::ptrdiff_t>(last));
+    };
+
+    rd::SeaweedLcs<T> lcs(rd::make_range(s1.data(), s1.data() + len1),
+                          rd::make_range(s2.data(), s2.data() + len2));
+    INFO("len1 = " << len1 << ", len2 = " << len2);
+    for (size_t k = 1; k <= len1; ++k)
+        REQUIRE(lcs.prefix_lcs(k) == rapidfuzz::lcs_seq_similarity(s1, sub(0, k)));
+    for (size_t i = 0; i + len1 <= len2; ++i)
+        REQUIRE(lcs.window_lcs(i) == rapidfuzz::lcs_seq_similarity(s1, sub(i, i + len1)));
+    for (size_t i = len2 - len1; i < len2; ++i)
+        REQUIRE(lcs.suffix_lcs(i) == rapidfuzz::lcs_seq_similarity(s1, sub(i, len2)));
+}
+
+template <typename T>
+void check_lcs_tables_random(uint32_t seed)
+{
+    std::mt19937 gen(seed);
+    for (int it = 0; it < 120; ++it) {
+        size_t len1 = 1 + gen() % 70;
+        size_t len2 = len1 + (it % 4 == 0 ? gen() % 2 : gen() % 150); /* includes len2 == len1 (+ 1) */
+        size_t alphabet = 1 + gen() % 4;
+        check_lcs_tables<T>(random_text(gen, len1, alphabet), random_text(gen, len2, alphabet));
+    }
+
+    /* characters that do not fit the strand type are numbered, see seaweed_char_ids */
+    const uint32_t pool[] = {0xFFFFFFFFu, 0x10000u, 0x10001u, 1u, 0u};
+    auto random_wide = [&](size_t len) {
+        std::vector<uint32_t> v(len);
+        for (auto& ch : v)
+            ch = pool[gen() % 5];
+        return v;
+    };
+    for (int it = 0; it < 30; ++it) {
+        size_t len1 = 1 + gen() % 40;
+        check_lcs_tables<T>(random_wide(len1), random_wide(len1 + gen() % 100));
+    }
+}
+
+/* ---- 3. search on top of the tables ----------------------------------------------------------------- */
+
+/* partial_ratio_seaweed_impl has to find the same alignment as the bit-parallel search. The reference
+ * hashes the characters as the pattern match vector does (as uint64_t), which is also what makes
+ * characters of different types equal. */
+template <typename T, typename C1, typename C2>
+void expect_matches_bitparallel(const C1& s1, const C2& s2, double cutoff)
+{
+    const size_t len1 = s1.size();
+    const size_t len2 = s2.size();
+    std::vector<uint64_t> u1(s1.begin(), s1.end()), u2(s2.begin(), s2.end());
+
+    rapidfuzz::fuzz::CachedRatio<uint64_t> cached(u1.data(), u1.data() + len1);
+    rd::CharSet<uint64_t> chars;
+    for (auto ch : u1)
+        chars.insert(ch);
+    auto ru2 = rd::make_range(u2.data(), u2.data() + len2);
+    fd::DirectPartialRatioProvider<const uint64_t*, const uint64_t*, uint64_t> direct{ru2, len1, cached,
+                                                                                      chars};
+    auto expected = fd::partial_ratio_search(len1, len2, direct, cutoff);
+
+    auto actual = fd::partial_ratio_seaweed_impl<T>(rd::make_range(s1.data(), s1.data() + len1),
+                                                    rd::make_range(s2.data(), s2.data() + len2), cutoff);
+
+    INFO("len1 = " << len1 << ", len2 = " << len2 << ", cutoff = " << cutoff);
+    REQUIRE(actual.score == expected.score);
+    REQUIRE(actual.dest_start == expected.dest_start);
+    REQUIRE(actual.dest_end == expected.dest_end);
+}
+
+/* ---- 4. public API ---------------------------------------------------------------------------------- */
+
+/* best ratio of a against the windows, prefixes and suffixes of b, which is what partial_ratio maximizes.
+ * Needs a.size() <= b.size() */
+double naive_partial_ratio_oriented(const std::string& a, const std::string& b)
+{
+    double best = 0;
+    auto consider = [&](size_t first, size_t last) {
+        best = std::max(best, fuzz::ratio(a, b.substr(first, last - first)));
+    };
+    for (size_t i = 0; i + a.size() <= b.size(); ++i)
+        consider(i, i + a.size());
+    for (size_t k = 1; k < a.size(); ++k)
+        consider(0, k);
+    for (size_t i = b.size() - a.size() + 1; i < b.size(); ++i)
+        consider(i, b.size());
+    return best;
+}
+
+double naive_partial_ratio(const std::string& s1, const std::string& s2)
+{
+    const std::string& shorter = (s1.size() <= s2.size()) ? s1 : s2;
+    const std::string& longer = (s1.size() <= s2.size()) ? s2 : s1;
+    double best = naive_partial_ratio_oriented(shorter, longer);
+    /* for equal lengths both strings are the needle */
+    if (shorter.size() == longer.size()) best = std::max(best, naive_partial_ratio_oriented(longer, shorter));
+    return best;
+}
+
+/* returns whether partial_ratio uses seaweed for these strings */
+bool check_public_partial_ratio(const std::string& s1, const std::string& s2)
+{
+    const double expected = naive_partial_ratio(s1, s2);
+    INFO("len1 = " << s1.size() << ", len2 = " << s2.size());
+
+    auto alignment = fuzz::partial_ratio_alignment(s1, s2);
+    score_test(expected, alignment.score);
+    REQUIRE(fuzz::partial_ratio(s1, s2) == alignment.score);
+
+    /* the alignment has to describe substrings that have this score */
+    REQUIRE(alignment.src_end <= s1.size());
+    REQUIRE(alignment.dest_end <= s2.size());
+    score_test(alignment.score,
+               fuzz::ratio(s1.substr(alignment.src_start, alignment.src_end - alignment.src_start),
+                           s2.substr(alignment.dest_start, alignment.dest_end - alignment.dest_start)));
+
+    /* score_cutoff: everything below it is reported as 0 */
+    if (expected > 1) score_test(expected, fuzz::partial_ratio(s1, s2, expected - 0.5));
+    if (expected < 99) REQUIRE(fuzz::partial_ratio(s1, s2, expected + 0.5) == 0.0);
+
+    size_t shorter = std::min(s1.size(), s2.size());
+    size_t longer = std::max(s1.size(), s2.size());
+    return fd::use_seaweed(shorter, longer) && shorter + longer < rd::SeaweedTraits<Strand32>::max_strands();
+}
+} // namespace
+
+TEST_CASE("seaweed comb matches the row loop")
+{
+    check_all_combs<Strand16>(1);
+    check_all_combs<Strand32>(10);
+    /* the scalar comb is only used (and valid) with unsigned strands, whatever the backend uses */
+    for (auto seed : {20u, 21u}) {
+        auto scalar16 = [](const uint16_t* s1, const uint16_t* s2, size_t l1, size_t l2, uint16_t* h,
+                           uint16_t* v) {
+            rd::seaweed_comb_scalar<uint16_t>(s1, s2, l1, l2, h, v);
+            return true;
+        };
+        auto scalar32 = [](const uint32_t* s1, const uint32_t* s2, size_t l1, size_t l2, uint32_t* h,
+                           uint32_t* v) {
+            rd::seaweed_comb_scalar<uint32_t>(s1, s2, l1, l2, h, v);
+            return true;
+        };
+        check_comb_variant<uint16_t>(scalar16, SIZE_MAX, seed);
+        check_comb_variant<uint32_t>(scalar32, SIZE_MAX, seed);
+    }
+}
+
+TEST_CASE("seaweed lcs tables match LCSseq")
+{
+    check_lcs_tables_random<Strand16>(30);
+    check_lcs_tables_random<Strand32>(31);
+}
+
+TEST_CASE("seaweed partial_ratio matches the bit-parallel search")
+{
+    std::mt19937 gen(40);
+    for (int it = 0; it < 300; ++it) {
+        size_t len1 = 1 + gen() % 120;
+        size_t len2 = len1 + (gen() % 3 == 0 ? 0 : gen() % 400);
+        std::string s1 = random_text(gen, len1, 1 + gen() % 4);
+        std::string s2 = random_text(gen, len2, 1 + gen() % 4);
+        if (it % 4 == 0) s2.replace(gen() % (len2 - len1 + 1), len1, s1);
+        double cutoff = (it % 2) ? 0.0 : static_cast<double>(gen() % 90);
+
+        expect_matches_bitparallel<Strand16>(s1, s2, cutoff);
+        expect_matches_bitparallel<Strand32>(s1, s2, cutoff);
+    }
+
+    /* mixed signedness: values around -1 / 0xFF / 0xFFFFFFFF are equal under operator== for some pairs */
+    const uint32_t pool[] = {0xFFFFFFFFu, 0xFFu, 1u, 0u};
+    for (int it = 0; it < 100; ++it) {
+        std::vector<int8_t> s1(1 + gen() % 60);
+        std::vector<uint32_t> s2(s1.size() + gen() % 200);
+        for (auto& ch : s1)
+            ch = static_cast<int8_t>(pool[gen() % 4]);
+        for (auto& ch : s2)
+            ch = pool[gen() % 4];
+        expect_matches_bitparallel<Strand16>(s1, s2, 0.0);
+        expect_matches_bitparallel<Strand32>(s1, s2, 0.0);
+    }
+}
+
+TEST_CASE("seaweed partial_ratio with many strands matches the bit-parallel search")
+{
+    std::mt19937 gen(50);
+    /* 16 bit lanes hold up to 2^16 strands with an unsigned max (AVX2, NEON) and 2^15 otherwise. A needle
+     * of 40 characters uses the register kernel up to len2 = 65431 with AVX2, and the generic one after */
+    const std::pair<size_t, size_t> sizes[] = {{300, 40000}, {40, 40000}, {40, 65400}, {40, 65450}};
+    for (const auto& size : sizes) {
+        std::string s1 = random_text(gen, size.first, 3);
+        std::string s2 = random_text(gen, size.second, 3);
+        s2.replace(size.second - 1000, size.first, s1);
+        for (size_t i = 0; i < size.first; i += 7)
+            s2[size.second - 1000 + i] = 'a';
+
+        if (size.first + size.second < rd::SeaweedTraits<Strand16>::max_strands())
+            expect_matches_bitparallel<Strand16>(s1, s2, 0.0);
+        expect_matches_bitparallel<Strand32>(s1, s2, 0.0);
+    }
+}
+
+TEST_CASE("partial_ratio matches a naive implementation where it uses seaweed")
+{
+    std::mt19937 gen(60);
+    /* covers the register kernel, the generic one and (needle >= 192) the scalar one, with equal lengths and
+     * much longer haystacks. The last one needs more than 16 bit strands */
+    const std::pair<size_t, size_t> sizes[] = {{48, 48},   {48, 49},   {50, 60},   {64, 200},  {65, 300},
+                                               {100, 300}, {200, 200}, {200, 260}, {250, 700}, {400, 66000}};
+    size_t seaweed_cases = 0;
+    for (const auto& size : sizes) {
+        for (size_t alphabet : {size_t(2), size_t(4), size_t(26)}) {
+            std::string s1 = random_text(gen, size.first, alphabet);
+            std::string s2 = random_text(gen, size.second, alphabet);
+            /* plant a noisy copy of s1 (and of the start of it at the end), so that there is a good match */
+            std::string copy = s1;
+            for (size_t i = 0; i < copy.size(); i += 9)
+                copy[i] = 'z';
+            s2.replace(gen() % (size.second - size.first + 1), size.first, copy);
+            s2.replace(size.second - size.first / 2, size.first / 2, s1.substr(0, size.first / 2));
+
+            /* both argument orders */
+            seaweed_cases += check_public_partial_ratio(s1, s2);
+            seaweed_cases += check_public_partial_ratio(s2, s1);
+        }
+    }
+    /* make sure that the test does not silently stop covering the seaweed path */
+    REQUIRE(seaweed_cases > 0);
 }

@@ -89,6 +89,21 @@ public:
         *this = *this - b;
         return *this;
     }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u64(vceqq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u64(vcgeq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u64(vcgtq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
+    }
 };
 
 template <>
@@ -131,6 +146,24 @@ public:
         vst1q_u32(p, vreinterpretq_u32_u8(vec));
     }
 
+    /* unaligned store */
+    void storeu(uint32_t* p) const noexcept
+    {
+        vst1q_u32(p, vreinterpretq_u32_u8(vec));
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vmaxq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return vreinterpretq_u8_u32(vextq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(carry.vec), 1));
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return vreinterpretq_u8_u32(vaddq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
@@ -156,6 +189,21 @@ public:
     {
         *this = *this - b;
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vceqq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vcgeq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vcgtq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
     }
 };
 
@@ -199,6 +247,24 @@ public:
         vst1q_u16(p, vreinterpretq_u16_u8(vec));
     }
 
+    /* unaligned store */
+    void storeu(uint16_t* p) const noexcept
+    {
+        vst1q_u16(p, vreinterpretq_u16_u8(vec));
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vmaxq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return vreinterpretq_u8_u16(vextq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(carry.vec), 1));
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return vreinterpretq_u8_u16(vaddq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
@@ -224,6 +290,21 @@ public:
     {
         *this = *this - b;
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vceqq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vcgeq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vcgtq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
     }
 };
 
@@ -293,6 +374,21 @@ public:
         *this = *this - b;
         return *this;
     }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vceqq_u8(vec, b.vec);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vcgeq_u8(vec, b.vec);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vcgtq_u8(vec, b.vec);
+    }
 };
 
 template <typename T>
@@ -356,30 +452,6 @@ template <typename T>
 native_simd<T> andnot(const native_simd<T>& a, const native_simd<T>& b)
 {
     return vbicq_u8(a, b);
-}
-
-static inline native_simd<uint8_t> operator==(const native_simd<uint8_t>& a,
-                                              const native_simd<uint8_t>& b) noexcept
-{
-    return vceqq_u8(a, b);
-}
-
-static inline native_simd<uint16_t> operator==(const native_simd<uint16_t>& a,
-                                               const native_simd<uint16_t>& b) noexcept
-{
-    return vreinterpretq_u8_u16(vceqq_u16(vreinterpretq_u16_u8(a), vreinterpretq_u16_u8(b)));
-}
-
-static inline native_simd<uint32_t> operator==(const native_simd<uint32_t>& a,
-                                               const native_simd<uint32_t>& b) noexcept
-{
-    return vreinterpretq_u8_u32(vceqq_u32(vreinterpretq_u32_u8(a), vreinterpretq_u32_u8(b)));
-}
-
-static inline native_simd<uint64_t> operator==(const native_simd<uint64_t>& a,
-                                               const native_simd<uint64_t>& b) noexcept
-{
-    return vreinterpretq_u8_u64(vceqq_u64(vreinterpretq_u64_u8(a), vreinterpretq_u64_u8(b)));
 }
 
 template <typename T>
@@ -476,60 +548,10 @@ native_simd<T> operator~(const native_simd<T>& a) noexcept
     return vmvnq_u8(a);
 }
 
-/* NEON has unsigned compares for every lane size, so unlike SSE2 no sign flipping or
- * saturating tricks are needed */
-static inline native_simd<uint8_t> operator>=(const native_simd<uint8_t>& a,
-                                              const native_simd<uint8_t>& b) noexcept
-{
-    return vcgeq_u8(a, b);
-}
-
-static inline native_simd<uint16_t> operator>=(const native_simd<uint16_t>& a,
-                                               const native_simd<uint16_t>& b) noexcept
-{
-    return vreinterpretq_u8_u16(vcgeq_u16(vreinterpretq_u16_u8(a), vreinterpretq_u16_u8(b)));
-}
-
-static inline native_simd<uint32_t> operator>=(const native_simd<uint32_t>& a,
-                                               const native_simd<uint32_t>& b) noexcept
-{
-    return vreinterpretq_u8_u32(vcgeq_u32(vreinterpretq_u32_u8(a), vreinterpretq_u32_u8(b)));
-}
-
-static inline native_simd<uint64_t> operator>=(const native_simd<uint64_t>& a,
-                                               const native_simd<uint64_t>& b) noexcept
-{
-    return vreinterpretq_u8_u64(vcgeq_u64(vreinterpretq_u64_u8(a), vreinterpretq_u64_u8(b)));
-}
-
 template <typename T>
 static inline native_simd<T> operator<=(const native_simd<T>& a, const native_simd<T>& b) noexcept
 {
     return b >= a;
-}
-
-static inline native_simd<uint8_t> operator>(const native_simd<uint8_t>& a,
-                                             const native_simd<uint8_t>& b) noexcept
-{
-    return vcgtq_u8(a, b);
-}
-
-static inline native_simd<uint16_t> operator>(const native_simd<uint16_t>& a,
-                                              const native_simd<uint16_t>& b) noexcept
-{
-    return vreinterpretq_u8_u16(vcgtq_u16(vreinterpretq_u16_u8(a), vreinterpretq_u16_u8(b)));
-}
-
-static inline native_simd<uint32_t> operator>(const native_simd<uint32_t>& a,
-                                              const native_simd<uint32_t>& b) noexcept
-{
-    return vreinterpretq_u8_u32(vcgtq_u32(vreinterpretq_u32_u8(a), vreinterpretq_u32_u8(b)));
-}
-
-static inline native_simd<uint64_t> operator>(const native_simd<uint64_t>& a,
-                                              const native_simd<uint64_t>& b) noexcept
-{
-    return vreinterpretq_u8_u64(vcgtq_u64(vreinterpretq_u64_u8(a), vreinterpretq_u64_u8(b)));
 }
 
 template <typename T>

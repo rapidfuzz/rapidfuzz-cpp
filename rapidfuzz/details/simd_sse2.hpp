@@ -17,6 +17,9 @@ namespace simd_sse2 {
 template <typename T>
 class native_simd;
 
+template <typename T>
+native_simd<T> operator~(const native_simd<T>& a) noexcept;
+
 template <>
 class native_simd<uint64_t> {
 public:
@@ -82,6 +85,37 @@ public:
         xmm = _mm_sub_epi64(xmm, b);
         return *this;
     }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        // no 64 compare instruction. Do two 32 bit compares
+        __m128i com32 = _mm_cmpeq_epi32(xmm, b);         // 32 bit compares
+        __m128i com32s = _mm_shuffle_epi32(com32, 0xB1); // swap low and high dwords
+        __m128i test = _mm_and_si128(com32, com32s);     // low & high
+        __m128i teste = _mm_srai_epi32(test, 31);        // extend sign bit to 32 bits
+        __m128i testee = _mm_shuffle_epi32(teste, 0xF5); // extend sign bit to 64 bits
+        return testee;
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        __m128i sign32 = _mm_set1_epi32(static_cast<int32_t>(0x80000000)); // sign bit of each dword
+        __m128i aflip = _mm_xor_si128(xmm, sign32);        // a with sign bits flipped to use signed compare
+        __m128i bflip = _mm_xor_si128(b, sign32);          // b with sign bits flipped to use signed compare
+        __m128i equal = _mm_cmpeq_epi32(xmm, b);           // a == b, dwords
+        __m128i bigger = _mm_cmpgt_epi32(aflip, bflip);    // a > b, dwords
+        __m128i biggerl = _mm_shuffle_epi32(bigger, 0xA0); // a > b, low dwords copied to high dwords
+        __m128i eqbig = _mm_and_si128(equal, biggerl);     // high part equal and low part bigger
+        __m128i hibig =
+            _mm_or_si128(bigger, eqbig); // high part bigger or high part equal and low part bigger
+        __m128i big = _mm_shuffle_epi32(hibig, 0xF5); // result copied to low part
+        return big;
+    }
 };
 
 template <>
@@ -123,6 +157,12 @@ public:
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
+    /* unaligned store */
+    void storeu(uint32_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return _mm_add_epi32(xmm, b);
@@ -148,6 +188,29 @@ public:
     {
         xmm = _mm_sub_epi32(xmm, b);
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi32(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        /* sse4.1 */
+#if 0
+        return (Vec4ib)_mm_cmpeq_epi32(_mm_max_epu32(xmm, b), xmm); // a == max(a,b)
+#endif
+
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        __m128i signbit = _mm_set1_epi32(static_cast<int32_t>(0x80000000));
+        __m128i a1 = _mm_xor_si128(xmm, signbit);
+        __m128i b1 = _mm_xor_si128(b, signbit);
+        return _mm_cmpgt_epi32(a1, b1); // signed compare
     }
 };
 
@@ -190,6 +253,12 @@ public:
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
+    /* unaligned store */
+    void storeu(uint16_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return _mm_add_epi16(xmm, b);
@@ -215,6 +284,201 @@ public:
     {
         xmm = _mm_sub_epi16(xmm, b);
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi16(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        /* sse4.1 */
+#if 0
+        return _mm_cmpeq_epi16(_mm_max_epu16(xmm, b), xmm); // a == max(a,b)
+#endif
+
+        __m128i s = _mm_subs_epu16(b, xmm);             // b-a, saturated
+        return _mm_cmpeq_epi16(s, _mm_setzero_si128()); // s == 0
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return ~(b >= *this);
+    }
+};
+
+template <>
+class native_simd<int16_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 8;
+    __m128i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m128i val) noexcept : xmm(val)
+    {}
+
+    native_simd(int16_t a) noexcept : xmm(_mm_set1_epi16(a))
+    {}
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m128i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
+        return *this;
+    }
+
+    void store(int16_t* p) const noexcept
+    {
+        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    void storeu(int16_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return _mm_max_epi16(xmm, b);
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return _mm_or_si128(_mm_srli_si128(xmm, 2), _mm_slli_si128(carry, 14));
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm_add_epi16(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm_add_epi16(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm_sub_epi16(xmm, b);
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi16(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return _mm_cmpgt_epi16(xmm, b);
+    }
+};
+
+template <>
+class native_simd<int32_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 4;
+    __m128i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m128i val) noexcept : xmm(val)
+    {}
+
+    native_simd(int32_t a) noexcept : xmm(_mm_set1_epi32(a))
+    {}
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m128i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
+        return *this;
+    }
+
+    void store(int32_t* p) const noexcept
+    {
+        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    void storeu(int32_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        /* pmaxsd is SSE4.1 */
+        __m128i gt = _mm_cmpgt_epi32(xmm, b);
+        return _mm_or_si128(_mm_and_si128(gt, xmm), _mm_andnot_si128(gt, b));
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return _mm_or_si128(_mm_srli_si128(xmm, 4), _mm_slli_si128(carry, 12));
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm_add_epi32(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm_add_epi32(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm_sub_epi32(xmm, b);
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi32(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return _mm_cmpgt_epi32(xmm, b);
     }
 };
 
@@ -282,6 +546,21 @@ public:
     {
         xmm = _mm_sub_epi8(xmm, b);
         return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi8(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi8(_mm_max_epu8(xmm, b), xmm); // a == max(a,b)
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return ~(b >= *this);
     }
 };
 
@@ -385,36 +664,6 @@ native_simd<T> andnot(const native_simd<T>& a, const native_simd<T>& b)
     return _mm_andnot_si128(b, a);
 }
 
-static inline native_simd<uint8_t> operator==(const native_simd<uint8_t>& a,
-                                              const native_simd<uint8_t>& b) noexcept
-{
-    return _mm_cmpeq_epi8(a, b);
-}
-
-static inline native_simd<uint16_t> operator==(const native_simd<uint16_t>& a,
-                                               const native_simd<uint16_t>& b) noexcept
-{
-    return _mm_cmpeq_epi16(a, b);
-}
-
-static inline native_simd<uint32_t> operator==(const native_simd<uint32_t>& a,
-                                               const native_simd<uint32_t>& b) noexcept
-{
-    return _mm_cmpeq_epi32(a, b);
-}
-
-static inline native_simd<uint64_t> operator==(const native_simd<uint64_t>& a,
-                                               const native_simd<uint64_t>& b) noexcept
-{
-    // no 64 compare instruction. Do two 32 bit compares
-    __m128i com32 = _mm_cmpeq_epi32(a, b);           // 32 bit compares
-    __m128i com32s = _mm_shuffle_epi32(com32, 0xB1); // swap low and high dwords
-    __m128i test = _mm_and_si128(com32, com32s);     // low & high
-    __m128i teste = _mm_srai_epi32(test, 31);        // extend sign bit to 32 bits
-    __m128i testee = _mm_shuffle_epi32(teste, 0xF5); // extend sign bit to 64 bits
-    return testee;
-}
-
 template <typename T>
 static inline native_simd<T> operator!=(const native_simd<T>& a, const native_simd<T>& b) noexcept
 {
@@ -510,87 +759,10 @@ native_simd<T> operator~(const native_simd<T>& a) noexcept
     return _mm_xor_si128(a, _mm_set1_epi32(-1));
 }
 
-// potentially we want a special native_simd<bool> for this
-static inline native_simd<uint8_t> operator>=(const native_simd<uint8_t>& a,
-                                              const native_simd<uint8_t>& b) noexcept
-{
-    return _mm_cmpeq_epi8(_mm_max_epu8(a, b), a); // a == max(a,b)
-}
-
-static inline native_simd<uint16_t> operator>=(const native_simd<uint16_t>& a,
-                                               const native_simd<uint16_t>& b) noexcept
-{
-    /* sse4.1 */
-#if 0
-    return _mm_cmpeq_epi16(_mm_max_epu16(a, b), a); // a == max(a,b)
-#endif
-
-    __m128i s = _mm_subs_epu16(b, a);               // b-a, saturated
-    return _mm_cmpeq_epi16(s, _mm_setzero_si128()); // s == 0
-}
-
-static inline native_simd<uint64_t> operator>(const native_simd<uint64_t>& a,
-                                              const native_simd<uint64_t>& b) noexcept;
-static inline native_simd<uint32_t> operator>(const native_simd<uint32_t>& a,
-                                              const native_simd<uint32_t>& b) noexcept;
-
-static inline native_simd<uint32_t> operator>=(const native_simd<uint32_t>& a,
-                                               const native_simd<uint32_t>& b) noexcept
-{
-    /* sse4.1 */
-#if 0
-    return (Vec4ib)_mm_cmpeq_epi32(_mm_max_epu32(a, b), a); // a == max(a,b)
-#endif
-
-    return ~(b > a);
-}
-
-static inline native_simd<uint64_t> operator>=(const native_simd<uint64_t>& a,
-                                               const native_simd<uint64_t>& b) noexcept
-{
-    return ~(b > a);
-}
-
 template <typename T>
 static inline native_simd<T> operator<=(const native_simd<T>& a, const native_simd<T>& b) noexcept
 {
     return b >= a;
-}
-
-static inline native_simd<uint8_t> operator>(const native_simd<uint8_t>& a,
-                                             const native_simd<uint8_t>& b) noexcept
-{
-    return ~(b >= a);
-}
-
-static inline native_simd<uint16_t> operator>(const native_simd<uint16_t>& a,
-                                              const native_simd<uint16_t>& b) noexcept
-{
-    return ~(b >= a);
-}
-
-static inline native_simd<uint32_t> operator>(const native_simd<uint32_t>& a,
-                                              const native_simd<uint32_t>& b) noexcept
-{
-    __m128i signbit = _mm_set1_epi32(static_cast<int32_t>(0x80000000));
-    __m128i a1 = _mm_xor_si128(a, signbit);
-    __m128i b1 = _mm_xor_si128(b, signbit);
-    return _mm_cmpgt_epi32(a1, b1); // signed compare
-}
-
-static inline native_simd<uint64_t> operator>(const native_simd<uint64_t>& a,
-                                              const native_simd<uint64_t>& b) noexcept
-{
-    __m128i sign32 = _mm_set1_epi32(static_cast<int32_t>(0x80000000)); // sign bit of each dword
-    __m128i aflip = _mm_xor_si128(a, sign32);          // a with sign bits flipped to use signed compare
-    __m128i bflip = _mm_xor_si128(b, sign32);          // b with sign bits flipped to use signed compare
-    __m128i equal = _mm_cmpeq_epi32(a, b);             // a == b, dwords
-    __m128i bigger = _mm_cmpgt_epi32(aflip, bflip);    // a > b, dwords
-    __m128i biggerl = _mm_shuffle_epi32(bigger, 0xA0); // a > b, low dwords copied to high dwords
-    __m128i eqbig = _mm_and_si128(equal, biggerl);     // high part equal and low part bigger
-    __m128i hibig = _mm_or_si128(bigger, eqbig);  // high part bigger or high part equal and low part bigger
-    __m128i big = _mm_shuffle_epi32(hibig, 0xF5); // result copied to low part
-    return big;
 }
 
 template <typename T>
