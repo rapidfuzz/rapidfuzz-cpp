@@ -39,7 +39,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         std::vector<uint8_t> s1_ = vec_multiply(s1, pow<size_t>(2, i));
         std::vector<uint8_t> s2_ = vec_multiply(s2, pow<size_t>(2, i));
 
-        if (s1_.size() > 10000 || s2_.size() > 10000) break;
+        if (s1_.size() > 40000 || s2_.size() > 40000) break;
 
         validate_distance(s1_, s2_);
         validate_distance(s2_, s1_);
