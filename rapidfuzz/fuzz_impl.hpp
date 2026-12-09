@@ -148,7 +148,10 @@ partial_ratio_impl(const detail::Range<InputIt1>& s1, const detail::Range<InputI
         if (score >= score_cutoff) score_cutoff = res.score = score;
     }
 
-    for (size_t i = 1; i < len1; ++i) {
+    /* iterate from the longest prefix down, so an exact match (len1 == len2) is found immediately.
+     * For len2 > len1 the prefix of length len1 was already handled by the window search. */
+    size_t prefix_start = (len2 > len1) ? len1 - 1 : len1;
+    for (size_t i = prefix_start; i > 0; --i) {
         auto subseq = rapidfuzz::detail::make_range(s2.begin(), s2.begin() + static_cast<ptrdiff_t>(i));
         if (!s1_char_set.find(subseq.back())) continue;
 
@@ -161,7 +164,9 @@ partial_ratio_impl(const detail::Range<InputIt1>& s1, const detail::Range<InputI
         }
     }
 
-    for (size_t i = len2 - len1; i < len2; ++i) {
+    /* for len1 == len2 the full string was already checked in the prefix loop */
+    size_t suffix_start = (len2 > len1) ? len2 - len1 : 1;
+    for (size_t i = suffix_start; i < len2; ++i) {
         auto subseq = rapidfuzz::detail::make_range(s2.begin() + static_cast<ptrdiff_t>(i), s2.end());
         if (!s1_char_set.find(subseq.front())) continue;
 
