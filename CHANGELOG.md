@@ -8,6 +8,7 @@
 ### Performance
 - improve performance for non char string types
 - added simd backend for arm neon
+- use semi local lcs for partial ratio which has O(N²) instead of O(N³) runtime
 
 ## [3.3.5] - 2026-11-26
 ### Fixed
