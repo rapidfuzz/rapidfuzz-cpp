@@ -1,6 +1,6 @@
 ## Changelog
 
-## [3.4.0] -
+## [3.4.0] - 2026-12-09
 ### Fixed
 - fixed negative shift in levenshtein causing undefined behavior
 - fixed strict aliasing in simd vectors
