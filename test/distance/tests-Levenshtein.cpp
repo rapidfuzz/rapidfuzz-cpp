@@ -559,3 +559,23 @@ TEST_CASE("SIMD")
     }
 }
 #endif
+
+TEST_CASE("Levenshtein cached with score_hint smaller than the length difference")
+{
+    /* The score_hint is used as band width, which has to be at least the length difference.
+     * Otherwise the small band implementation accessed the strings out of bounds */
+    for (size_t weight : {size_t(1), size_t(2)}) {
+        rapidfuzz::LevenshteinWeightTable weights = {weight, weight, weight};
+        for (size_t len1 : {size_t(65), size_t(100), size_t(175)}) {
+            for (size_t len2 : {size_t(1), size_t(30), size_t(128), size_t(200), size_t(300)}) {
+                std::string s1 = str_multiply(std::string("abcd"), len1 / 4 + 1).substr(0, len1);
+                std::string s2 = str_multiply(std::string("badc"), len2 / 4 + 1).substr(0, len2);
+                size_t expected = rapidfuzz::levenshtein_distance(s1, s2, weights);
+
+                rapidfuzz::CachedLevenshtein<char> scorer(s1, weights);
+                for (size_t score_hint : {size_t(0), size_t(10), size_t(31), size_t(49)})
+                    REQUIRE(scorer.distance(s2, std::numeric_limits<size_t>::max(), score_hint) == expected);
+            }
+        }
+    }
+}

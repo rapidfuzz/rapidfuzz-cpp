@@ -3,6 +3,7 @@
 ## [3.5.0] -
 ### Fixed
 - fix ukkonen band in LCSseq
+- fix out of bounds access in `CachedLevenshtein::distance` when `score_hint` was smaller than the length difference of the two strings
 
 ## [3.4.0] - 2026-12-09
 ### Fixed

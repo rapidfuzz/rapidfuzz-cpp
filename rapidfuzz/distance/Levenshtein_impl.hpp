@@ -888,6 +888,9 @@ size_t uniform_levenshtein_distance(const BlockPatternMatchVector& block, Range<
         else if (full_band <= 64)
             return levenshtein_hyrroe2003_small_band(block, s1, s2, score_cutoff);
 
+        /* the band has to be at least as wide as the length difference, so the hint can not be smaller */
+        score_hint = std::max(score_hint, abs_diff(s1.size(), s2.size()));
+
         while (score_hint < score_cutoff) {
             full_band = std::min(s1.size(), 2 * score_hint + 1);
 
