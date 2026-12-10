@@ -8,6 +8,7 @@
 #include <rapidfuzz/distance/LCSseq.hpp>
 #include <rapidfuzz/fuzz.hpp>
 
+#include <cmath>
 #include <random>
 
 #include "common.hpp"
@@ -45,6 +46,42 @@ void score_test(double expected, double input)
     REQUIRE(input <= 100);
     REQUIRE(input >= 0);
     REQUIRE_THAT(input, Catch::Matchers::WithinAbs(expected, 0.000001));
+}
+
+TEST_CASE("ratio at an exact percentage cutoff")
+{
+    std::string query, choice;
+    SECTION("cutoff rounds up when normalized")
+    {
+        query = "voice";
+        choice = "voices!";
+    }
+    SECTION("next higher cutoff rounds down when normalized")
+    {
+        query = "cat";
+        choice = "category";
+    }
+    const double score = fuzz::ratio(query, choice);
+    REQUIRE(score > 0.0);
+    REQUIRE(score < 100.0);
+    const double above = std::nextafter(score, 100.0);
+
+    CHECK(fuzz::ratio(query, choice, score) == score);
+    CHECK(fuzz::ratio(query, choice, above) == 0.0);
+
+    fuzz::CachedRatio<char> cached(query);
+    CHECK(cached.similarity(choice, score) == score);
+    CHECK(cached.similarity(choice, above) == 0.0);
+
+#ifdef RAPIDFUZZ_SIMD
+    fuzz::experimental::MultiRatio<8> multi(1);
+    multi.insert(query);
+    std::vector<double> scores(multi.result_count());
+    multi.similarity(scores.data(), scores.size(), choice, score);
+    CHECK(scores[0] == score);
+    multi.similarity(scores.data(), scores.size(), choice, above);
+    CHECK(scores[0] == 0.0);
+#endif
 }
 
 /**

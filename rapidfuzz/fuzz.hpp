@@ -11,6 +11,21 @@
 namespace rapidfuzz {
 namespace fuzz {
 
+namespace fuzz_detail {
+/* Converting a percentage back to [0, 1] can round up past the original
+ * similarity. Use a conservative cutoff for pruning, then compare in percent. */
+inline double normalized_ratio_cutoff(double score_cutoff)
+{
+    return std::max(0.0, score_cutoff / 100.0 - std::numeric_limits<double>::epsilon());
+}
+
+inline double ratio_from_normalized(double similarity, double score_cutoff)
+{
+    double score = similarity * 100.0;
+    return score >= score_cutoff ? score : 0.0;
+}
+} /* namespace fuzz_detail */
+
 /**
  * @defgroup Fuzz Fuzz
  * A collection of string matching algorithms from FuzzyWuzzy
@@ -82,10 +97,10 @@ public:
     template <typename Sentence2>
     void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
     {
-        scorer.normalized_similarity(scores, score_count, s2, score_cutoff / 100.0);
+        scorer.normalized_similarity(scores, score_count, s2, fuzz_detail::normalized_ratio_cutoff(score_cutoff));
 
         for (size_t i = 0; i < input_count; ++i)
-            scores[i] *= 100.0;
+            scores[i] = fuzz_detail::ratio_from_normalized(scores[i], score_cutoff);
     }
 
 private:

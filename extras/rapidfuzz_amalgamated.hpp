@@ -10698,6 +10698,21 @@ struct CharSet {
 namespace rapidfuzz {
 namespace fuzz {
 
+namespace fuzz_detail {
+/* Converting a percentage back to [0, 1] can round up past the original
+ * similarity. Use a conservative cutoff for pruning, then compare in percent. */
+inline double normalized_ratio_cutoff(double score_cutoff)
+{
+    return std::max(0.0, score_cutoff / 100.0 - std::numeric_limits<double>::epsilon());
+}
+
+inline double ratio_from_normalized(double similarity, double score_cutoff)
+{
+    double score = similarity * 100.0;
+    return score >= score_cutoff ? score : 0.0;
+}
+} /* namespace fuzz_detail */
+
 /**
  * @defgroup Fuzz Fuzz
  * A collection of string matching algorithms from FuzzyWuzzy
@@ -10769,10 +10784,10 @@ public:
     template <typename Sentence2>
     void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
     {
-        scorer.normalized_similarity(scores, score_count, s2, score_cutoff / 100.0);
+        scorer.normalized_similarity(scores, score_count, s2, fuzz_detail::normalized_ratio_cutoff(score_cutoff));
 
         for (size_t i = 0; i < input_count; ++i)
-            scores[i] *= 100.0;
+            scores[i] = fuzz_detail::ratio_from_normalized(scores[i], score_cutoff);
     }
 
 private:
@@ -12139,7 +12154,8 @@ double ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, d
 template <typename Sentence1, typename Sentence2>
 double ratio(const Sentence1& s1, const Sentence2& s2, const double score_cutoff)
 {
-    return indel_normalized_similarity(s1, s2, score_cutoff / 100) * 100;
+    double sim = indel_normalized_similarity(s1, s2, fuzz_detail::normalized_ratio_cutoff(score_cutoff));
+    return fuzz_detail::ratio_from_normalized(sim, score_cutoff);
 }
 
 template <typename CharT1>
@@ -12154,7 +12170,9 @@ template <typename CharT1>
 template <typename Sentence2>
 double CachedRatio<CharT1>::similarity(const Sentence2& s2, double score_cutoff, double score_hint) const
 {
-    return cached_indel.normalized_similarity(s2, score_cutoff / 100, score_hint / 100) * 100;
+    double sim = cached_indel.normalized_similarity(s2, fuzz_detail::normalized_ratio_cutoff(score_cutoff),
+                                                    score_hint / 100);
+    return fuzz_detail::ratio_from_normalized(sim, score_cutoff);
 }
 
 /**********************************************
