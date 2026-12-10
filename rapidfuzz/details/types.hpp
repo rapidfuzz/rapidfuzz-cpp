@@ -26,10 +26,11 @@ struct LevenshteinWeightTable {
  * @brief Edit operation types used by the Levenshtein distance
  */
 enum class EditType {
-    None = 0,    /**< No Operation required */
-    Replace = 1, /**< Replace a character if a string by another character */
-    Insert = 2,  /**< Insert a character into a string */
-    Delete = 3   /**< Delete a character from a string */
+    None = 0,     /**< No Operation required */
+    Replace = 1,  /**< Replace a character if a string by another character */
+    Insert = 2,   /**< Insert a character into a string */
+    Delete = 3,   /**< Delete a character from a string */
+    Transpose = 4 /**< Exchange two characters of a string */
 };
 
 /**
@@ -38,26 +39,36 @@ enum class EditType {
  * This represents an edit operation of type type which is applied to
  * the source string
  *
- * Replace: replace character at src_pos with character at dest_pos
- * Insert:  insert character from dest_pos at src_pos
- * Delete:  delete character at src_pos
+ * Replace:   replace character at src_pos with character at dest_pos
+ * Insert:    insert character from dest_pos at src_pos
+ * Delete:    delete character at src_pos
+ * Transpose: exchange the characters at src_pos and src_pos2, which end up at dest_pos2 and dest_pos.
+ *            Characters between them are handled by their own operations
  */
 struct EditOp {
-    EditType type;   /**< type of the edit operation */
-    size_t src_pos;  /**< index into the source string */
-    size_t dest_pos; /**< index into the destination string */
+    EditType type;    /**< type of the edit operation */
+    size_t src_pos;   /**< index into the source string */
+    size_t dest_pos;  /**< index into the destination string */
+    size_t src_pos2;  /**< second index into the source string (only Transpose) */
+    size_t dest_pos2; /**< second index into the destination string (only Transpose) */
 
-    EditOp() : type(EditType::None), src_pos(0), dest_pos(0)
+    EditOp() : type(EditType::None), src_pos(0), dest_pos(0), src_pos2(0), dest_pos2(0)
     {}
 
     EditOp(EditType type_, size_t src_pos_, size_t dest_pos_)
-        : type(type_), src_pos(src_pos_), dest_pos(dest_pos_)
+        : type(type_), src_pos(src_pos_), dest_pos(dest_pos_), src_pos2(0), dest_pos2(0)
+    {}
+
+    EditOp(EditType type_, size_t src_pos_, size_t dest_pos_, size_t src_pos2_, size_t dest_pos2_)
+        : type(type_), src_pos(src_pos_), dest_pos(dest_pos_), src_pos2(src_pos2_), dest_pos2(dest_pos2_)
     {}
 };
 
 inline bool operator==(EditOp a, EditOp b)
 {
-    return (a.type == b.type) && (a.src_pos == b.src_pos) && (a.dest_pos == b.dest_pos);
+    if (a.type != b.type || a.src_pos != b.src_pos || a.dest_pos != b.dest_pos) return false;
+
+    return a.type != EditType::Transpose || (a.src_pos2 == b.src_pos2 && a.dest_pos2 == b.dest_pos2);
 }
 
 inline bool operator!=(EditOp a, EditOp b)
@@ -77,6 +88,9 @@ inline bool operator!=(EditOp a, EditOp b)
  *          Note that src_begin==src_end in this case.
  * Delete:  s1[src_begin:src_end] should be deleted.
  *          Note that dest_begin==dest_end in this case.
+ * Transpose: the first and last character of s1[src_begin:src_end] exchange their places, so it
+ *          becomes s2[dest_begin:dest_end]. Characters in between are deleted ("axb" -> "ba") or
+ *          inserted ("ab" -> "bxa"), so at most one of the two ranges is longer than 2.
  */
 struct Opcode {
     EditType type;     /**< type of the edit operation */
@@ -279,7 +293,9 @@ public:
         std::swap(inv_ops.src_len, inv_ops.dest_len);
         for (auto& op : inv_ops) {
             std::swap(op.src_pos, op.dest_pos);
-            if (op.type == EditType::Delete)
+            if (op.type == EditType::Transpose)
+                std::swap(op.src_pos2, op.dest_pos2);
+            else if (op.type == EditType::Delete)
                 op.type = EditType::Insert;
             else if (op.type == EditType::Insert)
                 op.type = EditType::Delete;
@@ -302,15 +318,39 @@ public:
         auto op_iter = begin();
         auto op_end = end();
         size_t result_pos = 0;
+
+        /* A Transpose that is kept has to be corrected for the removed operations up to its second
+         * position. The ones before it are part of offset, but the Delete / Insert operations between the
+         * transposed characters follow it in the sequence, so they have to be looked up. sub_index is the
+         * first operation of the subsequence, which was not removed yet. */
+        auto add_kept = [&](const EditOp& op, size_t sub_index) {
+            result[result_pos] = op;
+            result[result_pos].src_pos =
+                static_cast<size_t>(static_cast<ptrdiff_t>(result[result_pos].src_pos) + offset);
+
+            if (op.type == EditType::Transpose) {
+                ptrdiff_t offset2 = offset;
+                for (size_t k = sub_index; k < subsequence.size() && subsequence[k].src_pos <= op.src_pos2;
+                     ++k)
+                {
+                    if (subsequence[k].type == EditType::Insert)
+                        offset2++;
+                    else if (subsequence[k].type == EditType::Delete && subsequence[k].src_pos < op.src_pos2)
+                        offset2--;
+                }
+                result[result_pos].src_pos2 =
+                    static_cast<size_t>(static_cast<ptrdiff_t>(op.src_pos2) + offset2);
+            }
+            result_pos++;
+        };
+
+        size_t sub_index = 0;
         for (const auto& sop : subsequence) {
             for (; op_iter != op_end && sop != *op_iter; op_iter++) {
                 if (result_pos >= result.size())
                     throw std::invalid_argument("subsequence is not a subsequence");
 
-                result[result_pos] = *op_iter;
-                result[result_pos].src_pos =
-                    static_cast<size_t>(static_cast<ptrdiff_t>(result[result_pos].src_pos) + offset);
-                result_pos++;
+                add_kept(*op_iter, sub_index);
             }
             /* element of subsequence not part of the sequence */
             if (op_iter == op_end) throw std::invalid_argument("subsequence is not a subsequence");
@@ -320,15 +360,12 @@ public:
             else if (sop.type == EditType::Delete)
                 offset--;
             op_iter++;
+            sub_index++;
         }
 
         /* add remaining elements */
-        for (; op_iter != op_end; op_iter++) {
-            result[result_pos] = *op_iter;
-            result[result_pos].src_pos =
-                static_cast<size_t>(static_cast<ptrdiff_t>(result[result_pos].src_pos) + offset);
-            result_pos++;
-        }
+        for (; op_iter != op_end; op_iter++)
+            add_kept(*op_iter, sub_index);
 
         return result;
     }
@@ -522,6 +559,22 @@ inline Editops::Editops(const Opcodes& other)
             for (size_t j = 0; j < op.src_end - op.src_begin; j++)
                 push_back({EditType::Delete, op.src_begin + j, op.dest_begin});
             break;
+
+        case EditType::Transpose:
+        {
+            size_t src_count = op.src_end - op.src_begin;
+            size_t dest_count = op.dest_end - op.dest_begin;
+            if (src_count < 2 || dest_count < 2 || (src_count > 2 && dest_count > 2))
+                throw std::invalid_argument("invalid transpose opcode");
+
+            push_back({EditType::Transpose, op.src_begin, op.dest_begin, op.src_end - 1, op.dest_end - 1});
+            /* characters between the transposed ones are deleted / inserted */
+            for (size_t j = 1; j + 1 < src_count; j++)
+                push_back({EditType::Delete, op.src_begin + j, op.dest_begin + 1});
+            for (size_t j = 1; j + 1 < dest_count; j++)
+                push_back({EditType::Insert, op.src_end - 1, op.dest_begin + j});
+            break;
+        }
         }
     }
 }
@@ -539,6 +592,40 @@ inline Opcodes::Opcodes(const Editops& other)
             dest_pos = other[i].dest_pos;
         }
 
+        if (other[i].type == EditType::Transpose) {
+            const EditOp& op = other[i];
+            if (op.src_pos2 <= op.src_pos || op.dest_pos2 <= op.dest_pos)
+                throw std::invalid_argument("invalid transpose operation");
+
+            size_t deletes = op.src_pos2 - op.src_pos - 1;
+            size_t inserts = op.dest_pos2 - op.dest_pos - 1;
+            if (deletes != 0 && inserts != 0) throw std::invalid_argument("invalid transpose operation");
+
+            /* opcodes describe the transposed range as one block, so all characters between the
+             * transposed ones have to be deleted / inserted by the following operations */
+            if (i + deletes + inserts >= other.size())
+                throw std::invalid_argument("transpose operation without its deletes / inserts");
+
+            for (size_t j = 1; j <= deletes; ++j) {
+                const EditOp& del = other[i + j];
+                if (del.type != EditType::Delete || del.src_pos != op.src_pos + j ||
+                    del.dest_pos != op.dest_pos + 1)
+                    throw std::invalid_argument("transpose operation without its deletes");
+            }
+            for (size_t j = 1; j <= inserts; ++j) {
+                const EditOp& ins = other[i + j];
+                if (ins.type != EditType::Insert || ins.src_pos != op.src_pos2 ||
+                    ins.dest_pos != op.dest_pos + j)
+                    throw std::invalid_argument("transpose operation without its inserts");
+            }
+
+            push_back({EditType::Transpose, op.src_pos, op.src_pos2 + 1, op.dest_pos, op.dest_pos2 + 1});
+            src_pos = op.src_pos2 + 1;
+            dest_pos = op.dest_pos2 + 1;
+            i += 1 + deletes + inserts;
+            continue;
+        }
+
         size_t src_begin = src_pos;
         size_t dest_begin = dest_pos;
         EditType type = other[i].type;
@@ -554,6 +641,8 @@ inline Opcodes::Opcodes(const Editops& other)
             case EditType::Insert: dest_pos++; break;
 
             case EditType::Delete: src_pos++; break;
+
+            case EditType::Transpose: break; /* handled above */
             }
             i++;
         } while (i < other.size() && other[i].type == type && src_pos == other[i].src_pos &&

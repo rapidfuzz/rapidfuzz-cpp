@@ -25,22 +25,37 @@ ReturnType editops_apply_impl(const Editops& ops, InputIt1 first1, InputIt1 last
     auto len2 = static_cast<size_t>(std::distance(first2, last2));
 
     /* result is at most len1 + ops.size(): every source character is copied at most once and every
-     * editop adds at most one character from the destination string */
+     * Insert adds one character from the destination string */
     ReturnType res_str;
     res_str.resize(len1 + ops.size());
     size_t src_pos = 0;
     size_t dest_pos = 0;
 
+    /* A Transpose exchanges the characters at pending_src1 and pending_src2 of the source string. The
+     * character from pending_src2 is written when the Transpose is reached. The one from pending_src1 is
+     * written once the source position pending_src2 is reached, so the characters between them are
+     * handled by their own operations (or are just copied if they were removed from the editops). */
+    bool pending = false;
+    size_t pending_src1 = 0;
+    size_t pending_src2 = 0;
+
+    auto skip_source = [&]() {
+        if (pending && src_pos == pending_src2) pending = false;
+        src_pos++;
+    };
+    auto copy_source = [&]() {
+        size_t pos = (pending && src_pos == pending_src2) ? pending_src1 : src_pos;
+        res_str[dest_pos++] =
+            static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(pos)]);
+        skip_source();
+    };
+
     for (const auto& op : ops) {
         /* matches between last and current editop */
         if (src_pos < op.src_pos) {
             if (op.src_pos > len1) throw std::out_of_range("editops do not fit the source string");
-            while (src_pos < op.src_pos) {
-                res_str[dest_pos] =
-                    static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(src_pos)]);
-                src_pos++;
-                dest_pos++;
-            }
+            while (src_pos < op.src_pos)
+                copy_source();
         }
 
         switch (op.type) {
@@ -49,7 +64,7 @@ ReturnType editops_apply_impl(const Editops& ops, InputIt1 first1, InputIt1 last
             if (op.dest_pos >= len2) throw std::out_of_range("editops do not fit the destination string");
             res_str[dest_pos] =
                 static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(op.dest_pos)]);
-            src_pos++;
+            skip_source();
             dest_pos++;
             break;
         case EditType::Insert:
@@ -58,17 +73,26 @@ ReturnType editops_apply_impl(const Editops& ops, InputIt1 first1, InputIt1 last
                 static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(op.dest_pos)]);
             dest_pos++;
             break;
-        case EditType::Delete: src_pos++; break;
+        case EditType::Delete: skip_source(); break;
+        case EditType::Transpose:
+            if (op.src_pos2 <= op.src_pos || op.src_pos2 >= len1)
+                throw std::out_of_range("editops do not fit the source string");
+            if (pending || src_pos != op.src_pos)
+                throw std::invalid_argument("editops are not sorted or transpositions overlap");
+
+            res_str[dest_pos++] =
+                static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(op.src_pos2)]);
+            pending = true;
+            pending_src1 = op.src_pos;
+            pending_src2 = op.src_pos2;
+            src_pos++;
+            break;
         }
     }
 
     /* matches after the last editop */
-    while (src_pos < len1) {
-        res_str[dest_pos] =
-            static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(src_pos)]);
-        src_pos++;
-        dest_pos++;
-    }
+    while (src_pos < len1)
+        copy_source();
 
     res_str.resize(dest_pos);
     return res_str;
@@ -105,6 +129,7 @@ ReturnType opcodes_apply_impl(const Opcodes& ops, InputIt1 first1, InputIt1 last
             break;
         case EditType::Replace:
         case EditType::Insert:
+        case EditType::Transpose:
             if (op.dest_end > len2) throw std::out_of_range("opcodes do not fit the destination string");
             if (op.dest_begin < op.dest_end) {
                 ensure_space(op.dest_end - op.dest_begin);

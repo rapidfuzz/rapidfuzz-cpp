@@ -1,6 +1,9 @@
 ## Changelog
 
 ## [3.5.0] -
+### Changed
+- add Transpositions to Editops and Opcodes
+
 ### Fixed
 - fix ukkonen band in LCSseq
 - fix out of bounds access in `CachedLevenshtein::distance` when `score_hint` was smaller than the length difference of the two strings
