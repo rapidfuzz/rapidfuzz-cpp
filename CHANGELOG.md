@@ -4,6 +4,7 @@
 ### Fixed
 - fix ukkonen band in LCSseq
 - fix out of bounds access in `CachedLevenshtein::distance` when `score_hint` was smaller than the length difference of the two strings
+- `Editops`/`Opcodes` apply now throws `std::out_of_range` instead of reading/writing out of bounds when manually created operations do not fit the passed strings
 
 ### Performance
 - use hirschbergs algorithm for `lcs_seq_editops` / `indel_editops`, which reduces the memory usage and is significantly faster for long strings that are similar
