@@ -27,7 +27,7 @@ double indel_normalized_distance(const BlockPatternMatchVector& block, const Ran
                                  const Range<InputIt2>& s2, double score_cutoff)
 {
     size_t maximum = s1.size() + s2.size();
-    size_t cutoff_distance = static_cast<size_t>(std::ceil(static_cast<double>(maximum) * score_cutoff));
+    size_t cutoff_distance = cutoff_norm_dist_to_dist<size_t>(maximum, score_cutoff);
     size_t dist = indel_distance(block, s1, s2, cutoff_distance);
     double norm_dist = (maximum) ? static_cast<double>(dist) / static_cast<double>(maximum) : 0.0;
     return (norm_dist <= score_cutoff) ? norm_dist : 1.0;
@@ -37,7 +37,7 @@ template <typename InputIt1, typename InputIt2>
 double indel_normalized_similarity(const BlockPatternMatchVector& block, const Range<InputIt1>& s1,
                                    const Range<InputIt2>& s2, double score_cutoff)
 {
-    double cutoff_score = NormSim_to_NormDist(score_cutoff);
+    double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
     double norm_dist = indel_normalized_distance(block, s1, s2, cutoff_score);
     double norm_sim = 1.0 - norm_dist;
     return (norm_sim >= score_cutoff) ? norm_sim : 0.0;

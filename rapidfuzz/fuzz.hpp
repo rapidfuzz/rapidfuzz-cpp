@@ -11,6 +11,14 @@
 namespace rapidfuzz {
 namespace fuzz {
 
+namespace fuzz_detail {
+inline double ratio_from_norm_sim(double norm_sim, double score_cutoff)
+{
+    double score = norm_sim * 100.0;
+    return (score >= score_cutoff) ? score : 0.0;
+}
+} /* namespace fuzz_detail */
+
 /**
  * @defgroup Fuzz Fuzz
  * A collection of string matching algorithms from FuzzyWuzzy
@@ -82,10 +90,10 @@ public:
     template <typename Sentence2>
     void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
     {
-        scorer.normalized_similarity(scores, score_count, s2, score_cutoff / 100.0);
+        scorer.normalized_similarity(scores, score_count, s2, detail::cutoff_percent_to_norm_sim(score_cutoff));
 
         for (size_t i = 0; i < input_count; ++i)
-            scores[i] *= 100.0;
+            scores[i] = fuzz_detail::ratio_from_norm_sim(scores[i], score_cutoff);
     }
 
 private:

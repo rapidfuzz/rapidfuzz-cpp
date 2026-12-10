@@ -54,8 +54,8 @@ protected:
                                        double score_cutoff, double score_hint)
     {
         auto maximum = T::maximum(s1, s2, args...);
-        auto cutoff_distance = NormDist_to_Dist(maximum, score_cutoff);
-        auto hint_distance = NormDist_to_Dist(maximum, score_hint);
+        auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, score_cutoff);
+        auto hint_distance = cutoff_norm_dist_to_dist(maximum, score_hint);
         auto dist = T::_distance(s1, s2, std::forward<Args>(args)..., cutoff_distance, hint_distance);
         double norm_dist = (maximum != 0) ? static_cast<double>(dist) / static_cast<double>(maximum) : 0.0;
         return (norm_dist <= score_cutoff) ? norm_dist : 1.0;
@@ -65,8 +65,8 @@ protected:
     static double _normalized_similarity(const Range<InputIt1>& s1, const Range<InputIt2>& s2, Args... args,
                                          double score_cutoff, double score_hint)
     {
-        double cutoff_score = NormSim_to_NormDist(score_cutoff);
-        double hint_score = NormSim_to_NormDist(score_hint);
+        double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
+        double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
         double norm_dist =
             _normalized_distance(s1, s2, std::forward<Args>(args)..., cutoff_score, hint_score);
         double norm_sim = 1.0 - norm_dist;
@@ -178,10 +178,10 @@ protected:
     {
         auto maximum = T::maximum(s1, s2, args...);
         ResType cutoff_similarity = (maximum >= score_cutoff)
-                                        ? DistCutoff_to_SimCutoff<ResType>(maximum, score_cutoff)
+                                        ? cutoff_dist_to_sim<ResType>(maximum, score_cutoff)
                                         : static_cast<ResType>(WorstSimilarity);
         ResType hint_similarity = (maximum >= score_hint)
-                                      ? DistCutoff_to_SimCutoff<ResType>(maximum, score_hint)
+                                      ? cutoff_dist_to_sim<ResType>(maximum, score_hint)
                                       : static_cast<ResType>(WorstSimilarity);
         ResType sim = T::_similarity(s1, s2, std::forward<Args>(args)..., cutoff_similarity, hint_similarity);
         ResType dist = maximum - sim;
@@ -242,8 +242,8 @@ protected:
     {
         const T& derived = static_cast<const T&>(*this);
         auto maximum = derived.maximum(s2);
-        auto cutoff_distance = NormDist_to_Dist(maximum, score_cutoff);
-        auto hint_distance = NormDist_to_Dist(maximum, score_hint);
+        auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, score_cutoff);
+        auto hint_distance = cutoff_norm_dist_to_dist(maximum, score_hint);
         double dist = static_cast<double>(derived._distance(s2, cutoff_distance, hint_distance));
         double norm_dist = (maximum != 0) ? dist / static_cast<double>(maximum) : 0.0;
         return (norm_dist <= score_cutoff) ? norm_dist : 1.0;
@@ -252,8 +252,8 @@ protected:
     template <typename InputIt2>
     double _normalized_similarity(const Range<InputIt2>& s2, double score_cutoff, double score_hint) const
     {
-        double cutoff_score = NormSim_to_NormDist(score_cutoff);
-        double hint_score = NormSim_to_NormDist(score_hint);
+        double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
+        double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
         double norm_dist = _normalized_distance(s2, cutoff_score, hint_score);
         double norm_sim = 1.0 - norm_dist;
         return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
@@ -360,9 +360,9 @@ protected:
         const T& derived = static_cast<const T&>(*this);
         ResType maximum = derived.maximum(s2);
         ResType cutoff_similarity =
-            (maximum > score_cutoff) ? DistCutoff_to_SimCutoff<ResType>(maximum, score_cutoff) : 0;
+            (maximum > score_cutoff) ? cutoff_dist_to_sim<ResType>(maximum, score_cutoff) : 0;
         ResType hint_similarity =
-            (maximum > score_hint) ? DistCutoff_to_SimCutoff<ResType>(maximum, score_hint) : 0;
+            (maximum > score_hint) ? cutoff_dist_to_sim<ResType>(maximum, score_hint) : 0;
         ResType sim = derived._similarity(s2, cutoff_similarity, hint_similarity);
         ResType dist = maximum - sim;
         return _apply_distance_score_cutoff(dist, score_cutoff);

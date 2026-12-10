@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <rapidfuzz/details/Range.hpp>
 #include <rapidfuzz/details/SplittedSentenceView.hpp>
 #include <rapidfuzz/details/intrinsics.hpp>
@@ -44,36 +45,69 @@ TO opt_static_cast(const FROM& value)
     return static_cast<TO>(value);
 }
 
-static inline double NormSim_to_NormDist(double score_cutoff, double imprecision = 0.00001)
+static inline double cutoff_step_down(double x)
 {
-    return std::min(1.0, 1.0 - score_cutoff + imprecision);
+    return std::nextafter(x, -std::numeric_limits<double>::infinity());
 }
 
+static inline double cutoff_step_up(double x)
+{
+    return std::nextafter(x, std::numeric_limits<double>::infinity());
+}
+
+/* lower bound (percent, 0-100) -> lower bound (normalized similarity, 0-1) */
+static inline double cutoff_percent_to_norm_sim(double percent_cutoff)
+{
+    return std::max(0.0, cutoff_step_down(percent_cutoff / 100.0));
+}
+
+/* lower bound (normalized similarity) -> upper bound (normalized distance) */
+static inline double cutoff_norm_sim_to_norm_dist(double norm_sim_cutoff)
+{
+    return std::min(1.0, std::max(0.0, 1.0 - cutoff_step_down(norm_sim_cutoff)));
+}
+
+/* lower bound (percent) -> upper bound (normalized distance) */
+static inline double cutoff_percent_to_norm_dist(double percent_cutoff)
+{
+    return cutoff_norm_sim_to_norm_dist(cutoff_percent_to_norm_sim(percent_cutoff));
+}
+
+/* upper bound (normalized distance) -> upper bound (distance) */
 template <typename T>
 static inline rapidfuzz::rf_enable_if_t<std::is_floating_point<T>::value, T>
-NormDist_to_Dist(T maximum, double norm_cutoff, double imprecision = 0.00001)
+cutoff_norm_dist_to_dist(T maximum, double norm_dist_cutoff)
 {
-    return static_cast<T>(
-        std::min(static_cast<double>(maximum), static_cast<double>(maximum) * norm_cutoff + imprecision));
+    double dist = cutoff_step_up(static_cast<double>(maximum) * norm_dist_cutoff);
+    return static_cast<T>(std::min(static_cast<double>(maximum), dist));
 }
 
 template <typename T>
 static inline rapidfuzz::rf_enable_if_t<!std::is_floating_point<T>::value, T>
-NormDist_to_Dist(T maximum, double norm_cutoff)
+cutoff_norm_dist_to_dist(T maximum, double norm_dist_cutoff)
 {
-    return static_cast<T>(std::ceil(static_cast<double>(maximum) * norm_cutoff));
+    double dist = std::floor(cutoff_step_up(static_cast<double>(maximum) * norm_dist_cutoff));
+    return static_cast<T>(std::max(0.0, std::min(static_cast<double>(maximum), dist)));
 }
 
+/* lower bound (percent) -> upper bound (distance) */
+template <typename T>
+static inline T cutoff_percent_to_dist(T maximum, double percent_cutoff)
+{
+    return cutoff_norm_dist_to_dist(maximum, cutoff_percent_to_norm_dist(percent_cutoff));
+}
+
+/* upper bound (distance) -> lower bound (similarity) */
 template <typename T>
 static inline rapidfuzz::rf_enable_if_t<std::is_floating_point<T>::value, T>
-DistCutoff_to_SimCutoff(T maximum, T dist_cutoff, T imprecision = 0.00001)
+cutoff_dist_to_sim(T maximum, T dist_cutoff)
 {
-    return std::max(static_cast<T>(0), maximum - dist_cutoff - imprecision);
+    return std::max(static_cast<T>(0), static_cast<T>(maximum - cutoff_step_up(dist_cutoff)));
 }
 
 template <typename T>
 static inline rapidfuzz::rf_enable_if_t<!std::is_floating_point<T>::value, T>
-DistCutoff_to_SimCutoff(T maximum, T dist_cutoff)
+cutoff_dist_to_sim(T maximum, T dist_cutoff)
 {
     return maximum - dist_cutoff;
 }

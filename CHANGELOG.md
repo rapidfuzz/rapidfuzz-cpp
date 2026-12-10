@@ -5,6 +5,7 @@
 - add Transpositions to Editops and Opcodes
 
 ### Fixed
+- fix results exactly at `score_cutoff` being dropped due to rounding when converting the cutoff between scales
 - fix ukkonen band in LCSseq
 - fix out of bounds access in `CachedLevenshtein::distance` when `score_hint` was smaller than the length difference of the two strings
 - `Editops`/`Opcodes` apply now throws `std::out_of_range` instead of reading/writing out of bounds when manually created operations do not fit the passed strings

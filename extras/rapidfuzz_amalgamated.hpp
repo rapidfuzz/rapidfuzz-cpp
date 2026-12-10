@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-09 18:56:08.955644
+//  Generated: 2026-12-11 00:58:57.311392
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -497,10 +497,11 @@ struct LevenshteinWeightTable {
  * @brief Edit operation types used by the Levenshtein distance
  */
 enum class EditType {
-    None = 0,    /**< No Operation required */
-    Replace = 1, /**< Replace a character if a string by another character */
-    Insert = 2,  /**< Insert a character into a string */
-    Delete = 3   /**< Delete a character from a string */
+    None = 0,     /**< No Operation required */
+    Replace = 1,  /**< Replace a character if a string by another character */
+    Insert = 2,   /**< Insert a character into a string */
+    Delete = 3,   /**< Delete a character from a string */
+    Transpose = 4 /**< Exchange two characters of a string */
 };
 
 /**
@@ -509,26 +510,36 @@ enum class EditType {
  * This represents an edit operation of type type which is applied to
  * the source string
  *
- * Replace: replace character at src_pos with character at dest_pos
- * Insert:  insert character from dest_pos at src_pos
- * Delete:  delete character at src_pos
+ * Replace:   replace character at src_pos with character at dest_pos
+ * Insert:    insert character from dest_pos at src_pos
+ * Delete:    delete character at src_pos
+ * Transpose: exchange the characters at src_pos and src_pos2, which end up at dest_pos2 and dest_pos.
+ *            Characters between them are handled by their own operations
  */
 struct EditOp {
-    EditType type;   /**< type of the edit operation */
-    size_t src_pos;  /**< index into the source string */
-    size_t dest_pos; /**< index into the destination string */
+    EditType type;    /**< type of the edit operation */
+    size_t src_pos;   /**< index into the source string */
+    size_t dest_pos;  /**< index into the destination string */
+    size_t src_pos2;  /**< second index into the source string (only Transpose) */
+    size_t dest_pos2; /**< second index into the destination string (only Transpose) */
 
-    EditOp() : type(EditType::None), src_pos(0), dest_pos(0)
+    EditOp() : type(EditType::None), src_pos(0), dest_pos(0), src_pos2(0), dest_pos2(0)
     {}
 
     EditOp(EditType type_, size_t src_pos_, size_t dest_pos_)
-        : type(type_), src_pos(src_pos_), dest_pos(dest_pos_)
+        : type(type_), src_pos(src_pos_), dest_pos(dest_pos_), src_pos2(0), dest_pos2(0)
+    {}
+
+    EditOp(EditType type_, size_t src_pos_, size_t dest_pos_, size_t src_pos2_, size_t dest_pos2_)
+        : type(type_), src_pos(src_pos_), dest_pos(dest_pos_), src_pos2(src_pos2_), dest_pos2(dest_pos2_)
     {}
 };
 
 inline bool operator==(EditOp a, EditOp b)
 {
-    return (a.type == b.type) && (a.src_pos == b.src_pos) && (a.dest_pos == b.dest_pos);
+    if (a.type != b.type || a.src_pos != b.src_pos || a.dest_pos != b.dest_pos) return false;
+
+    return a.type != EditType::Transpose || (a.src_pos2 == b.src_pos2 && a.dest_pos2 == b.dest_pos2);
 }
 
 inline bool operator!=(EditOp a, EditOp b)
@@ -548,6 +559,9 @@ inline bool operator!=(EditOp a, EditOp b)
  *          Note that src_begin==src_end in this case.
  * Delete:  s1[src_begin:src_end] should be deleted.
  *          Note that dest_begin==dest_end in this case.
+ * Transpose: the first and last character of s1[src_begin:src_end] exchange their places, so it
+ *          becomes s2[dest_begin:dest_end]. Characters in between are deleted ("axb" -> "ba") or
+ *          inserted ("ab" -> "bxa"), so at most one of the two ranges is longer than 2.
  */
 struct Opcode {
     EditType type;     /**< type of the edit operation */
@@ -750,7 +764,9 @@ public:
         std::swap(inv_ops.src_len, inv_ops.dest_len);
         for (auto& op : inv_ops) {
             std::swap(op.src_pos, op.dest_pos);
-            if (op.type == EditType::Delete)
+            if (op.type == EditType::Transpose)
+                std::swap(op.src_pos2, op.dest_pos2);
+            else if (op.type == EditType::Delete)
                 op.type = EditType::Insert;
             else if (op.type == EditType::Insert)
                 op.type = EditType::Delete;
@@ -773,15 +789,39 @@ public:
         auto op_iter = begin();
         auto op_end = end();
         size_t result_pos = 0;
+
+        /* A Transpose that is kept has to be corrected for the removed operations up to its second
+         * position. The ones before it are part of offset, but the Delete / Insert operations between the
+         * transposed characters follow it in the sequence, so they have to be looked up. sub_index is the
+         * first operation of the subsequence, which was not removed yet. */
+        auto add_kept = [&](const EditOp& op, size_t sub_index) {
+            result[result_pos] = op;
+            result[result_pos].src_pos =
+                static_cast<size_t>(static_cast<ptrdiff_t>(result[result_pos].src_pos) + offset);
+
+            if (op.type == EditType::Transpose) {
+                ptrdiff_t offset2 = offset;
+                for (size_t k = sub_index; k < subsequence.size() && subsequence[k].src_pos <= op.src_pos2;
+                     ++k)
+                {
+                    if (subsequence[k].type == EditType::Insert)
+                        offset2++;
+                    else if (subsequence[k].type == EditType::Delete && subsequence[k].src_pos < op.src_pos2)
+                        offset2--;
+                }
+                result[result_pos].src_pos2 =
+                    static_cast<size_t>(static_cast<ptrdiff_t>(op.src_pos2) + offset2);
+            }
+            result_pos++;
+        };
+
+        size_t sub_index = 0;
         for (const auto& sop : subsequence) {
             for (; op_iter != op_end && sop != *op_iter; op_iter++) {
                 if (result_pos >= result.size())
                     throw std::invalid_argument("subsequence is not a subsequence");
 
-                result[result_pos] = *op_iter;
-                result[result_pos].src_pos =
-                    static_cast<size_t>(static_cast<ptrdiff_t>(result[result_pos].src_pos) + offset);
-                result_pos++;
+                add_kept(*op_iter, sub_index);
             }
             /* element of subsequence not part of the sequence */
             if (op_iter == op_end) throw std::invalid_argument("subsequence is not a subsequence");
@@ -791,15 +831,12 @@ public:
             else if (sop.type == EditType::Delete)
                 offset--;
             op_iter++;
+            sub_index++;
         }
 
         /* add remaining elements */
-        for (; op_iter != op_end; op_iter++) {
-            result[result_pos] = *op_iter;
-            result[result_pos].src_pos =
-                static_cast<size_t>(static_cast<ptrdiff_t>(result[result_pos].src_pos) + offset);
-            result_pos++;
-        }
+        for (; op_iter != op_end; op_iter++)
+            add_kept(*op_iter, sub_index);
 
         return result;
     }
@@ -993,6 +1030,22 @@ inline Editops::Editops(const Opcodes& other)
             for (size_t j = 0; j < op.src_end - op.src_begin; j++)
                 push_back({EditType::Delete, op.src_begin + j, op.dest_begin});
             break;
+
+        case EditType::Transpose:
+        {
+            size_t src_count = op.src_end - op.src_begin;
+            size_t dest_count = op.dest_end - op.dest_begin;
+            if (src_count < 2 || dest_count < 2 || (src_count > 2 && dest_count > 2))
+                throw std::invalid_argument("invalid transpose opcode");
+
+            push_back({EditType::Transpose, op.src_begin, op.dest_begin, op.src_end - 1, op.dest_end - 1});
+            /* characters between the transposed ones are deleted / inserted */
+            for (size_t j = 1; j + 1 < src_count; j++)
+                push_back({EditType::Delete, op.src_begin + j, op.dest_begin + 1});
+            for (size_t j = 1; j + 1 < dest_count; j++)
+                push_back({EditType::Insert, op.src_end - 1, op.dest_begin + j});
+            break;
+        }
         }
     }
 }
@@ -1010,6 +1063,40 @@ inline Opcodes::Opcodes(const Editops& other)
             dest_pos = other[i].dest_pos;
         }
 
+        if (other[i].type == EditType::Transpose) {
+            const EditOp& op = other[i];
+            if (op.src_pos2 <= op.src_pos || op.dest_pos2 <= op.dest_pos)
+                throw std::invalid_argument("invalid transpose operation");
+
+            size_t deletes = op.src_pos2 - op.src_pos - 1;
+            size_t inserts = op.dest_pos2 - op.dest_pos - 1;
+            if (deletes != 0 && inserts != 0) throw std::invalid_argument("invalid transpose operation");
+
+            /* opcodes describe the transposed range as one block, so all characters between the
+             * transposed ones have to be deleted / inserted by the following operations */
+            if (i + deletes + inserts >= other.size())
+                throw std::invalid_argument("transpose operation without its deletes / inserts");
+
+            for (size_t j = 1; j <= deletes; ++j) {
+                const EditOp& del = other[i + j];
+                if (del.type != EditType::Delete || del.src_pos != op.src_pos + j ||
+                    del.dest_pos != op.dest_pos + 1)
+                    throw std::invalid_argument("transpose operation without its deletes");
+            }
+            for (size_t j = 1; j <= inserts; ++j) {
+                const EditOp& ins = other[i + j];
+                if (ins.type != EditType::Insert || ins.src_pos != op.src_pos2 ||
+                    ins.dest_pos != op.dest_pos + j)
+                    throw std::invalid_argument("transpose operation without its inserts");
+            }
+
+            push_back({EditType::Transpose, op.src_pos, op.src_pos2 + 1, op.dest_pos, op.dest_pos2 + 1});
+            src_pos = op.src_pos2 + 1;
+            dest_pos = op.dest_pos2 + 1;
+            i += 1 + deletes + inserts;
+            continue;
+        }
+
         size_t src_begin = src_pos;
         size_t dest_begin = dest_pos;
         EditType type = other[i].type;
@@ -1025,6 +1112,8 @@ inline Opcodes::Opcodes(const Editops& other)
             case EditType::Insert: dest_pos++; break;
 
             case EditType::Delete: src_pos++; break;
+
+            case EditType::Transpose: break; /* handled above */
             }
             i++;
         } while (i < other.size() && other[i].type == type && src_pos == other[i].src_pos &&
@@ -1346,6 +1435,7 @@ using RangeVec = std::vector<Range<InputIt>>;
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 #include <algorithm>
 
@@ -1691,36 +1781,69 @@ TO opt_static_cast(const FROM& value)
     return static_cast<TO>(value);
 }
 
-static inline double NormSim_to_NormDist(double score_cutoff, double imprecision = 0.00001)
+static inline double cutoff_step_down(double x)
 {
-    return std::min(1.0, 1.0 - score_cutoff + imprecision);
+    return std::nextafter(x, -std::numeric_limits<double>::infinity());
 }
 
+static inline double cutoff_step_up(double x)
+{
+    return std::nextafter(x, std::numeric_limits<double>::infinity());
+}
+
+/* lower bound (percent, 0-100) -> lower bound (normalized similarity, 0-1) */
+static inline double cutoff_percent_to_norm_sim(double percent_cutoff)
+{
+    return std::max(0.0, cutoff_step_down(percent_cutoff / 100.0));
+}
+
+/* lower bound (normalized similarity) -> upper bound (normalized distance) */
+static inline double cutoff_norm_sim_to_norm_dist(double norm_sim_cutoff)
+{
+    return std::min(1.0, std::max(0.0, 1.0 - cutoff_step_down(norm_sim_cutoff)));
+}
+
+/* lower bound (percent) -> upper bound (normalized distance) */
+static inline double cutoff_percent_to_norm_dist(double percent_cutoff)
+{
+    return cutoff_norm_sim_to_norm_dist(cutoff_percent_to_norm_sim(percent_cutoff));
+}
+
+/* upper bound (normalized distance) -> upper bound (distance) */
 template <typename T>
 static inline rapidfuzz::rf_enable_if_t<std::is_floating_point<T>::value, T>
-NormDist_to_Dist(T maximum, double norm_cutoff, double imprecision = 0.00001)
+cutoff_norm_dist_to_dist(T maximum, double norm_dist_cutoff)
 {
-    return static_cast<T>(
-        std::min(static_cast<double>(maximum), static_cast<double>(maximum) * norm_cutoff + imprecision));
+    double dist = cutoff_step_up(static_cast<double>(maximum) * norm_dist_cutoff);
+    return static_cast<T>(std::min(static_cast<double>(maximum), dist));
 }
 
 template <typename T>
 static inline rapidfuzz::rf_enable_if_t<!std::is_floating_point<T>::value, T>
-NormDist_to_Dist(T maximum, double norm_cutoff)
+cutoff_norm_dist_to_dist(T maximum, double norm_dist_cutoff)
 {
-    return static_cast<T>(std::ceil(static_cast<double>(maximum) * norm_cutoff));
+    double dist = std::floor(cutoff_step_up(static_cast<double>(maximum) * norm_dist_cutoff));
+    return static_cast<T>(std::max(0.0, std::min(static_cast<double>(maximum), dist)));
 }
 
+/* lower bound (percent) -> upper bound (distance) */
 template <typename T>
-static inline rapidfuzz::rf_enable_if_t<std::is_floating_point<T>::value, T>
-DistCutoff_to_SimCutoff(T maximum, T dist_cutoff, T imprecision = 0.00001)
+static inline T cutoff_percent_to_dist(T maximum, double percent_cutoff)
 {
-    return std::max(static_cast<T>(0), maximum - dist_cutoff - imprecision);
+    return cutoff_norm_dist_to_dist(maximum, cutoff_percent_to_norm_dist(percent_cutoff));
+}
+
+/* upper bound (distance) -> lower bound (similarity) */
+template <typename T>
+static inline rapidfuzz::rf_enable_if_t<std::is_floating_point<T>::value, T> cutoff_dist_to_sim(T maximum,
+                                                                                                T dist_cutoff)
+{
+    return std::max(static_cast<T>(0), static_cast<T>(maximum - cutoff_step_up(dist_cutoff)));
 }
 
 template <typename T>
 static inline rapidfuzz::rf_enable_if_t<!std::is_floating_point<T>::value, T>
-DistCutoff_to_SimCutoff(T maximum, T dist_cutoff)
+cutoff_dist_to_sim(T maximum, T dist_cutoff)
 {
     return maximum - dist_cutoff;
 }
@@ -4045,8 +4168,8 @@ protected:
                                        double score_cutoff, double score_hint)
     {
         auto maximum = T::maximum(s1, s2, args...);
-        auto cutoff_distance = NormDist_to_Dist(maximum, score_cutoff);
-        auto hint_distance = NormDist_to_Dist(maximum, score_hint);
+        auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, score_cutoff);
+        auto hint_distance = cutoff_norm_dist_to_dist(maximum, score_hint);
         auto dist = T::_distance(s1, s2, std::forward<Args>(args)..., cutoff_distance, hint_distance);
         double norm_dist = (maximum != 0) ? static_cast<double>(dist) / static_cast<double>(maximum) : 0.0;
         return (norm_dist <= score_cutoff) ? norm_dist : 1.0;
@@ -4056,8 +4179,8 @@ protected:
     static double _normalized_similarity(const Range<InputIt1>& s1, const Range<InputIt2>& s2, Args... args,
                                          double score_cutoff, double score_hint)
     {
-        double cutoff_score = NormSim_to_NormDist(score_cutoff);
-        double hint_score = NormSim_to_NormDist(score_hint);
+        double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
+        double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
         double norm_dist =
             _normalized_distance(s1, s2, std::forward<Args>(args)..., cutoff_score, hint_score);
         double norm_sim = 1.0 - norm_dist;
@@ -4169,11 +4292,10 @@ protected:
     {
         auto maximum = T::maximum(s1, s2, args...);
         ResType cutoff_similarity = (maximum >= score_cutoff)
-                                        ? DistCutoff_to_SimCutoff<ResType>(maximum, score_cutoff)
+                                        ? cutoff_dist_to_sim<ResType>(maximum, score_cutoff)
                                         : static_cast<ResType>(WorstSimilarity);
-        ResType hint_similarity = (maximum >= score_hint)
-                                      ? DistCutoff_to_SimCutoff<ResType>(maximum, score_hint)
-                                      : static_cast<ResType>(WorstSimilarity);
+        ResType hint_similarity = (maximum >= score_hint) ? cutoff_dist_to_sim<ResType>(maximum, score_hint)
+                                                          : static_cast<ResType>(WorstSimilarity);
         ResType sim = T::_similarity(s1, s2, std::forward<Args>(args)..., cutoff_similarity, hint_similarity);
         ResType dist = maximum - sim;
         return _apply_distance_score_cutoff(dist, score_cutoff);
@@ -4233,8 +4355,8 @@ protected:
     {
         const T& derived = static_cast<const T&>(*this);
         auto maximum = derived.maximum(s2);
-        auto cutoff_distance = NormDist_to_Dist(maximum, score_cutoff);
-        auto hint_distance = NormDist_to_Dist(maximum, score_hint);
+        auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, score_cutoff);
+        auto hint_distance = cutoff_norm_dist_to_dist(maximum, score_hint);
         double dist = static_cast<double>(derived._distance(s2, cutoff_distance, hint_distance));
         double norm_dist = (maximum != 0) ? dist / static_cast<double>(maximum) : 0.0;
         return (norm_dist <= score_cutoff) ? norm_dist : 1.0;
@@ -4243,8 +4365,8 @@ protected:
     template <typename InputIt2>
     double _normalized_similarity(const Range<InputIt2>& s2, double score_cutoff, double score_hint) const
     {
-        double cutoff_score = NormSim_to_NormDist(score_cutoff);
-        double hint_score = NormSim_to_NormDist(score_hint);
+        double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
+        double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
         double norm_dist = _normalized_distance(s2, cutoff_score, hint_score);
         double norm_sim = 1.0 - norm_dist;
         return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
@@ -4351,9 +4473,9 @@ protected:
         const T& derived = static_cast<const T&>(*this);
         ResType maximum = derived.maximum(s2);
         ResType cutoff_similarity =
-            (maximum > score_cutoff) ? DistCutoff_to_SimCutoff<ResType>(maximum, score_cutoff) : 0;
+            (maximum > score_cutoff) ? cutoff_dist_to_sim<ResType>(maximum, score_cutoff) : 0;
         ResType hint_similarity =
-            (maximum > score_hint) ? DistCutoff_to_SimCutoff<ResType>(maximum, score_hint) : 0;
+            (maximum > score_hint) ? cutoff_dist_to_sim<ResType>(maximum, score_hint) : 0;
         ResType sim = derived._similarity(s2, cutoff_similarity, hint_similarity);
         ResType dist = maximum - sim;
         return _apply_distance_score_cutoff(dist, score_cutoff);
@@ -4596,6 +4718,17 @@ struct RowId {
  * based on the paper
  * "Linear space string correction algorithm using the Damerau-Levenshtein distance"
  * from Chunchun Zhao and Sartaj Sahni
+ *
+ * The calculation is restricted to an Ukkonen band. The distance never exceeds
+ * max(len1, len2), so max is clamped to this value, which already skips the two corners of the matrix
+ * without a score_cutoff. Any alignment passing through a cell on diagonal d (d = j - i) costs at least
+ * |d| + |d - (len2 - len1)|, so cells outside of
+ *   [min(0, delta) - slack, max(0, delta) + slack], slack = (max - |delta|) / 2
+ * can not be part of an alignment with a cost <= max.
+ *
+ * The band is widened by one diagonal, since the transposition candidates use the match cell
+ * (k, j) / (i, l), which is one diagonal further out than the cell the transposition starts from.
+ * All cells that are read, but not calculated, are set to maxVal (infinity).
  */
 template <typename IntType, typename InputIt1, typename InputIt2>
 size_t damerau_levenshtein_distance_zhao(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max)
@@ -4606,46 +4739,82 @@ size_t damerau_levenshtein_distance_zhao(const Range<InputIt1>& s1, const Range<
     IntType maxVal = static_cast<IntType>(std::max(len1, len2) + 1);
     assert(std::numeric_limits<IntType>::max() > maxVal);
 
+    if (len1 == 0 || len2 == 0) {
+        size_t dist = std::max(s1.size(), s2.size());
+        return (dist <= max) ? dist : max + 1;
+    }
+
+    const int64_t delta = static_cast<int64_t>(len2) - static_cast<int64_t>(len1);
+    const int64_t abs_delta = delta < 0 ? -delta : delta;
+    const int64_t band_max = static_cast<int64_t>(std::min<size_t>(max, static_cast<size_t>(maxVal - 1)));
+    if (band_max < abs_delta) return max + 1;
+
+    const int64_t slack = (band_max - abs_delta) / 2;
+    const int64_t diag_lo = std::min<int64_t>(0, delta) - slack - 1;
+    const int64_t diag_hi = std::max<int64_t>(0, delta) + slack + 1;
+
     HybridGrowingHashmap<typename Range<InputIt1>::value_type, RowId<IntType>> last_row_id;
+    /* single allocation for the three rows, FR and FR_row. Index -1 of every array is never written and
+     * stays maxVal. */
     size_t size = s2.size() + 2;
     assume(size != 0);
-    std::vector<IntType> FR_arr(size, maxVal);
-    std::vector<IntType> R1_arr(size, maxVal);
-    std::vector<IntType> R_arr(size);
-    R_arr[0] = maxVal;
-    std::iota(R_arr.begin() + 1, R_arr.end(), IntType(0));
+    std::vector<IntType> buffer(5 * size, maxVal);
+    IntType* const base = buffer.data() + 1;
 
-    IntType* R = &R_arr[1];
-    IntType* R1 = &R1_arr[1];
-    IntType* FR = &FR_arr[1];
+    /* R2 = row i-2, R1 = row i-1, R = row i. Row 0 is the initial row and row -1 is infinity */
+    IntType* R2 = base;
+    IntType* R1 = base + size;
+    IntType* R = base + 2 * size;
+    std::iota(R, R + size - 1, IntType(0));
+    IntType* FR = base + 3 * size;
+    /* row in which FR was written, so FR from a row outside of the band is never used */
+    IntType* FR_row = base + 4 * size;
+    std::fill(FR_row - 1, FR_row - 1 + size, static_cast<IntType>(-2));
 
     auto iter_s1 = s1.begin();
-    for (IntType i = 1; i <= len1; i++) {
-        std::swap(R, R1);
+    auto iter_s2_first = s2.begin();
+    int64_t first_col = 1; /* column of iter_s2_first */
+    for (int64_t i = 1; i <= len1; i++) {
+        IntType* tmp = R2;
+        R2 = R1;
+        R1 = R;
+        R = tmp;
+
+        const int64_t jl = std::max<int64_t>(1, i + diag_lo);
+        const int64_t jh = std::min<int64_t>(len2, i + diag_hi);
+        for (; first_col < jl; ++first_col)
+            ++iter_s2_first;
+
+        /* everything that later rows read from this row is infinity unless it is calculated */
+        for (int64_t j = jl - 1; j <= std::min<int64_t>(len2, jh + 1); ++j)
+            R[j] = maxVal;
+        if (jl == 1) R[0] = static_cast<IntType>(i);
+
         IntType last_col_id = -1;
-        IntType last_i2l1 = R[0];
-        R[0] = i;
         IntType T = maxVal;
 
-        auto iter_s2 = s2.begin();
-        for (IntType j = 1; j <= len2; j++) {
+        auto iter_s2 = iter_s2_first;
+        for (IntType j = static_cast<IntType>(jl); j <= jh; j++) {
             int64_t diag = R1[j - 1] + static_cast<IntType>(*iter_s1 != *iter_s2);
             int64_t left = R[j - 1] + 1;
             int64_t up = R1[j] + 1;
             int64_t temp = std::min({diag, left, up});
 
             if (*iter_s1 == *iter_s2) {
-                last_col_id = j;   // last occurence of s1_i
-                FR[j] = R1[j - 2]; // save H_k-1,j-2
-                T = last_i2l1;     // save H_i-2,l-1
+                last_col_id = j;                     // last occurence of s1_i
+                FR[j] = R1[j - 2];                   // save H_k-1,j-2
+                FR_row[j] = static_cast<IntType>(i); // row of the saved value
+                T = R2[j - 1];                       // save H_i-2,l-1
             }
             else {
                 int64_t k = last_row_id.get(static_cast<uint64_t>(*iter_s2)).val;
                 int64_t l = last_col_id;
 
                 if ((j - l) == 1) {
-                    int64_t transpose = FR[j] + (i - k);
-                    temp = std::min(temp, transpose);
+                    if (FR_row[j] == k) {
+                        int64_t transpose = FR[j] + (i - k);
+                        temp = std::min(temp, transpose);
+                    }
                 }
                 else if ((i - k) == 1) {
                     int64_t transpose = T + (j - l);
@@ -4653,11 +4822,10 @@ size_t damerau_levenshtein_distance_zhao(const Range<InputIt1>& s1, const Range<
                 }
             }
 
-            last_i2l1 = R[j];
-            R[j] = static_cast<IntType>(temp);
+            R[j] = static_cast<IntType>(std::min<int64_t>(temp, maxVal));
             iter_s2++;
         }
-        last_row_id[*iter_s1].val = i;
+        last_row_id[*iter_s1].val = static_cast<IntType>(i);
         iter_s1++;
     }
 
@@ -5750,8 +5918,8 @@ auto lcs_blockwise(const PMV& PM, const Range<InputIt1>& s1, const Range<InputIt
 
         if (row > band_width_right) first_block = (row - band_width_right) / word_size;
 
-        if (row + 1 + band_width_left <= s1.size())
-            last_block = ceil_div(row + 1 + band_width_left, word_size);
+        if (row + 2 + band_width_left <= s1.size())
+            last_block = ceil_div(row + 2 + band_width_left, word_size);
 
         iter_s2++;
     }
@@ -5868,20 +6036,15 @@ size_t lcs_seq_similarity(Range<InputIt1> s1, Range<InputIt2> s2, size_t score_c
 }
 
 /**
- * @brief recover alignment from bitparallel Levenshtein matrix
+ * @brief recover alignment from bitparallel LCS matrix
  */
 template <typename InputIt1, typename InputIt2>
-Editops recover_alignment(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
-                          const LCSseqResult<true>& matrix, StringAffix affix)
+void recover_alignment(Editops& editops, const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                       const LCSseqResult<true>& matrix, size_t src_pos, size_t dest_pos, size_t editop_pos)
 {
     size_t len1 = s1.size();
     size_t len2 = s2.size();
     size_t dist = len1 + len2 - 2 * matrix.sim;
-    Editops editops(dist);
-    editops.set_src_len(len1 + affix.prefix_len + affix.suffix_len);
-    editops.set_dest_len(len2 + affix.prefix_len + affix.suffix_len);
-
-    if (dist == 0) return editops;
 
 #ifndef NDEBUG
     size_t band_width_right = s2.size() - matrix.sim;
@@ -5898,9 +6061,9 @@ Editops recover_alignment(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
                    static_cast<ptrdiff_t>(row) - static_cast<ptrdiff_t>(band_width_right));
             dist--;
             col--;
-            editops[dist].type = EditType::Delete;
-            editops[dist].src_pos = col + affix.prefix_len;
-            editops[dist].dest_pos = row + affix.prefix_len;
+            editops[editop_pos + dist].type = EditType::Delete;
+            editops[editop_pos + dist].src_pos = col + src_pos;
+            editops[editop_pos + dist].dest_pos = row + dest_pos;
         }
         else {
             row--;
@@ -5909,9 +6072,9 @@ Editops recover_alignment(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
             if (row && !(matrix.S.test_bit(row - 1, col - 1))) {
                 assert(dist > 0);
                 dist--;
-                editops[dist].type = EditType::Insert;
-                editops[dist].src_pos = col + affix.prefix_len;
-                editops[dist].dest_pos = row + affix.prefix_len;
+                editops[editop_pos + dist].type = EditType::Insert;
+                editops[editop_pos + dist].src_pos = col + src_pos;
+                editops[editop_pos + dist].dest_pos = row + dest_pos;
             }
             /* Match */
             else {
@@ -5924,20 +6087,18 @@ Editops recover_alignment(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
     while (col) {
         dist--;
         col--;
-        editops[dist].type = EditType::Delete;
-        editops[dist].src_pos = col + affix.prefix_len;
-        editops[dist].dest_pos = row + affix.prefix_len;
+        editops[editop_pos + dist].type = EditType::Delete;
+        editops[editop_pos + dist].src_pos = col + src_pos;
+        editops[editop_pos + dist].dest_pos = row + dest_pos;
     }
 
     while (row) {
         dist--;
         row--;
-        editops[dist].type = EditType::Insert;
-        editops[dist].src_pos = col + affix.prefix_len;
-        editops[dist].dest_pos = row + affix.prefix_len;
+        editops[editop_pos + dist].type = EditType::Insert;
+        editops[editop_pos + dist].src_pos = col + src_pos;
+        editops[editop_pos + dist].dest_pos = row + dest_pos;
     }
-
-    return editops;
 }
 
 template <typename InputIt1, typename InputIt2>
@@ -5963,13 +6124,215 @@ LCSseqResult<true> lcs_matrix(const Range<InputIt1>& s1, const Range<InputIt2>& 
     }
 }
 
+inline size_t lcs_cutoff_from_max_dist(size_t len1, size_t len2, size_t max)
+{
+    assert(max >= abs_diff(len1, len2));
+    if (max >= len1 + len2) return 0;
+    return (len1 + len2 - max + 1) / 2;
+}
+
 template <typename InputIt1, typename InputIt2>
-Editops lcs_seq_editops(Range<InputIt1> s1, Range<InputIt2> s2)
+LCSseqResult<true> lcs_matrix_banded(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max)
+{
+    size_t cutoff = lcs_cutoff_from_max_dist(s1.size(), s2.size(), max);
+    size_t band_width = (s1.size() - cutoff) + 1 + (s2.size() - cutoff);
+    size_t words = ceil_div(s1.size(), 64);
+    if (cutoff == 0 || band_width / 64 + 2 >= words) return lcs_matrix(s1, s2);
+
+    return lcs_blockwise<true>(BlockPatternMatchVector(s1), s1, s2, cutoff);
+}
+
+template <typename InputIt1, typename InputIt2>
+std::vector<size_t> lcs_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max, size_t stop_row)
+{
+    assert(stop_row < s2.size());
+
+    const size_t word_size = sizeof(uint64_t) * 8;
+    size_t len1 = s1.size();
+    size_t words = ceil_div(len1, word_size);
+    std::vector<size_t> scores(len1 + 1, 0);
+    if (words == 0) return scores;
+
+    size_t cutoff = lcs_cutoff_from_max_dist(len1, s2.size(), max);
+    size_t band_width_left = len1 - cutoff;
+    size_t band_width_right = s2.size() - cutoff;
+
+    BlockPatternMatchVector PM(s1);
+    std::vector<uint64_t> S(words, ~UINT64_C(0));
+
+    /* first_block is the index of the first block in Ukkonen band. */
+    size_t first_block = 0;
+    size_t last_block = std::min(words, ceil_div(band_width_left + 1, word_size));
+
+    auto iter_s2 = s2.begin();
+    for (size_t row = 0; row <= stop_row; ++row) {
+        uint64_t carry = 0;
+        for (size_t word = first_block; word < last_block; ++word) {
+            const uint64_t Matches = PM.get(word, *iter_s2);
+            uint64_t Stemp = S[word];
+            uint64_t u = Stemp & Matches;
+            uint64_t x = addc64(Stemp, u, carry, &carry);
+            S[word] = x | (Stemp - u);
+        }
+
+        if (row > band_width_right) first_block = (row - band_width_right) / word_size;
+
+        if (row + 2 + band_width_left <= len1) last_block = ceil_div(row + 2 + band_width_left, word_size);
+
+        iter_s2++;
+    }
+
+    for (size_t i = 0; i < len1; ++i) {
+        bool bit = (S[i / word_size] >> (i % word_size)) & 1;
+        scores[i + 1] = scores[i] + (bit ? 0 : 1);
+    }
+
+    return scores;
+}
+
+template <typename InputIt1, typename InputIt2>
+void lcs_align(Editops& editops, const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+               size_t max = std::numeric_limits<size_t>::max(), size_t src_pos = 0, size_t dest_pos = 0,
+               size_t editop_pos = 0)
+{
+    /* upper bound */
+    max = std::min(max, s1.size() + s2.size());
+
+    LCSseqResult<true> matrix;
+    if (s1.empty() || s2.empty())
+        matrix.sim = 0;
+    else
+        matrix = lcs_matrix_banded(s1, s2, max);
+
+    size_t dist = s1.size() + s2.size() - 2 * matrix.sim;
+    assert(dist <= max);
+    if (dist != 0) {
+        if (editops.size() == 0) editops.resize(dist);
+
+        recover_alignment(editops, s1, s2, matrix, src_pos, dest_pos, editop_pos);
+    }
+}
+
+struct LCSHirschbergPos {
+    size_t left_sim;
+    size_t right_sim;
+    size_t s1_mid;
+    size_t s2_mid;
+};
+
+template <typename InputIt1, typename InputIt2>
+LCSHirschbergPos find_lcs_hirschberg_pos(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max)
+{
+    assert(s2.size() > 1);
+
+    LCSHirschbergPos hpos = {};
+    size_t len1 = s1.size();
+    size_t len2 = s2.size();
+    hpos.s2_mid = len2 / 2;
+
+    size_t left_size = hpos.s2_mid;
+    size_t right_size = len2 - left_size;
+    auto left = lcs_row(s1, s2, max, left_size - 1);
+    auto right = lcs_row(s1.reversed(), s2.reversed(), max, right_size - 1);
+
+    /* only positions inside the band are valid */
+    size_t cutoff = lcs_cutoff_from_max_dist(len1, len2, max);
+    size_t band_left = len1 - cutoff;
+    size_t band_right = len2 - cutoff;
+    size_t first = hpos.s2_mid > band_right ? hpos.s2_mid - band_right : 0;
+    size_t last = std::min(len1, hpos.s2_mid + band_left);
+
+    size_t best = 0;
+    bool found = false;
+    for (size_t i = first; i <= last; ++i) {
+        size_t sim = left[i] + right[len1 - i];
+        if (!found || sim > best) {
+            found = true;
+            best = sim;
+            hpos.left_sim = left[i];
+            hpos.right_sim = right[len1 - i];
+            hpos.s1_mid = i;
+        }
+    }
+
+    assert(found);
+    /* the upper bound was too small */
+    if (len1 + len2 - 2 * best > max && max < len1 + len2)
+        return find_lcs_hirschberg_pos(s1, s2, max * 2);
+    else {
+        assert(lcs_seq_similarity(s1, s2, 0) == hpos.left_sim + hpos.right_sim);
+        return hpos;
+    }
+}
+
+template <typename InputIt1, typename InputIt2>
+void lcs_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<InputIt2> s2, size_t src_pos = 0,
+                          size_t dest_pos = 0, size_t editop_pos = 0,
+                          size_t max = std::numeric_limits<size_t>::max())
 {
     /* prefix and suffix are no-ops, which do not need to be added to the editops */
     StringAffix affix = remove_common_affix(s1, s2);
+    src_pos += affix.prefix_len;
+    dest_pos += affix.prefix_len;
 
-    return recover_alignment(s1, s2, lcs_matrix(s1, s2), affix);
+    if (s1.empty() && s2.empty()) return;
+
+    max = std::min(max, s1.size() + s2.size());
+
+    /* size of the (banded) bit matrix in bytes */
+    size_t cutoff = lcs_cutoff_from_max_dist(s1.size(), s2.size(), max);
+    size_t band_width = (s1.size() - cutoff) + 1 + (s2.size() - cutoff);
+    size_t band_words = std::min(ceil_div(s1.size(), 64), band_width / 64 + 2);
+    size_t matrix_size = band_words * 8 * s2.size();
+    if (matrix_size < 1024 * 1024 || s1.size() < 65 || s2.size() < 10) {
+        lcs_align(editops, s1, s2, max, src_pos, dest_pos, editop_pos);
+    }
+    /* Hirschbergs algorithm */
+    else {
+        auto hpos = find_lcs_hirschberg_pos(s1, s2, max);
+        size_t left_dist = hpos.s1_mid + hpos.s2_mid - 2 * hpos.left_sim;
+        size_t right_dist = (s1.size() - hpos.s1_mid) + (s2.size() - hpos.s2_mid) - 2 * hpos.right_sim;
+
+        if (editops.size() == 0) editops.resize(left_dist + right_dist);
+
+        lcs_align_hirschberg(editops, s1.subseq(0, hpos.s1_mid), s2.subseq(0, hpos.s2_mid), src_pos, dest_pos,
+                             editop_pos, left_dist);
+        lcs_align_hirschberg(editops, s1.subseq(hpos.s1_mid), s2.subseq(hpos.s2_mid), src_pos + hpos.s1_mid,
+                             dest_pos + hpos.s2_mid, editop_pos + left_dist, right_dist);
+    }
+}
+
+template <typename InputIt1, typename InputIt2>
+Editops lcs_seq_editops(Range<InputIt1> s1, Range<InputIt2> s2, size_t score_hint)
+{
+    Editops editops;
+    size_t max = std::numeric_limits<size_t>::max();
+
+    /* score_hint leads to calculating the distance twice
+     * 1) to find the real distance, which allows a band in the second step
+     * 2) to find the alignment
+     * this is only worth it when a large part of the matrix can be skipped.
+     * Without a score_hint the alignment is calculated directly. */
+    size_t len1 = s1.size();
+    size_t len2 = s2.size();
+    if (score_hint != std::numeric_limits<size_t>::max() && 2 * score_hint < std::max(len1, len2)) {
+        /* a wrong hint only affects the runtime and never the result */
+        size_t guess = std::max<size_t>({abs_diff(len1, len2), score_hint, 64});
+        while (guess < std::max(len1, len2) / 4) {
+            size_t cutoff = lcs_cutoff_from_max_dist(len1, len2, guess);
+            size_t sim = lcs_seq_similarity(s1, s2, cutoff);
+            if (sim >= cutoff) {
+                max = len1 + len2 - 2 * sim;
+                break;
+            }
+            guess *= 2;
+        }
+    }
+
+    lcs_align_hirschberg(editops, s1, s2, 0, 0, 0, max);
+    editops.set_src_len(s1.size());
+    editops.set_dest_len(s2.size());
+    return editops;
 }
 
 class LCSseq : public SimilarityBase<LCSseq, size_t, 0, std::numeric_limits<int64_t>::max()> {
@@ -6057,15 +6420,18 @@ double lcs_seq_normalized_similarity(const Sentence1& s1, const Sentence2& s2, d
 }
 
 template <typename InputIt1, typename InputIt2>
-Editops lcs_seq_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+Editops lcs_seq_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                        size_t score_hint = std::numeric_limits<size_t>::max())
 {
-    return detail::lcs_seq_editops(detail::make_range(first1, last1), detail::make_range(first2, last2));
+    return detail::lcs_seq_editops(detail::make_range(first1, last1), detail::make_range(first2, last2),
+                                   score_hint);
 }
 
 template <typename Sentence1, typename Sentence2>
-Editops lcs_seq_editops(const Sentence1& s1, const Sentence2& s2)
+Editops lcs_seq_editops(const Sentence1& s1, const Sentence2& s2,
+                        size_t score_hint = std::numeric_limits<size_t>::max())
 {
-    return detail::lcs_seq_editops(detail::make_range(s1), detail::make_range(s2));
+    return detail::lcs_seq_editops(detail::make_range(s1), detail::make_range(s2), score_hint);
 }
 
 #ifdef RAPIDFUZZ_SIMD
@@ -6252,7 +6618,7 @@ double indel_normalized_distance(const BlockPatternMatchVector& block, const Ran
                                  const Range<InputIt2>& s2, double score_cutoff)
 {
     size_t maximum = s1.size() + s2.size();
-    size_t cutoff_distance = static_cast<size_t>(std::ceil(static_cast<double>(maximum) * score_cutoff));
+    size_t cutoff_distance = cutoff_norm_dist_to_dist<size_t>(maximum, score_cutoff);
     size_t dist = indel_distance(block, s1, s2, cutoff_distance);
     double norm_dist = (maximum) ? static_cast<double>(dist) / static_cast<double>(maximum) : 0.0;
     return (norm_dist <= score_cutoff) ? norm_dist : 1.0;
@@ -6262,7 +6628,7 @@ template <typename InputIt1, typename InputIt2>
 double indel_normalized_similarity(const BlockPatternMatchVector& block, const Range<InputIt1>& s1,
                                    const Range<InputIt2>& s2, double score_cutoff)
 {
-    double cutoff_score = NormSim_to_NormDist(score_cutoff);
+    double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
     double norm_dist = indel_normalized_distance(block, s1, s2, cutoff_score);
     double norm_sim = 1.0 - norm_dist;
     return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
@@ -6355,15 +6721,17 @@ double indel_normalized_similarity(const Sentence1& s1, const Sentence2& s2, dou
 }
 
 template <typename InputIt1, typename InputIt2>
-Editops indel_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+Editops indel_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                      size_t score_hint = std::numeric_limits<size_t>::max())
 {
-    return lcs_seq_editops(first1, last1, first2, last2);
+    return lcs_seq_editops(first1, last1, first2, last2, score_hint);
 }
 
 template <typename Sentence1, typename Sentence2>
-Editops indel_editops(const Sentence1& s1, const Sentence2& s2)
+Editops indel_editops(const Sentence1& s1, const Sentence2& s2,
+                      size_t score_hint = std::numeric_limits<size_t>::max())
 {
-    return lcs_seq_editops(s1, s2);
+    return lcs_seq_editops(s1, s2, score_hint);
 }
 
 #ifdef RAPIDFUZZ_SIMD
@@ -8788,6 +9156,9 @@ size_t uniform_levenshtein_distance(const BlockPatternMatchVector& block, Range<
         else if (full_band <= 64)
             return levenshtein_hyrroe2003_small_band(block, s1, s2, score_cutoff);
 
+        /* the band has to be at least as wide as the length difference, so the hint can not be smaller */
+        score_hint = std::max(score_hint, abs_diff(s1.size(), s2.size()));
+
         while (score_hint < score_cutoff) {
             full_band = std::min(s1.size(), 2 * score_hint + 1);
 
@@ -8997,6 +9368,7 @@ size_t levenshtein_distance(const Range<InputIt1>& s1, const Range<InputIt2>& s2
 
     return generalized_levenshtein_distance(s1, s2, weights, score_cutoff);
 }
+
 struct HirschbergPos {
     size_t left_score;
     size_t right_score;
@@ -10467,6 +10839,8 @@ CachedPrefix(InputIt1 first1, InputIt1 last1) -> CachedPrefix<iter_value_t<Input
 
 } // namespace rapidfuzz
 
+#include <stdexcept>
+
 namespace rapidfuzz {
 
 namespace detail {
@@ -10477,44 +10851,75 @@ ReturnType editops_apply_impl(const Editops& ops, InputIt1 first1, InputIt1 last
     auto len1 = static_cast<size_t>(std::distance(first1, last1));
     auto len2 = static_cast<size_t>(std::distance(first2, last2));
 
+    /* result is at most len1 + ops.size(): every source character is copied at most once and every
+     * Insert adds one character from the destination string */
     ReturnType res_str;
-    res_str.resize(len1 + len2);
+    res_str.resize(len1 + ops.size());
     size_t src_pos = 0;
     size_t dest_pos = 0;
 
+    /* A Transpose exchanges the characters at pending_src1 and pending_src2 of the source string. The
+     * character from pending_src2 is written when the Transpose is reached. The one from pending_src1 is
+     * written once the source position pending_src2 is reached, so the characters between them are
+     * handled by their own operations (or are just copied if they were removed from the editops). */
+    bool pending = false;
+    size_t pending_src1 = 0;
+    size_t pending_src2 = 0;
+
+    auto skip_source = [&]() {
+        if (pending && src_pos == pending_src2) pending = false;
+        src_pos++;
+    };
+    auto copy_source = [&]() {
+        size_t pos = (pending && src_pos == pending_src2) ? pending_src1 : src_pos;
+        res_str[dest_pos++] =
+            static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(pos)]);
+        skip_source();
+    };
+
     for (const auto& op : ops) {
         /* matches between last and current editop */
-        while (src_pos < op.src_pos) {
-            res_str[dest_pos] =
-                static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(src_pos)]);
-            src_pos++;
-            dest_pos++;
+        if (src_pos < op.src_pos) {
+            if (op.src_pos > len1) throw std::out_of_range("editops do not fit the source string");
+            while (src_pos < op.src_pos)
+                copy_source();
         }
 
         switch (op.type) {
         case EditType::None:
         case EditType::Replace:
+            if (op.dest_pos >= len2) throw std::out_of_range("editops do not fit the destination string");
             res_str[dest_pos] =
                 static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(op.dest_pos)]);
-            src_pos++;
+            skip_source();
             dest_pos++;
             break;
         case EditType::Insert:
+            if (op.dest_pos >= len2) throw std::out_of_range("editops do not fit the destination string");
             res_str[dest_pos] =
                 static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(op.dest_pos)]);
             dest_pos++;
             break;
-        case EditType::Delete: src_pos++; break;
+        case EditType::Delete: skip_source(); break;
+        case EditType::Transpose:
+            if (op.src_pos2 <= op.src_pos || op.src_pos2 >= len1)
+                throw std::out_of_range("editops do not fit the source string");
+            if (pending || src_pos != op.src_pos)
+                throw std::invalid_argument("editops are not sorted or transpositions overlap");
+
+            res_str[dest_pos++] =
+                static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(op.src_pos2)]);
+            pending = true;
+            pending_src1 = op.src_pos;
+            pending_src2 = op.src_pos2;
+            src_pos++;
+            break;
         }
     }
 
     /* matches after the last editop */
-    while (src_pos < len1) {
-        res_str[dest_pos] =
-            static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(src_pos)]);
-        src_pos++;
-        dest_pos++;
-    }
+    while (src_pos < len1)
+        copy_source();
 
     res_str.resize(dest_pos);
     return res_str;
@@ -10531,19 +10936,34 @@ ReturnType opcodes_apply_impl(const Opcodes& ops, InputIt1 first1, InputIt1 last
     res_str.resize(len1 + len2);
     size_t dest_pos = 0;
 
+    /* opcodes generated by the library never overlap, so len1 + len2 is sufficient for them. User
+     * constructed opcodes might overlap, so the buffer grows when required. */
+    auto ensure_space = [&](size_t count) {
+        if (count > res_str.size() - dest_pos) res_str.resize(std::max(res_str.size() * 2, dest_pos + count));
+    };
+
     for (const auto& op : ops) {
         switch (op.type) {
         case EditType::None:
-            for (auto i = op.src_begin; i < op.src_end; ++i) {
-                res_str[dest_pos++] =
-                    static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(i)]);
+            if (op.src_end > len1) throw std::out_of_range("opcodes do not fit the source string");
+            if (op.src_begin < op.src_end) {
+                ensure_space(op.src_end - op.src_begin);
+                for (auto i = op.src_begin; i < op.src_end; ++i) {
+                    res_str[dest_pos++] =
+                        static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(i)]);
+                }
             }
             break;
         case EditType::Replace:
         case EditType::Insert:
-            for (auto i = op.dest_begin; i < op.dest_end; ++i) {
-                res_str[dest_pos++] =
-                    static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(i)]);
+        case EditType::Transpose:
+            if (op.dest_end > len2) throw std::out_of_range("opcodes do not fit the destination string");
+            if (op.dest_begin < op.dest_end) {
+                ensure_space(op.dest_end - op.dest_begin);
+                for (auto i = op.dest_begin; i < op.dest_end; ++i) {
+                    res_str[dest_pos++] =
+                        static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(i)]);
+                }
             }
             break;
         case EditType::Delete: break;
@@ -10698,6 +11118,14 @@ struct CharSet {
 namespace rapidfuzz {
 namespace fuzz {
 
+namespace fuzz_detail {
+inline double ratio_from_norm_sim(double norm_sim, double score_cutoff)
+{
+    double score = norm_sim * 100.0;
+    return (score >= score_cutoff) ? score : 0.0;
+}
+} /* namespace fuzz_detail */
+
 /**
  * @defgroup Fuzz Fuzz
  * A collection of string matching algorithms from FuzzyWuzzy
@@ -10769,10 +11197,11 @@ public:
     template <typename Sentence2>
     void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
     {
-        scorer.normalized_similarity(scores, score_count, s2, score_cutoff / 100.0);
+        scorer.normalized_similarity(scores, score_count, s2,
+                                     detail::cutoff_percent_to_norm_sim(score_cutoff));
 
         for (size_t i = 0; i < input_count; ++i)
-            scores[i] *= 100.0;
+            scores[i] = fuzz_detail::ratio_from_norm_sim(scores[i], score_cutoff);
     }
 
 private:
@@ -12139,7 +12568,8 @@ double ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, d
 template <typename Sentence1, typename Sentence2>
 double ratio(const Sentence1& s1, const Sentence2& s2, const double score_cutoff)
 {
-    return indel_normalized_similarity(s1, s2, score_cutoff / 100) * 100;
+    double sim = indel_normalized_similarity(s1, s2, detail::cutoff_percent_to_norm_sim(score_cutoff));
+    return fuzz_detail::ratio_from_norm_sim(sim, score_cutoff);
 }
 
 template <typename CharT1>
@@ -12154,7 +12584,9 @@ template <typename CharT1>
 template <typename Sentence2>
 double CachedRatio<CharT1>::similarity(const Sentence2& s2, double score_cutoff, double score_hint) const
 {
-    return cached_indel.normalized_similarity(s2, score_cutoff / 100, score_hint / 100) * 100;
+    double sim = cached_indel.normalized_similarity(s2, detail::cutoff_percent_to_norm_sim(score_cutoff),
+                                                    detail::cutoff_percent_to_norm_sim(score_hint));
+    return fuzz_detail::ratio_from_norm_sim(sim, score_cutoff);
 }
 
 /**********************************************
@@ -12173,7 +12605,7 @@ static RAPIDFUZZ_CONSTEXPR_CXX14 double norm_distance(size_t dist, size_t lensum
 
 static inline size_t score_cutoff_to_distance(double score_cutoff, size_t lensum)
 {
-    return static_cast<size_t>(std::ceil(static_cast<double>(lensum) * (1.0 - score_cutoff / 100)));
+    return rapidfuzz::detail::cutoff_percent_to_dist(lensum, score_cutoff);
 }
 
 /*
@@ -12195,8 +12627,8 @@ ScoreAlignment<double> partial_ratio_search(size_t len1, size_t len2, Provider& 
 
     if (len2 > len1) {
         size_t maximum = len1 * 2;
-        double norm_cutoff_sim = rapidfuzz::detail::NormSim_to_NormDist(score_cutoff / 100);
-        size_t cutoff_dist = static_cast<size_t>(std::ceil(static_cast<double>(maximum) * norm_cutoff_sim));
+        /* cutoff_dist is exclusive: only a window with a smaller distance is an improvement */
+        size_t cutoff_dist = rapidfuzz::detail::cutoff_percent_to_dist(maximum, score_cutoff) + 1;
         size_t best_dist = std::numeric_limits<size_t>::max();
         constexpr size_t unknown = std::numeric_limits<size_t>::max();
 
@@ -12364,15 +12796,14 @@ private:
     /* mirrors CachedIndel::normalized_similarity so we get the same probing pattern */
     static double lcs_to_ratio(size_t lcs, size_t lensum, double score_cutoff)
     {
-        score_cutoff /= 100;
-        double cutoff_score = rapidfuzz::detail::NormSim_to_NormDist(score_cutoff);
-        size_t cutoff_distance = static_cast<size_t>(std::ceil(static_cast<double>(lensum) * cutoff_score));
+        double cutoff_score = rapidfuzz::detail::cutoff_percent_to_norm_dist(score_cutoff);
+        size_t cutoff_distance = rapidfuzz::detail::cutoff_norm_dist_to_dist(lensum, cutoff_score);
         size_t dist = lensum - 2 * lcs;
         if (dist > cutoff_distance) dist = cutoff_distance + 1;
         double norm_dist = lensum ? static_cast<double>(dist) / static_cast<double>(lensum) : 0.0;
         if (norm_dist > cutoff_score) norm_dist = 1.0;
         double norm_sim = 1.0 - norm_dist;
-        return ((norm_sim >= score_cutoff) ? norm_sim : 0.0) * 100;
+        return ratio_from_norm_sim(norm_sim, score_cutoff);
     }
 
     detail::SeaweedLcs<T> lcs;
@@ -12919,10 +13350,10 @@ double token_ratio(const std::vector<CharT1>& s1_sorted,
     double result = 0;
     auto s2_sorted = tokens_b.join();
     if (s1_sorted.size() < 65) {
-        double norm_sim =
-            detail::indel_normalized_similarity(blockmap_s1_sorted, detail::make_range(s1_sorted),
-                                                detail::make_range(s2_sorted), score_cutoff / 100);
-        result = norm_sim * 100;
+        double norm_sim = detail::indel_normalized_similarity(
+            blockmap_s1_sorted, detail::make_range(s1_sorted), detail::make_range(s2_sorted),
+            detail::cutoff_percent_to_norm_sim(score_cutoff));
+        result = fuzz_detail::ratio_from_norm_sim(norm_sim, score_cutoff);
     }
     else {
         result = fuzz::ratio(s1_sorted, s2_sorted, score_cutoff);
