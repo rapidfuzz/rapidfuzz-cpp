@@ -102,11 +102,13 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a045c38df10a369ddb68bf5476ae838eb" id="r_a045c38df10a369ddb68bf5476ae838eb"><td class="memItemLeft" align="right" valign="top">EditType&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a045c38df10a369ddb68bf5476ae838eb">type</a></td></tr>
 <tr class="memitem:afbe40c2c27548a4570f24d63c5a17cc7" id="r_afbe40c2c27548a4570f24d63c5a17cc7"><td class="memItemLeft" align="right" valign="top">size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afbe40c2c27548a4570f24d63c5a17cc7">src_pos</a></td></tr>
 <tr class="memitem:aa9ed4d94c95ad67963969ca154e37e9d" id="r_aa9ed4d94c95ad67963969ca154e37e9d"><td class="memItemLeft" align="right" valign="top">size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa9ed4d94c95ad67963969ca154e37e9d">dest_pos</a></td></tr>
+<tr class="memitem:a1e1a9e7f5ffeae458604b66ce09a5b57" id="r_a1e1a9e7f5ffeae458604b66ce09a5b57"><td class="memItemLeft" align="right" valign="top">size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1e1a9e7f5ffeae458604b66ce09a5b57">src_pos2</a></td></tr>
+<tr class="memitem:a2af7e81affe0e906fb6aaa4711c1d2a0" id="r_a2af7e81affe0e906fb6aaa4711c1d2a0"><td class="memItemLeft" align="right" valign="top">size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2af7e81affe0e906fb6aaa4711c1d2a0">dest_pos2</a></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Edit operations used by the Levenshtein distance. </p>
 <p>This represents an edit operation of type type which is applied to the source string</p>
-<p>Replace: replace character at src_pos with character at dest_pos Insert: insert character from dest_pos at src_pos Delete: delete character at src_pos </p>
+<p>Replace: replace character at src_pos with character at dest_pos Insert: insert character from dest_pos at src_pos Delete: delete character at src_pos Transpose: exchange the characters at src_pos and src_pos2, which end up at dest_pos2 and dest_pos. Characters between them are handled by their own operations </p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="aa9ed4d94c95ad67963969ca154e37e9d" name="aa9ed4d94c95ad67963969ca154e37e9d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa9ed4d94c95ad67963969ca154e37e9d">&#9670;&#160;</a></span>dest_pos</h2>
@@ -123,6 +125,21 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a2af7e81affe0e906fb6aaa4711c1d2a0" name="a2af7e81affe0e906fb6aaa4711c1d2a0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2af7e81affe0e906fb6aaa4711c1d2a0">&#9670;&#160;</a></span>dest_pos2</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">size_t rapidfuzz::EditOp::dest_pos2</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>second index into the destination string (only Transpose) </p>
+
+</div>
+</div>
 <a id="afbe40c2c27548a4570f24d63c5a17cc7" name="afbe40c2c27548a4570f24d63c5a17cc7"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afbe40c2c27548a4570f24d63c5a17cc7">&#9670;&#160;</a></span>src_pos</h2>
 
@@ -135,6 +152,21 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>index into the source string </p>
+
+</div>
+</div>
+<a id="a1e1a9e7f5ffeae458604b66ce09a5b57" name="a1e1a9e7f5ffeae458604b66ce09a5b57"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1e1a9e7f5ffeae458604b66ce09a5b57">&#9670;&#160;</a></span>src_pos2</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">size_t rapidfuzz::EditOp::src_pos2</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>second index into the source string (only Transpose) </p>
 
 </div>
 </div>

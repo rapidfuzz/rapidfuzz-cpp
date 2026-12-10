@@ -108,7 +108,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Edit operations used by the Levenshtein distance. </p>
 <p>This represents an edit operation of type type which is applied to the source string</p>
-<p>None: s1[src_begin:src_end] == s1[dest_begin:dest_end] Replace: s1[i1:i2] should be replaced by s2[dest_begin:dest_end] Insert: s2[dest_begin:dest_end] should be inserted at s1[src_begin:src_begin]. Note that src_begin==src_end in this case. Delete: s1[src_begin:src_end] should be deleted. Note that dest_begin==dest_end in this case. </p>
+<p>None: s1[src_begin:src_end] == s1[dest_begin:dest_end] Replace: s1[i1:i2] should be replaced by s2[dest_begin:dest_end] Insert: s2[dest_begin:dest_end] should be inserted at s1[src_begin:src_begin]. Note that src_begin==src_end in this case. Delete: s1[src_begin:src_end] should be deleted. Note that dest_begin==dest_end in this case. Transpose: the first and last character of s1[src_begin:src_end] exchange their places, so it becomes s2[dest_begin:dest_end]. Characters in between are deleted ("axb" -&gt; "ba") or inserted ("ab" -&gt; "bxa"), so at most one of the two ranges is longer than 2. </p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a71f3d6893894710e8d8a5468f9375e66" name="a71f3d6893894710e8d8a5468f9375e66"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a71f3d6893894710e8d8a5468f9375e66">&#9670;&#160;</a></span>dest_begin</h2>
