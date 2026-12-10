@@ -329,8 +329,8 @@ auto lcs_blockwise(const PMV& PM, const Range<InputIt1>& s1, const Range<InputIt
 
         if (row > band_width_right) first_block = (row - band_width_right) / word_size;
 
-        if (row + 1 + band_width_left <= s1.size())
-            last_block = ceil_div(row + 1 + band_width_left, word_size);
+        if (row + 2 + band_width_left <= s1.size())
+            last_block = ceil_div(row + 2 + band_width_left, word_size);
 
         iter_s2++;
     }

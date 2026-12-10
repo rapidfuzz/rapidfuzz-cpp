@@ -1,5 +1,9 @@
 ## Changelog
 
+## [3.5.0] -
+### Fixed
+- fix ukkonen band in LCSseq
+
 ## [3.4.0] - 2026-12-09
 ### Fixed
 - fixed negative shift in levenshtein causing undefined behavior

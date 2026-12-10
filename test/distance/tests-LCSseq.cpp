@@ -242,3 +242,17 @@ TEST_CASE("SIMD wraparound")
     }
 }
 #endif
+
+TEST_CASE("LCSseq with score_cutoff equal to the similarity")
+{
+    /* The band has to include the diagonal, when it crosses a 64 bit block boundary.
+     * This used to return a similarity of 0 / a distance above score_cutoff, since the last
+     * block of the band was one too short */
+    std::string s1 = std::string(5, 'x') + std::string(127, 'a');
+    std::string s2 = std::string(127, 'a') + "z";
+
+    REQUIRE(rapidfuzz::lcs_seq_similarity(s1, s2) == 127);
+    REQUIRE(rapidfuzz::lcs_seq_similarity(s1, s2, 127) == 127);
+    REQUIRE(rapidfuzz::lcs_seq_distance(s1, s2, 5) == 5);
+    REQUIRE(rapidfuzz::CachedLCSseq<char>(s1).similarity(s2, 127) == 127);
+}
