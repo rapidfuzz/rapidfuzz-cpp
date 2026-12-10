@@ -125,113 +125,159 @@ $(function(){initNavTree('DamerauLevenshtein__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span><span class="comment"> * based on the paper</span></div>
 <div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span><span class="comment"> * &quot;Linear space string correction algorithm using the Damerau-Levenshtein distance&quot;</span></div>
 <div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span><span class="comment"> * from Chunchun Zhao and Sartaj Sahni</span></div>
-<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span><span class="comment"> */</span></div>
-<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> IntType, <span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span><span class="keywordtype">size_t</span> damerau_levenshtein_distance_zhao(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2, <span class="keywordtype">size_t</span> max)</div>
-<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span>{</div>
-<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span>    <span class="comment">// todo check types</span></div>
-<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span>    IntType len1 = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(s1.size());</div>
-<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span>    IntType len2 = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(s2.size());</div>
-<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span>    IntType maxVal = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(std::max(len1, len2) + 1);</div>
-<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span>    assert(std::numeric_limits&lt;IntType&gt;::max() &gt; maxVal);</div>
-<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span> </div>
-<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span>    HybridGrowingHashmap&lt;typename Range&lt;InputIt1&gt;::value_type, RowId&lt;IntType&gt;&gt; last_row_id;</div>
-<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span>    <span class="keywordtype">size_t</span> size = s2.size() + 2;</div>
-<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span>    assume(size != 0);</div>
-<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span>    std::vector&lt;IntType&gt; FR_arr(size, maxVal);</div>
-<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span>    std::vector&lt;IntType&gt; R1_arr(size, maxVal);</div>
-<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span>    std::vector&lt;IntType&gt; R_arr(size);</div>
-<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span>    R_arr[0] = maxVal;</div>
-<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>    std::iota(R_arr.begin() + 1, R_arr.end(), IntType(0));</div>
-<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span> </div>
-<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span>    IntType* R = &amp;R_arr[1];</div>
-<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span>    IntType* R1 = &amp;R1_arr[1];</div>
-<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>    IntType* FR = &amp;FR_arr[1];</div>
-<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span> </div>
-<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span>    <span class="keyword">auto</span> iter_s1 = s1.begin();</div>
-<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span>    <span class="keywordflow">for</span> (IntType i = 1; i &lt;= len1; i++) {</div>
-<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>        std::swap(R, R1);</div>
-<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>        IntType last_col_id = -1;</div>
-<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>        IntType last_i2l1 = R[0];</div>
-<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span>        R[0] = i;</div>
-<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>        IntType T = maxVal;</div>
+<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span><span class="comment"> *</span></div>
+<div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span><span class="comment"> * The calculation is restricted to an Ukkonen band. The distance never exceeds</span></div>
+<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span><span class="comment"> * max(len1, len2), so max is clamped to this value, which already skips the two corners of the matrix</span></div>
+<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span><span class="comment"> * without a score_cutoff. Any alignment passing through a cell on diagonal d (d = j - i) costs at least</span></div>
+<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span><span class="comment"> * |d| + |d - (len2 - len1)|, so cells outside of</span></div>
+<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span><span class="comment"> *   [min(0, delta) - slack, max(0, delta) + slack], slack = (max - |delta|) / 2</span></div>
+<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span><span class="comment"> * can not be part of an alignment with a cost &lt;= max.</span></div>
+<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span><span class="comment"> *</span></div>
+<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span><span class="comment"> * The band is widened by one diagonal, since the transposition candidates use the match cell</span></div>
+<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span><span class="comment"> * (k, j) / (i, l), which is one diagonal further out than the cell the transposition starts from.</span></div>
+<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span><span class="comment"> * All cells that are read, but not calculated, are set to maxVal (infinity).</span></div>
+<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span><span class="comment"> */</span></div>
+<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> IntType, <span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span><span class="keywordtype">size_t</span> damerau_levenshtein_distance_zhao(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2, <span class="keywordtype">size_t</span> max)</div>
+<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span>{</div>
+<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span>    <span class="comment">// todo check types</span></div>
+<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span>    IntType len1 = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(s1.size());</div>
+<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>    IntType len2 = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(s2.size());</div>
+<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span>    IntType maxVal = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(std::max(len1, len2) + 1);</div>
+<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span>    assert(std::numeric_limits&lt;IntType&gt;::max() &gt; maxVal);</div>
+<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span> </div>
+<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>    <span class="keywordflow">if</span> (len1 == 0 || len2 == 0) {</div>
+<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span>        <span class="keywordtype">size_t</span> dist = std::max(s1.size(), s2.size());</div>
+<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span>        <span class="keywordflow">return</span> (dist &lt;= max) ? dist : max + 1;</div>
+<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span>    }</div>
+<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span> </div>
+<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>    <span class="keyword">const</span> int64_t delta = <span class="keyword">static_cast&lt;</span>int64_t<span class="keyword">&gt;</span>(len2) - <span class="keyword">static_cast&lt;</span>int64_t<span class="keyword">&gt;</span>(len1);</div>
+<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>    <span class="keyword">const</span> int64_t abs_delta = delta &lt; 0 ? -delta : delta;</div>
+<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span>    <span class="keyword">const</span> int64_t band_max = <span class="keyword">static_cast&lt;</span>int64_t<span class="keyword">&gt;</span>(std::min&lt;size_t&gt;(max, <span class="keyword">static_cast&lt;</span><span class="keywordtype">size_t</span><span class="keyword">&gt;</span>(maxVal - 1)));</div>
+<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>    <span class="keywordflow">if</span> (band_max &lt; abs_delta) <span class="keywordflow">return</span> max + 1;</div>
 <div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span> </div>
-<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span>        <span class="keyword">auto</span> iter_s2 = s2.begin();</div>
-<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span>        <span class="keywordflow">for</span> (IntType j = 1; j &lt;= len2; j++) {</div>
-<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>            int64_t diag = R1[j - 1] + <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(*iter_s1 != *iter_s2);</div>
-<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>            int64_t left = R[j - 1] + 1;</div>
-<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>            int64_t up = R1[j] + 1;</div>
-<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span>            int64_t temp = std::min({diag, left, up});</div>
-<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span> </div>
-<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>            <span class="keywordflow">if</span> (*iter_s1 == *iter_s2) {</div>
-<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>                last_col_id = j;   <span class="comment">// last occurence of s1_i</span></div>
-<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>                FR[j] = R1[j - 2]; <span class="comment">// save H_k-1,j-2</span></div>
-<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>                T = last_i2l1;     <span class="comment">// save H_i-2,l-1</span></div>
-<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>            }</div>
-<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>            <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>                int64_t k = last_row_id.get(<span class="keyword">static_cast&lt;</span>uint64_t<span class="keyword">&gt;</span>(*iter_s2)).val;</div>
-<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>                int64_t l = last_col_id;</div>
-<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span> </div>
-<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span>                <span class="keywordflow">if</span> ((j - l) == 1) {</div>
-<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>                    int64_t transpose = FR[j] + (i - k);</div>
-<div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span>                    temp = std::min(temp, transpose);</div>
-<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>                }</div>
-<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>                <span class="keywordflow">else</span> <span class="keywordflow">if</span> ((i - k) == 1) {</div>
-<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span>                    int64_t transpose = T + (j - l);</div>
-<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>                    temp = std::min(temp, transpose);</div>
-<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>                }</div>
-<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>            }</div>
-<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span> </div>
-<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>            last_i2l1 = R[j];</div>
-<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span>            R[j] = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(temp);</div>
-<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>            iter_s2++;</div>
-<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>        }</div>
-<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span>        last_row_id[*iter_s1].val = i;</div>
-<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span>        iter_s1++;</div>
-<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>    }</div>
-<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span> </div>
-<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span>    <span class="keywordtype">size_t</span> dist = <span class="keyword">static_cast&lt;</span><span class="keywordtype">size_t</span><span class="keyword">&gt;</span>(R[s2.size()]);</div>
-<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span>    <span class="keywordflow">return</span> (dist &lt;= max) ? dist : max + 1;</div>
-<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span>}</div>
-<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span> </div>
-<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span><span class="keywordtype">size_t</span> damerau_levenshtein_distance(Range&lt;InputIt1&gt; s1, Range&lt;InputIt2&gt; s2, <span class="keywordtype">size_t</span> max)</div>
-<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span>{</div>
-<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>    <span class="keywordtype">size_t</span> min_edits = abs_diff(s1.size(), s2.size());</div>
-<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>    <span class="keywordflow">if</span> (min_edits &gt; max) <span class="keywordflow">return</span> max + 1;</div>
+<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span>    <span class="keyword">const</span> int64_t slack = (band_max - abs_delta) / 2;</div>
+<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span>    <span class="keyword">const</span> int64_t diag_lo = std::min&lt;int64_t&gt;(0, delta) - slack - 1;</div>
+<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>    <span class="keyword">const</span> int64_t diag_hi = std::max&lt;int64_t&gt;(0, delta) + slack + 1;</div>
+<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span> </div>
+<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>    HybridGrowingHashmap&lt;typename Range&lt;InputIt1&gt;::value_type, RowId&lt;IntType&gt;&gt; last_row_id;</div>
+<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span>    <span class="comment">/* single allocation for the three rows, FR and FR_row. Index -1 of every array is never written and</span></div>
+<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span><span class="comment">     * stays maxVal. */</span></div>
+<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>    <span class="keywordtype">size_t</span> size = s2.size() + 2;</div>
+<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>    assume(size != 0);</div>
+<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>    std::vector&lt;IntType&gt; buffer(5 * size, maxVal);</div>
+<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>    IntType* <span class="keyword">const</span> base = buffer.data() + 1;</div>
+<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span> </div>
+<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>    <span class="comment">/* R2 = row i-2, R1 = row i-1, R = row i. Row 0 is the initial row and row -1 is infinity */</span></div>
+<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>    IntType* R2 = base;</div>
+<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>    IntType* R1 = base + size;</div>
+<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span>    IntType* R = base + 2 * size;</div>
+<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span>    std::iota(R, R + size - 1, IntType(0));</div>
+<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>    IntType* FR = base + 3 * size;</div>
+<div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span>    <span class="comment">/* row in which FR was written, so FR from a row outside of the band is never used */</span></div>
+<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>    IntType* FR_row = base + 4 * size;</div>
+<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>    std::fill(FR_row - 1, FR_row - 1 + size, <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(-2));</div>
+<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span> </div>
+<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>    <span class="keyword">auto</span> iter_s1 = s1.begin();</div>
+<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>    <span class="keyword">auto</span> iter_s2_first = s2.begin();</div>
+<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>    int64_t first_col = 1; <span class="comment">/* column of iter_s2_first */</span></div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>    <span class="keywordflow">for</span> (int64_t i = 1; i &lt;= len1; i++) {</div>
+<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>        IntType* tmp = R2;</div>
+<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span>        R2 = R1;</div>
+<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>        R1 = R;</div>
+<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>        R = tmp;</div>
+<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span> </div>
+<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span>        <span class="keyword">const</span> int64_t jl = std::max&lt;int64_t&gt;(1, i + diag_lo);</div>
+<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>        <span class="keyword">const</span> int64_t jh = std::min&lt;int64_t&gt;(len2, i + diag_hi);</div>
+<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span>        <span class="keywordflow">for</span> (; first_col &lt; jl; ++first_col)</div>
+<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span>            ++iter_s2_first;</div>
+<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span> </div>
+<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span>        <span class="comment">/* everything that later rows read from this row is infinity unless it is calculated */</span></div>
+<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span>        <span class="keywordflow">for</span> (int64_t j = jl - 1; j &lt;= std::min&lt;int64_t&gt;(len2, jh + 1); ++j)</div>
+<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span>            R[j] = maxVal;</div>
+<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span>        <span class="keywordflow">if</span> (jl == 1) R[0] = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(i);</div>
+<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span> </div>
+<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>        IntType last_col_id = -1;</div>
+<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>        IntType T = maxVal;</div>
 <div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span> </div>
-<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>    <span class="comment">/* common affix does not effect Levenshtein distance */</span></div>
-<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>    remove_common_affix(s1, s2);</div>
-<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span> </div>
-<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span>    <span class="keywordtype">size_t</span> maxVal = std::max(s1.size(), s2.size()) + 1;</div>
-<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span>    <span class="keywordflow">if</span> (std::numeric_limits&lt;int16_t&gt;::max() &gt; maxVal)</div>
-<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span>        <span class="keywordflow">return</span> damerau_levenshtein_distance_zhao&lt;int16_t&gt;(s1, s2, max);</div>
-<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span>    <span class="keywordflow">else</span> <span class="keywordflow">if</span> (std::numeric_limits&lt;int32_t&gt;::max() &gt; maxVal)</div>
-<div class="line"><a id="l00117" name="l00117"></a><span class="lineno">  117</span>        <span class="keywordflow">return</span> damerau_levenshtein_distance_zhao&lt;int32_t&gt;(s1, s2, max);</div>
-<div class="line"><a id="l00118" name="l00118"></a><span class="lineno">  118</span>    <span class="keywordflow">else</span></div>
-<div class="line"><a id="l00119" name="l00119"></a><span class="lineno">  119</span>        <span class="keywordflow">return</span> damerau_levenshtein_distance_zhao&lt;int64_t&gt;(s1, s2, max);</div>
-<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span>}</div>
-<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span> </div>
-<div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span><span class="keyword">class </span>DamerauLevenshtein</div>
-<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span>    : <span class="keyword">public</span> DistanceBase&lt;DamerauLevenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max()&gt; {</div>
-<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span>    <span class="keyword">friend</span> DistanceBase&lt;DamerauLevenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max()&gt;;</div>
-<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span>    <span class="keyword">friend</span> NormalizedMetricBase&lt;DamerauLevenshtein&gt;;</div>
+<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>        <span class="keyword">auto</span> iter_s2 = iter_s2_first;</div>
+<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>        <span class="keywordflow">for</span> (IntType j = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(jl); j &lt;= jh; j++) {</div>
+<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>            int64_t diag = R1[j - 1] + <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(*iter_s1 != *iter_s2);</div>
+<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span>            int64_t left = R[j - 1] + 1;</div>
+<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span>            int64_t up = R1[j] + 1;</div>
+<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span>            int64_t temp = std::min({diag, left, up});</div>
+<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span> </div>
+<div class="line"><a id="l00117" name="l00117"></a><span class="lineno">  117</span>            <span class="keywordflow">if</span> (*iter_s1 == *iter_s2) {</div>
+<div class="line"><a id="l00118" name="l00118"></a><span class="lineno">  118</span>                last_col_id = j;                     <span class="comment">// last occurence of s1_i</span></div>
+<div class="line"><a id="l00119" name="l00119"></a><span class="lineno">  119</span>                FR[j] = R1[j - 2];                   <span class="comment">// save H_k-1,j-2</span></div>
+<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span>                FR_row[j] = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(i); <span class="comment">// row of the saved value</span></div>
+<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>                T = R2[j - 1];                       <span class="comment">// save H_i-2,l-1</span></div>
+<div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span>            }</div>
+<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span>            <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span>                int64_t k = last_row_id.get(<span class="keyword">static_cast&lt;</span>uint64_t<span class="keyword">&gt;</span>(*iter_s2)).val;</div>
+<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span>                int64_t l = last_col_id;</div>
 <div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span> </div>
-<div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l00128" name="l00128"></a><span class="lineno">  128</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> maximum(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2)</div>
-<div class="line"><a id="l00129" name="l00129"></a><span class="lineno">  129</span>    {</div>
-<div class="line"><a id="l00130" name="l00130"></a><span class="lineno">  130</span>        <span class="keywordflow">return</span> std::max(s1.size(), s2.size());</div>
-<div class="line"><a id="l00131" name="l00131"></a><span class="lineno">  131</span>    }</div>
-<div class="line"><a id="l00132" name="l00132"></a><span class="lineno">  132</span> </div>
-<div class="line"><a id="l00133" name="l00133"></a><span class="lineno">  133</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l00134" name="l00134"></a><span class="lineno">  134</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> _distance(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2, <span class="keywordtype">size_t</span> score_cutoff, <span class="keywordtype">size_t</span>)</div>
-<div class="line"><a id="l00135" name="l00135"></a><span class="lineno">  135</span>    {</div>
-<div class="line"><a id="l00136" name="l00136"></a><span class="lineno">  136</span>        <span class="keywordflow">return</span> damerau_levenshtein_distance(s1, s2, score_cutoff);</div>
-<div class="line"><a id="l00137" name="l00137"></a><span class="lineno">  137</span>    }</div>
-<div class="line"><a id="l00138" name="l00138"></a><span class="lineno">  138</span>};</div>
-<div class="line"><a id="l00139" name="l00139"></a><span class="lineno">  139</span> </div>
-<div class="line"><a id="l00140" name="l00140"></a><span class="lineno">  140</span>} <span class="comment">// namespace detail</span></div>
-<div class="line"><a id="l00141" name="l00141"></a><span class="lineno">  141</span>} <span class="comment">// namespace rapidfuzz</span></div>
+<div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span>                <span class="keywordflow">if</span> ((j - l) == 1) {</div>
+<div class="line"><a id="l00128" name="l00128"></a><span class="lineno">  128</span>                    <span class="keywordflow">if</span> (FR_row[j] == k) {</div>
+<div class="line"><a id="l00129" name="l00129"></a><span class="lineno">  129</span>                        int64_t transpose = FR[j] + (i - k);</div>
+<div class="line"><a id="l00130" name="l00130"></a><span class="lineno">  130</span>                        temp = std::min(temp, transpose);</div>
+<div class="line"><a id="l00131" name="l00131"></a><span class="lineno">  131</span>                    }</div>
+<div class="line"><a id="l00132" name="l00132"></a><span class="lineno">  132</span>                }</div>
+<div class="line"><a id="l00133" name="l00133"></a><span class="lineno">  133</span>                <span class="keywordflow">else</span> <span class="keywordflow">if</span> ((i - k) == 1) {</div>
+<div class="line"><a id="l00134" name="l00134"></a><span class="lineno">  134</span>                    int64_t transpose = T + (j - l);</div>
+<div class="line"><a id="l00135" name="l00135"></a><span class="lineno">  135</span>                    temp = std::min(temp, transpose);</div>
+<div class="line"><a id="l00136" name="l00136"></a><span class="lineno">  136</span>                }</div>
+<div class="line"><a id="l00137" name="l00137"></a><span class="lineno">  137</span>            }</div>
+<div class="line"><a id="l00138" name="l00138"></a><span class="lineno">  138</span> </div>
+<div class="line"><a id="l00139" name="l00139"></a><span class="lineno">  139</span>            R[j] = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(std::min&lt;int64_t&gt;(temp, maxVal));</div>
+<div class="line"><a id="l00140" name="l00140"></a><span class="lineno">  140</span>            iter_s2++;</div>
+<div class="line"><a id="l00141" name="l00141"></a><span class="lineno">  141</span>        }</div>
+<div class="line"><a id="l00142" name="l00142"></a><span class="lineno">  142</span>        last_row_id[*iter_s1].val = <span class="keyword">static_cast&lt;</span>IntType<span class="keyword">&gt;</span>(i);</div>
+<div class="line"><a id="l00143" name="l00143"></a><span class="lineno">  143</span>        iter_s1++;</div>
+<div class="line"><a id="l00144" name="l00144"></a><span class="lineno">  144</span>    }</div>
+<div class="line"><a id="l00145" name="l00145"></a><span class="lineno">  145</span> </div>
+<div class="line"><a id="l00146" name="l00146"></a><span class="lineno">  146</span>    <span class="keywordtype">size_t</span> dist = <span class="keyword">static_cast&lt;</span><span class="keywordtype">size_t</span><span class="keyword">&gt;</span>(R[s2.size()]);</div>
+<div class="line"><a id="l00147" name="l00147"></a><span class="lineno">  147</span>    <span class="keywordflow">return</span> (dist &lt;= max) ? dist : max + 1;</div>
+<div class="line"><a id="l00148" name="l00148"></a><span class="lineno">  148</span>}</div>
+<div class="line"><a id="l00149" name="l00149"></a><span class="lineno">  149</span> </div>
+<div class="line"><a id="l00150" name="l00150"></a><span class="lineno">  150</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l00151" name="l00151"></a><span class="lineno">  151</span><span class="keywordtype">size_t</span> damerau_levenshtein_distance(Range&lt;InputIt1&gt; s1, Range&lt;InputIt2&gt; s2, <span class="keywordtype">size_t</span> max)</div>
+<div class="line"><a id="l00152" name="l00152"></a><span class="lineno">  152</span>{</div>
+<div class="line"><a id="l00153" name="l00153"></a><span class="lineno">  153</span>    <span class="keywordtype">size_t</span> min_edits = abs_diff(s1.size(), s2.size());</div>
+<div class="line"><a id="l00154" name="l00154"></a><span class="lineno">  154</span>    <span class="keywordflow">if</span> (min_edits &gt; max) <span class="keywordflow">return</span> max + 1;</div>
+<div class="line"><a id="l00155" name="l00155"></a><span class="lineno">  155</span> </div>
+<div class="line"><a id="l00156" name="l00156"></a><span class="lineno">  156</span>    <span class="comment">/* common affix does not effect Levenshtein distance */</span></div>
+<div class="line"><a id="l00157" name="l00157"></a><span class="lineno">  157</span>    remove_common_affix(s1, s2);</div>
+<div class="line"><a id="l00158" name="l00158"></a><span class="lineno">  158</span> </div>
+<div class="line"><a id="l00159" name="l00159"></a><span class="lineno">  159</span>    <span class="keywordtype">size_t</span> maxVal = std::max(s1.size(), s2.size()) + 1;</div>
+<div class="line"><a id="l00160" name="l00160"></a><span class="lineno">  160</span>    <span class="keywordflow">if</span> (std::numeric_limits&lt;int16_t&gt;::max() &gt; maxVal)</div>
+<div class="line"><a id="l00161" name="l00161"></a><span class="lineno">  161</span>        <span class="keywordflow">return</span> damerau_levenshtein_distance_zhao&lt;int16_t&gt;(s1, s2, max);</div>
+<div class="line"><a id="l00162" name="l00162"></a><span class="lineno">  162</span>    <span class="keywordflow">else</span> <span class="keywordflow">if</span> (std::numeric_limits&lt;int32_t&gt;::max() &gt; maxVal)</div>
+<div class="line"><a id="l00163" name="l00163"></a><span class="lineno">  163</span>        <span class="keywordflow">return</span> damerau_levenshtein_distance_zhao&lt;int32_t&gt;(s1, s2, max);</div>
+<div class="line"><a id="l00164" name="l00164"></a><span class="lineno">  164</span>    <span class="keywordflow">else</span></div>
+<div class="line"><a id="l00165" name="l00165"></a><span class="lineno">  165</span>        <span class="keywordflow">return</span> damerau_levenshtein_distance_zhao&lt;int64_t&gt;(s1, s2, max);</div>
+<div class="line"><a id="l00166" name="l00166"></a><span class="lineno">  166</span>}</div>
+<div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span> </div>
+<div class="line"><a id="l00168" name="l00168"></a><span class="lineno">  168</span><span class="keyword">class </span>DamerauLevenshtein</div>
+<div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span>    : <span class="keyword">public</span> DistanceBase&lt;DamerauLevenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max()&gt; {</div>
+<div class="line"><a id="l00170" name="l00170"></a><span class="lineno">  170</span>    <span class="keyword">friend</span> DistanceBase&lt;DamerauLevenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max()&gt;;</div>
+<div class="line"><a id="l00171" name="l00171"></a><span class="lineno">  171</span>    <span class="keyword">friend</span> NormalizedMetricBase&lt;DamerauLevenshtein&gt;;</div>
+<div class="line"><a id="l00172" name="l00172"></a><span class="lineno">  172</span> </div>
+<div class="line"><a id="l00173" name="l00173"></a><span class="lineno">  173</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> maximum(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2)</div>
+<div class="line"><a id="l00175" name="l00175"></a><span class="lineno">  175</span>    {</div>
+<div class="line"><a id="l00176" name="l00176"></a><span class="lineno">  176</span>        <span class="keywordflow">return</span> std::max(s1.size(), s2.size());</div>
+<div class="line"><a id="l00177" name="l00177"></a><span class="lineno">  177</span>    }</div>
+<div class="line"><a id="l00178" name="l00178"></a><span class="lineno">  178</span> </div>
+<div class="line"><a id="l00179" name="l00179"></a><span class="lineno">  179</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l00180" name="l00180"></a><span class="lineno">  180</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> _distance(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2, <span class="keywordtype">size_t</span> score_cutoff, <span class="keywordtype">size_t</span>)</div>
+<div class="line"><a id="l00181" name="l00181"></a><span class="lineno">  181</span>    {</div>
+<div class="line"><a id="l00182" name="l00182"></a><span class="lineno">  182</span>        <span class="keywordflow">return</span> damerau_levenshtein_distance(s1, s2, score_cutoff);</div>
+<div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span>    }</div>
+<div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span>};</div>
+<div class="line"><a id="l00185" name="l00185"></a><span class="lineno">  185</span> </div>
+<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span>} <span class="comment">// namespace detail</span></div>
+<div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span>} <span class="comment">// namespace rapidfuzz</span></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
 </div><!-- container -->
