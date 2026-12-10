@@ -67,8 +67,26 @@ size_t levenshtein_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, In
                             LevenshteinWeightTable weights = {1, 1, 1},
                             size_t score_cutoff = std::numeric_limits<size_t>::max())
 {
-    auto matrix = levenshtein_matrix(first1, last1, first2, last2, weights);
-    size_t dist = matrix.back();
+    /* same as levenshtein_matrix, but only the previous row is kept (O(N) memory) */
+    size_t len1 = static_cast<size_t>(std::distance(first1, last1));
+    size_t len2 = static_cast<size_t>(std::distance(first2, last2));
+
+    std::vector<size_t> row(len2 + 1);
+    for (size_t i = 0; i <= len2; ++i)
+        row[i] = i * weights.insert_cost;
+
+    for (size_t pos1 = 0; pos1 < len1; ++pos1) {
+        size_t diag = row[0]; /* matrix(pos1, pos2) */
+        row[0] = (pos1 + 1) * weights.delete_cost;
+        for (size_t pos2 = 0; pos2 < len2; ++pos2) {
+            size_t cost = (first1[pos1] == first2[pos2]) ? 0 : weights.replace_cost;
+            size_t up = row[pos2 + 1]; /* matrix(pos1, pos2 + 1) */
+            row[pos2 + 1] = std::min({up + weights.delete_cost, row[pos2] + weights.insert_cost, diag + cost});
+            diag = up;
+        }
+    }
+
+    size_t dist = row[len2];
     return (dist <= score_cutoff) ? dist : score_cutoff + 1;
 }
 

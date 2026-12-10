@@ -22,7 +22,8 @@ public:
 
     T& operator()(size_t row, size_t col)
     {
-        return matrix[row + col * rows];
+        /* row-major: all references iterate over the columns in the inner loop */
+        return matrix[row * cols + col];
     }
 
     T& back()
