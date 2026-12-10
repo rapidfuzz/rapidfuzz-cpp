@@ -23,4 +23,6 @@ create_fuzzer(damerau_levenshtein_editops)
 
 create_fuzzer(jaro_similarity)
 
+create_fuzzer(smith_waterman_similarity)
+
 create_fuzzer(partial_ratio)

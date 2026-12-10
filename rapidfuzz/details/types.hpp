@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <stddef.h>
 #include <stdexcept>
+#include <stdint.h>
 #include <vector>
 
 namespace rapidfuzz {
@@ -20,6 +21,19 @@ struct LevenshteinWeightTable {
     size_t insert_cost;
     size_t delete_cost;
     size_t replace_cost;
+};
+
+/**
+ * @brief Scores used by the Smith-Waterman algorithm
+ *
+ * match has to be positive, while mismatch and gap can't be. They are 32 bit, so the score of two sequences,
+ * which is calculated as int64_t, can't overflow as long as the shorter one has less than 2^32 elements.
+ * It is returned as size_t, so match * min(len1, len2) has to fit into size_t as well.
+ */
+struct SmithWatermanWeightTable {
+    int32_t match;
+    int32_t mismatch;
+    int32_t gap;
 };
 
 /**
