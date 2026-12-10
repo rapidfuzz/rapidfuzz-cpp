@@ -67,10 +67,37 @@ void validate_distance(size_t reference_dist, const std::vector<uint8_t>& s1, co
                                std::to_string(dist) + ")");
     }
 
+}
+
+/* validates a pair for the boundary cutoffs and a dense range of small cutoffs, in both directions */
+static void validate_pair(const std::vector<uint8_t>& s1, const std::vector<uint8_t>& s2, bool dense)
+{
+    size_t reference_dist = rapidfuzz_reference::levenshtein_distance(s1, s2);
+
+    for (size_t cutoff : interesting_cutoffs(reference_dist, s1.size(), s2.size())) {
+        validate_distance(reference_dist, s1, s2, cutoff);
+        /* the distance is symmetric */
+        validate_distance(reference_dist, s2, s1, cutoff);
+    }
+
+    /* mbleven (< 4), small band, and banded implementation */
+    if (dense) {
+        for (size_t cutoff = 12; cutoff < 40; ++cutoff)
+            validate_distance(reference_dist, s1, s2, cutoff);
+    }
+
     validate_simd<8>(s1, s2);
     validate_simd<16>(s1, s2);
     validate_simd<32>(s1, s2);
     validate_simd<64>(s1, s2);
+}
+
+static void validate_all_alphabets(const std::vector<uint8_t>& s1, const std::vector<uint8_t>& s2,
+                                   bool dense = false)
+{
+    validate_pair(s1, s2, dense);
+    for (uint8_t alphabet : {2, 3, 5})
+        validate_pair(reduce_alphabet(s1, alphabet), reduce_alphabet(s2, alphabet), false);
 }
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
@@ -78,22 +105,15 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     std::vector<uint8_t> s1, s2;
     if (!extract_strings(data, size, s1, s2)) return 0;
 
-    size_t reference_dist = rapidfuzz_reference::levenshtein_distance(s1, s2);
+    /* independent strings */
+    validate_all_alphabets(s1, s2, true);
 
-    /* test mbleven */
-    for (size_t i = 0; i < 4; ++i)
-        validate_distance(reference_dist, s1, s2, i);
+    /* similar strings: s2 is used as edit script for s1, so the distance is small and the banded
+     * implementations are exercised with cutoffs close to the real distance */
+    validate_all_alphabets(s1, apply_edits(s1, s2));
 
-    /* test small band */
-    for (size_t i = 4; i < 32; ++i)
-        validate_distance(reference_dist, s1, s2, i);
-
-    /* unrestricted */
-    validate_distance(reference_dist, s1, s2, std::numeric_limits<size_t>::max());
-
-    /* score_cutoff to trigger banded implementation */
-    validate_distance(reference_dist, s1, s2, s1.size() / 2);
-    validate_distance(reference_dist, s1, s2, s2.size() / 2);
+    /* few edits, mostly transpositions: narrow bands with the real distance as cutoff */
+    validate_all_alphabets(s1, apply_few_edits(s1, s2));
 
     return 0;
 }

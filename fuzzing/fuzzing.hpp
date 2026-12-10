@@ -1,5 +1,7 @@
 #pragma once
+#include <algorithm>
 #include <iostream>
+#include <limits>
 #include <rapidfuzz/distance/Levenshtein.hpp>
 #include <vector>
 
@@ -52,4 +54,102 @@ void print_seq(const std::string& name, const std::vector<T>& seq)
     for (const auto& ch : seq)
         std::cout << static_cast<uint64_t>(ch) << " ";
     std::cout << std::endl;
+}
+
+/*
+ * maps every byte into an alphabet of the given size. Raw fuzzer bytes almost never repeat or transpose
+ * characters, which are the interesting cases for the Damerau-Levenshtein / OSA / Levenshtein algorithms.
+ */
+static inline std::vector<uint8_t> reduce_alphabet(const std::vector<uint8_t>& s, uint8_t alphabet_size)
+{
+    std::vector<uint8_t> out(s);
+    for (auto& ch : out)
+        ch = static_cast<uint8_t>(ch % alphabet_size);
+    return out;
+}
+
+/*
+ * Derives a string similar to s by applying an edit script, which is read in groups of three bytes
+ * (operation, position, argument). Since the distance stays small this exercises banded algorithms
+ * with cutoffs, which random independent strings rarely do. Operations are
+ * delete / insert / substitute / transpose of characters up to 4 positions apart.
+ */
+static inline std::vector<uint8_t> apply_edits(const std::vector<uint8_t>& s,
+                                               const std::vector<uint8_t>& script)
+{
+    std::vector<uint8_t> out(s);
+    for (size_t i = 0; i + 2 < script.size(); i += 3) {
+        size_t pos = out.empty() ? 0 : script[i + 1] % out.size();
+        switch (script[i] % 4) {
+        case 0:
+            if (!out.empty()) out.erase(out.begin() + static_cast<std::ptrdiff_t>(pos));
+            break;
+        case 1: out.insert(out.begin() + static_cast<std::ptrdiff_t>(pos), script[i + 2]); break;
+        case 2:
+            if (!out.empty()) out[pos] = script[i + 2];
+            break;
+        default:
+            if (out.size() > 1) {
+                size_t other = std::min(out.size() - 1, pos + 1 + script[i + 2] % 4);
+                std::swap(out[pos], out[other]);
+            }
+            break;
+        }
+    }
+    return out;
+}
+
+/*
+ * Like apply_edits, but applies only 1-5 edits, which are mostly transpositions of characters that are up
+ * to 6 positions apart. The resulting distance is small compared to the length, so cutoffs at the real
+ * distance give narrow Ukkonen bands, in which transpositions with intermediate edits sit at the band
+ * edge. Coverage guided fuzzing can not find band width bugs on its own, since a band that is one cell
+ * too narrow executes the same code paths.
+ */
+static inline std::vector<uint8_t> apply_few_edits(const std::vector<uint8_t>& s,
+                                                   const std::vector<uint8_t>& script)
+{
+    std::vector<uint8_t> out(s);
+    if (script.empty()) return out;
+
+    size_t edits = 1 + script[0] % 5;
+    for (size_t e = 0, i = 1; e < edits && i + 2 < script.size(); ++e, i += 3) {
+        size_t kind = script[i] % 8;
+        if (out.size() < 2) break;
+        size_t pos = script[i + 1] % (out.size() - 1);
+        if (kind < 5) {
+            size_t other = std::min(out.size() - 1, pos + 1 + script[i + 2] % 6);
+            std::swap(out[pos], out[other]);
+        }
+        else if (kind == 5) {
+            out.erase(out.begin() + static_cast<std::ptrdiff_t>(pos));
+        }
+        else if (kind == 6) {
+            out.insert(out.begin() + static_cast<std::ptrdiff_t>(pos), script[i + 2]);
+        }
+        else {
+            out[pos] = script[i + 2];
+        }
+    }
+    return out;
+}
+
+/*
+ * score_cutoffs that sit on the boundaries of the algorithms: right around the real distance (where a
+ * band that is one cell too narrow changes the result), around the length difference (smallest valid
+ * band), around half the lengths, and the small cutoffs that select mbleven / single word paths.
+ */
+static inline std::vector<size_t> interesting_cutoffs(size_t reference, size_t len1, size_t len2)
+{
+    size_t diff = len1 > len2 ? len1 - len2 : len2 - len1;
+    size_t maxlen = std::max(len1, len2);
+    std::vector<size_t> cutoffs = {reference, reference + 1, diff,        diff + 1,
+                                   maxlen,    maxlen + 1,    len1 / 2,    len2 / 2,
+                                   std::numeric_limits<size_t>::max()};
+    if (reference > 0) cutoffs.push_back(reference - 1);
+    if (reference > 1) cutoffs.push_back(reference - 2);
+    if (diff > 0) cutoffs.push_back(diff - 1);
+    for (size_t i = 0; i < 12; ++i)
+        cutoffs.push_back(i);
+    return cutoffs;
 }

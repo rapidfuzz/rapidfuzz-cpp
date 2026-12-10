@@ -8,6 +8,7 @@
 
 ### Performance
 - use hirschbergs algorithm for `lcs_seq_editops` / `indel_editops`, which reduces the memory usage and is significantly faster for long strings that are similar
+- implement ukkonen band for unrestricted damerau levenshtein
 
 ## [3.4.0] - 2026-12-09
 ### Fixed
