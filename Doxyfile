@@ -78,6 +78,7 @@ CITE_BIB_FILES         = docs/literature/hyrro_lcs_2004 \
                          docs/literature/hyrro_2002  \
                          docs/literature/hyrro_2004  \
                          docs/literature/myers_1999  \
+                         docs/literature/smith_waterman_1981  \
                          docs/literature/wagner_fischer_1974
 
 

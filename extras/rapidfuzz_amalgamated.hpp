@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-12 02:36:44.653610
+//  Generated: 2026-12-11 20:40:14.464407
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -493,6 +493,7 @@ private:
 #include <algorithm>
 #include <stddef.h>
 #include <stdexcept>
+#include <stdint.h>
 #include <vector>
 
 namespace rapidfuzz {
@@ -506,6 +507,19 @@ struct LevenshteinWeightTable {
     size_t insert_cost;
     size_t delete_cost;
     size_t replace_cost;
+};
+
+/**
+ * @brief Scores used by the Smith-Waterman algorithm
+ *
+ * match has to be positive, while mismatch and gap can't be. They are 32 bit, so the score of two sequences,
+ * which is calculated as int64_t, can't overflow as long as the shorter one has less than 2^32 elements.
+ * It is returned as size_t, so match * min(len1, len2) has to fit into size_t as well.
+ */
+struct SmithWatermanWeightTable {
+    int32_t match;
+    int32_t mismatch;
+    int32_t gap;
 };
 
 /**
@@ -12780,6 +12794,371 @@ explicit CachedPrefix(const Sentence1& s1_) -> CachedPrefix<char_type<Sentence1>
 
 template <typename InputIt1>
 CachedPrefix(InputIt1 first1, InputIt1 last1) -> CachedPrefix<iter_value_t<InputIt1>>;
+#endif
+
+/**@}*/
+
+} // namespace rapidfuzz
+
+#include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
+#include <vector>
+
+namespace rapidfuzz {
+namespace detail {
+
+static inline void smith_waterman_check_weights(SmithWatermanWeightTable weights)
+{
+    if (weights.match <= 0 || weights.mismatch > 0 || weights.gap > 0)
+        throw std::invalid_argument("match has to be positive, while mismatch and gap can't be");
+}
+
+/**
+ * @brief score of an alignment that matches all of the shorter sequence
+ *
+ * When only one of the sequences is empty this is the score of one match, so they are completely different
+ * like for the other metrics.
+ *
+ * Every function calculates this before anything else, so this is where the weights are checked.
+ */
+static inline size_t smith_waterman_maximum(size_t len1, size_t len2, SmithWatermanWeightTable weights)
+{
+    smith_waterman_check_weights(weights);
+
+    size_t len = (len1 == len2) ? len1 : std::max(std::min(len1, len2), size_t(1));
+    return len * static_cast<size_t>(weights.match);
+}
+
+/**
+ * @brief score of the best local alignment with linear gap costs
+ *
+ * The algorithm is described by @cite smith_waterman_1981. Only the last row of the matrix is stored,
+ * so this requires O(N) memory and O(N*M) time.
+ */
+template <typename InputIt1, typename InputIt2>
+size_t smith_waterman_similarity(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                 SmithWatermanWeightTable weights, size_t score_cutoff)
+{
+    if (score_cutoff > smith_waterman_maximum(s1.size(), s2.size(), weights)) return 0;
+
+    /* best score of an alignment that ends at the current character of s2 and each character of s1 */
+    std::vector<int64_t> cache(s1.size());
+    int64_t best = 0;
+
+    for (const auto& ch2 : s2) {
+        auto cache_iter = cache.begin();
+        int64_t diag = 0;
+        int64_t left = 0;
+
+        for (const auto& ch1 : s1) {
+            int64_t up = *cache_iter;
+            int64_t score = diag + ((ch1 == ch2) ? weights.match : weights.mismatch);
+            score = std::max(score, up + weights.gap);
+            score = std::max<int64_t>(score, 0);
+            /* only this depends on the previous cell. Having it last keeps the dependency chain short */
+            score = std::max(score, left + weights.gap);
+
+            best = std::max(best, score);
+            *cache_iter = score;
+            ++cache_iter;
+            diag = up;
+            left = score;
+        }
+    }
+
+    size_t sim = static_cast<size_t>(best);
+    return (sim >= score_cutoff) ? sim : 0;
+}
+
+/**
+ * @brief best local alignment including its position in both sequences
+ *
+ * This stores for each position where the alignment that ends there started, so it still only requires
+ * O(N) memory. When multiple alignments have the best score, the one that ends first in s2 and then in s1
+ * is returned. It starts where a traceback from this end to the first cell with a score of 0 would stop,
+ * when that prefers aligning two characters over skipping one of s1 over skipping one of s2.
+ */
+template <typename InputIt1, typename InputIt2>
+ScoreAlignment<size_t> smith_waterman_alignment(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                                SmithWatermanWeightTable weights, size_t score_cutoff)
+{
+    struct Cell {
+        int64_t score;
+        size_t s1_start;
+        size_t s2_start;
+    };
+
+    ScoreAlignment<size_t> res;
+    if (score_cutoff > smith_waterman_maximum(s1.size(), s2.size(), weights)) return res;
+
+    std::vector<Cell> cache(s1.size() + 1, Cell{0, 0, 0});
+
+    size_t s2_pos = 0;
+    for (const auto& ch2 : s2) {
+        auto cache_iter = cache.begin();
+        Cell diag = *cache_iter;
+
+        size_t s1_pos = 0;
+        for (const auto& ch1 : s1) {
+            /* an alignment with a score of 0 is empty, so a new one starts here */
+            Cell cell = (diag.score > 0) ? diag : Cell{0, s1_pos, s2_pos};
+            cell.score += (ch1 == ch2) ? weights.match : weights.mismatch;
+
+            /* skip the character of s1 */
+            if (cache_iter->score + weights.gap > cell.score) {
+                cell = *cache_iter;
+                cell.score += weights.gap;
+            }
+            /* skip the character of s2 */
+            if ((cache_iter + 1)->score + weights.gap > cell.score) {
+                cell = *(cache_iter + 1);
+                cell.score += weights.gap;
+            }
+            if (cell.score < 0) cell.score = 0;
+
+            ++cache_iter;
+            ++s1_pos;
+            diag = *cache_iter;
+            *cache_iter = cell;
+
+            if (static_cast<size_t>(cell.score) > res.score)
+                res = ScoreAlignment<size_t>(static_cast<size_t>(cell.score), cell.s1_start, s1_pos,
+                                             cell.s2_start, s2_pos + 1);
+        }
+        ++s2_pos;
+    }
+
+    return (res.score >= score_cutoff) ? res : ScoreAlignment<size_t>();
+}
+
+class SmithWaterman : public SimilarityBase<SmithWaterman, size_t, 0, std::numeric_limits<int64_t>::max(),
+                                            SmithWatermanWeightTable> {
+    friend SimilarityBase<SmithWaterman, size_t, 0, std::numeric_limits<int64_t>::max(),
+                          SmithWatermanWeightTable>;
+    friend NormalizedMetricBase<SmithWaterman, SmithWatermanWeightTable>;
+
+    template <typename InputIt1, typename InputIt2>
+    static size_t maximum(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                          SmithWatermanWeightTable weights)
+    {
+        return smith_waterman_maximum(s1.size(), s2.size(), weights);
+    }
+
+    template <typename InputIt1, typename InputIt2>
+    static size_t _similarity(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                              SmithWatermanWeightTable weights, size_t score_cutoff, size_t)
+    {
+        return smith_waterman_similarity(s1, s2, weights, score_cutoff);
+    }
+};
+
+} // namespace detail
+} // namespace rapidfuzz
+
+#include <limits>
+#include <vector>
+
+namespace rapidfuzz {
+
+/**
+ * @addtogroup Distance
+ * @{
+ */
+
+template <typename InputIt1, typename InputIt2>
+size_t smith_waterman_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                               SmithWatermanWeightTable weights = {1, -1, -1},
+                               size_t score_cutoff = std::numeric_limits<size_t>::max())
+{
+    return detail::SmithWaterman::distance(first1, last1, first2, last2, weights, score_cutoff, score_cutoff);
+}
+
+template <typename Sentence1, typename Sentence2>
+size_t smith_waterman_distance(const Sentence1& s1, const Sentence2& s2,
+                               SmithWatermanWeightTable weights = {1, -1, -1},
+                               size_t score_cutoff = std::numeric_limits<size_t>::max())
+{
+    return detail::SmithWaterman::distance(s1, s2, weights, score_cutoff, score_cutoff);
+}
+
+/**
+ * @brief Calculates the score of the best local alignment of two sequences according to
+ * Smith and Waterman
+ *
+ * @details
+ * A local alignment aligns a part of each sequence, so both of them can start and end with
+ * characters that are not aligned. The algorithm is described by @cite smith_waterman_1981.
+ * Gaps have a cost that is linear in their length. The time complexity is ``O(N * M)`` and
+ * the memory usage is ``O(N)``.
+ *
+ * The distance and the normalized functions use the score of an alignment that matches all of
+ * the shorter sequence as maximum, which is ``weights.match * min(len1, len2)``. So a sequence
+ * that is part of the other one has a normalized similarity of 1.0. When exactly one of the
+ * sequences is empty the maximum is ``weights.match``, so their normalized similarity is 0.0.
+ *
+ * @tparam InputIt1 iterator of the first sequence
+ * @tparam InputIt2 iterator of the second sequence
+ *
+ * @param first1 start of the first sequence
+ * @param last1 end of the first sequence
+ * @param first2 start of the second sequence
+ * @param last2 end of the second sequence
+ * @param weights
+ *   The scores in the form (match, mismatch, gap). Default is {1, -1, -1}, so the
+ *   similarity is the number of matches minus the number of mismatches and skipped
+ *   characters. match has to be positive, while mismatch and gap can't be.
+ *   Otherwise std::invalid_argument is thrown.
+ * @param score_cutoff
+ *   Optional argument for a score threshold. For a similarity < score_cutoff
+ *   0 is returned instead. Default is 0, which deactivates this behaviour.
+ *
+ * @return score of the best local alignment of the two sequences
+ */
+template <typename InputIt1, typename InputIt2>
+size_t smith_waterman_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                                 SmithWatermanWeightTable weights = {1, -1, -1}, size_t score_cutoff = 0)
+{
+    return detail::SmithWaterman::similarity(first1, last1, first2, last2, weights, score_cutoff,
+                                             score_cutoff);
+}
+
+template <typename Sentence1, typename Sentence2>
+size_t smith_waterman_similarity(const Sentence1& s1, const Sentence2& s2,
+                                 SmithWatermanWeightTable weights = {1, -1, -1}, size_t score_cutoff = 0)
+{
+    return detail::SmithWaterman::similarity(s1, s2, weights, score_cutoff, score_cutoff);
+}
+
+template <typename InputIt1, typename InputIt2>
+double smith_waterman_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                                          SmithWatermanWeightTable weights = {1, -1, -1},
+                                          double score_cutoff = 1.0)
+{
+    return detail::SmithWaterman::normalized_distance(first1, last1, first2, last2, weights, score_cutoff,
+                                                      score_cutoff);
+}
+
+template <typename Sentence1, typename Sentence2>
+double smith_waterman_normalized_distance(const Sentence1& s1, const Sentence2& s2,
+                                          SmithWatermanWeightTable weights = {1, -1, -1},
+                                          double score_cutoff = 1.0)
+{
+    return detail::SmithWaterman::normalized_distance(s1, s2, weights, score_cutoff, score_cutoff);
+}
+
+template <typename InputIt1, typename InputIt2>
+double smith_waterman_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                                            SmithWatermanWeightTable weights = {1, -1, -1},
+                                            double score_cutoff = 0.0)
+{
+    return detail::SmithWaterman::normalized_similarity(first1, last1, first2, last2, weights, score_cutoff,
+                                                        score_cutoff);
+}
+
+template <typename Sentence1, typename Sentence2>
+double smith_waterman_normalized_similarity(const Sentence1& s1, const Sentence2& s2,
+                                            SmithWatermanWeightTable weights = {1, -1, -1},
+                                            double score_cutoff = 0.0)
+{
+    return detail::SmithWaterman::normalized_similarity(s1, s2, weights, score_cutoff, score_cutoff);
+}
+
+/**
+ * @brief Calculates the best local alignment of two sequences as its score and the part of
+ * each sequence that it covers
+ *
+ * @details
+ * The score is the similarity. When no characters match, it is 0 and both parts are empty.
+ *
+ * When multiple alignments have the best score, the one that ends first in the second sequence
+ * and then in the first sequence is returned. It starts where a traceback from this end to the
+ * first cell with a score of 0 would stop, when that prefers aligning two characters over
+ * skipping one of the first sequence over skipping one of the second sequence. This depends on
+ * the order of the sequences, so swapping them does not always swap the two parts of the result.
+ *
+ * @tparam InputIt1 iterator of the first sequence
+ * @tparam InputIt2 iterator of the second sequence
+ *
+ * @param first1 start of the first sequence
+ * @param last1 end of the first sequence
+ * @param first2 start of the second sequence
+ * @param last2 end of the second sequence
+ * @param weights
+ *   The scores in the form (match, mismatch, gap). Default is {1, -1, -1}.
+ *   match has to be positive, while mismatch and gap can't be.
+ *   Otherwise std::invalid_argument is thrown.
+ * @param score_cutoff
+ *   Optional argument for a score threshold. For a score < score_cutoff
+ *   an empty alignment with a score of 0 is returned instead. Default is 0,
+ *   which deactivates this behaviour.
+ *
+ * @return the score, the part of the first sequence as src_start and src_end
+ *   and the part of the second sequence as dest_start and dest_end
+ */
+template <typename InputIt1, typename InputIt2>
+ScoreAlignment<size_t>
+smith_waterman_alignment(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                         SmithWatermanWeightTable weights = {1, -1, -1}, size_t score_cutoff = 0)
+{
+    return detail::smith_waterman_alignment(detail::make_range(first1, last1),
+                                            detail::make_range(first2, last2), weights, score_cutoff);
+}
+
+template <typename Sentence1, typename Sentence2>
+ScoreAlignment<size_t> smith_waterman_alignment(const Sentence1& s1, const Sentence2& s2,
+                                                SmithWatermanWeightTable weights = {1, -1, -1},
+                                                size_t score_cutoff = 0)
+{
+    return detail::smith_waterman_alignment(detail::make_range(s1), detail::make_range(s2), weights,
+                                            score_cutoff);
+}
+
+template <typename CharT1>
+struct CachedSmithWaterman : public detail::CachedSimilarityBase<CachedSmithWaterman<CharT1>, size_t, 0,
+                                                                 std::numeric_limits<int64_t>::max()> {
+    template <typename Sentence1>
+    explicit CachedSmithWaterman(const Sentence1& s1_, SmithWatermanWeightTable aWeights = {1, -1, -1})
+        : CachedSmithWaterman(detail::to_begin(s1_), detail::to_end(s1_), aWeights)
+    {}
+
+    template <typename InputIt1>
+    CachedSmithWaterman(InputIt1 first1, InputIt1 last1, SmithWatermanWeightTable aWeights = {1, -1, -1})
+        : s1(first1, last1), weights(aWeights)
+    {
+        detail::smith_waterman_check_weights(weights);
+    }
+
+private:
+    friend detail::CachedSimilarityBase<CachedSmithWaterman<CharT1>, size_t, 0,
+                                        std::numeric_limits<int64_t>::max()>;
+    friend detail::CachedNormalizedMetricBase<CachedSmithWaterman<CharT1>>;
+
+    template <typename InputIt2>
+    size_t maximum(const detail::Range<InputIt2>& s2) const
+    {
+        return detail::smith_waterman_maximum(s1.size(), s2.size(), weights);
+    }
+
+    template <typename InputIt2>
+    size_t _similarity(const detail::Range<InputIt2>& s2, size_t score_cutoff, size_t) const
+    {
+        return detail::smith_waterman_similarity(detail::make_range(s1), s2, weights, score_cutoff);
+    }
+
+    std::vector<CharT1> s1;
+    SmithWatermanWeightTable weights;
+};
+
+#ifdef RAPIDFUZZ_DEDUCTION_GUIDES
+template <typename Sentence1>
+explicit CachedSmithWaterman(const Sentence1& s1_, SmithWatermanWeightTable aWeights = {1, -1, -1})
+    -> CachedSmithWaterman<char_type<Sentence1>>;
+
+template <typename InputIt1>
+CachedSmithWaterman(InputIt1 first1, InputIt1 last1, SmithWatermanWeightTable aWeights = {1, -1, -1})
+    -> CachedSmithWaterman<iter_value_t<InputIt1>>;
 #endif
 
 /**@}*/

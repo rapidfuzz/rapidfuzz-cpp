@@ -39,6 +39,7 @@ jobs:
           fuzzing/fuzz_damerau_levenshtein_distance -max_total_time=30
           fuzzing/fuzz_damerau_levenshtein_editops -max_total_time=30
           fuzzing/fuzz_jaro_similarity -max_total_time=30
+          fuzzing/fuzz_smith_waterman_similarity -max_total_time=30
           fuzzing/fuzz_partial_ratio -max_total_time=30
 
   build_linux_clang_32:
@@ -81,6 +82,7 @@ jobs:
           fuzzing/fuzz_damerau_levenshtein_distance -max_total_time=30
           fuzzing/fuzz_damerau_levenshtein_editops -max_total_time=30
           fuzzing/fuzz_jaro_similarity -max_total_time=30
+          fuzzing/fuzz_smith_waterman_similarity -max_total_time=30
           fuzzing/fuzz_partial_ratio -max_total_time=30
 
   build_linux_gcc:

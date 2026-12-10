@@ -1,0 +1,162 @@
+/* SPDX-License-Identifier: MIT */
+
+#pragma once
+#include "rapidfuzz/details/Range.hpp"
+#include "rapidfuzz/details/distance.hpp"
+#include "rapidfuzz/details/types.hpp"
+#include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
+#include <vector>
+
+namespace rapidfuzz {
+namespace detail {
+
+static inline void smith_waterman_check_weights(SmithWatermanWeightTable weights)
+{
+    if (weights.match <= 0 || weights.mismatch > 0 || weights.gap > 0)
+        throw std::invalid_argument("match has to be positive, while mismatch and gap can't be");
+}
+
+/**
+ * @brief score of an alignment that matches all of the shorter sequence
+ *
+ * When only one of the sequences is empty this is the score of one match, so they are completely different
+ * like for the other metrics.
+ *
+ * Every function calculates this before anything else, so this is where the weights are checked.
+ */
+static inline size_t smith_waterman_maximum(size_t len1, size_t len2, SmithWatermanWeightTable weights)
+{
+    smith_waterman_check_weights(weights);
+
+    size_t len = (len1 == len2) ? len1 : std::max(std::min(len1, len2), size_t(1));
+    return len * static_cast<size_t>(weights.match);
+}
+
+/**
+ * @brief score of the best local alignment with linear gap costs
+ *
+ * The algorithm is described by @cite smith_waterman_1981. Only the last row of the matrix is stored,
+ * so this requires O(N) memory and O(N*M) time.
+ */
+template <typename InputIt1, typename InputIt2>
+size_t smith_waterman_similarity(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                 SmithWatermanWeightTable weights, size_t score_cutoff)
+{
+    if (score_cutoff > smith_waterman_maximum(s1.size(), s2.size(), weights)) return 0;
+
+    /* best score of an alignment that ends at the current character of s2 and each character of s1 */
+    std::vector<int64_t> cache(s1.size());
+    int64_t best = 0;
+
+    for (const auto& ch2 : s2) {
+        auto cache_iter = cache.begin();
+        int64_t diag = 0;
+        int64_t left = 0;
+
+        for (const auto& ch1 : s1) {
+            int64_t up = *cache_iter;
+            int64_t score = diag + ((ch1 == ch2) ? weights.match : weights.mismatch);
+            score = std::max(score, up + weights.gap);
+            score = std::max<int64_t>(score, 0);
+            /* only this depends on the previous cell. Having it last keeps the dependency chain short */
+            score = std::max(score, left + weights.gap);
+
+            best = std::max(best, score);
+            *cache_iter = score;
+            ++cache_iter;
+            diag = up;
+            left = score;
+        }
+    }
+
+    size_t sim = static_cast<size_t>(best);
+    return (sim >= score_cutoff) ? sim : 0;
+}
+
+/**
+ * @brief best local alignment including its position in both sequences
+ *
+ * This stores for each position where the alignment that ends there started, so it still only requires
+ * O(N) memory. When multiple alignments have the best score, the one that ends first in s2 and then in s1
+ * is returned. It starts where a traceback from this end to the first cell with a score of 0 would stop,
+ * when that prefers aligning two characters over skipping one of s1 over skipping one of s2.
+ */
+template <typename InputIt1, typename InputIt2>
+ScoreAlignment<size_t> smith_waterman_alignment(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                                SmithWatermanWeightTable weights, size_t score_cutoff)
+{
+    struct Cell {
+        int64_t score;
+        size_t s1_start;
+        size_t s2_start;
+    };
+
+    ScoreAlignment<size_t> res;
+    if (score_cutoff > smith_waterman_maximum(s1.size(), s2.size(), weights)) return res;
+
+    std::vector<Cell> cache(s1.size() + 1, Cell{0, 0, 0});
+
+    size_t s2_pos = 0;
+    for (const auto& ch2 : s2) {
+        auto cache_iter = cache.begin();
+        Cell diag = *cache_iter;
+
+        size_t s1_pos = 0;
+        for (const auto& ch1 : s1) {
+            /* an alignment with a score of 0 is empty, so a new one starts here */
+            Cell cell = (diag.score > 0) ? diag : Cell{0, s1_pos, s2_pos};
+            cell.score += (ch1 == ch2) ? weights.match : weights.mismatch;
+
+            /* skip the character of s1 */
+            if (cache_iter->score + weights.gap > cell.score) {
+                cell = *cache_iter;
+                cell.score += weights.gap;
+            }
+            /* skip the character of s2 */
+            if ((cache_iter + 1)->score + weights.gap > cell.score) {
+                cell = *(cache_iter + 1);
+                cell.score += weights.gap;
+            }
+            if (cell.score < 0) cell.score = 0;
+
+            ++cache_iter;
+            ++s1_pos;
+            diag = *cache_iter;
+            *cache_iter = cell;
+
+            if (static_cast<size_t>(cell.score) > res.score)
+                res = ScoreAlignment<size_t>(static_cast<size_t>(cell.score), cell.s1_start, s1_pos,
+                                             cell.s2_start, s2_pos + 1);
+        }
+        ++s2_pos;
+    }
+
+    return (res.score >= score_cutoff) ? res : ScoreAlignment<size_t>();
+}
+
+class SmithWaterman : public SimilarityBase<SmithWaterman, size_t, 0, std::numeric_limits<int64_t>::max(),
+                                            SmithWatermanWeightTable> {
+    friend SimilarityBase<SmithWaterman, size_t, 0, std::numeric_limits<int64_t>::max(),
+                          SmithWatermanWeightTable>;
+    friend NormalizedMetricBase<SmithWaterman, SmithWatermanWeightTable>;
+
+    template <typename InputIt1, typename InputIt2>
+    static size_t maximum(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                          SmithWatermanWeightTable weights)
+    {
+        return smith_waterman_maximum(s1.size(), s2.size(), weights);
+    }
+
+    template <typename InputIt1, typename InputIt2>
+    static size_t _similarity(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                              SmithWatermanWeightTable weights, size_t score_cutoff, size_t)
+    {
+        return smith_waterman_similarity(s1, s2, weights, score_cutoff);
+    }
+};
+
+} // namespace detail
+} // namespace rapidfuzz

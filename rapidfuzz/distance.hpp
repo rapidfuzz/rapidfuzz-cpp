@@ -12,6 +12,7 @@
 #include "rapidfuzz/distance/OSA.hpp"
 #include "rapidfuzz/distance/Postfix.hpp"
 #include "rapidfuzz/distance/Prefix.hpp"
+#include "rapidfuzz/distance/SmithWaterman.hpp"
 #include <stdexcept>
 
 namespace rapidfuzz {
