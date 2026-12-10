@@ -50,6 +50,13 @@ if (RAPIDFUZZ_ENABLE_LINTERS)
     )
 endif()
 
+# Catch2 v2 uses __COUNTER__, which newer clang flags as a C2y extension.
+# -Wno-c2y-extensions only works when it comes after -Wpedantic, which is part of project_warnings.
+add_library(rapidfuzz_test_warnings INTERFACE)
+if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(rapidfuzz_test_warnings INTERFACE -Wno-unknown-warning-option -Wno-c2y-extensions)
+endif()
+
 function(rapidfuzz_add_test test)
     if(Catch2_VERSION VERSION_LESS "3.0")
         add_executable(test_${test} tests-main.cpp tests-${test}.cpp)
@@ -63,11 +70,8 @@ function(rapidfuzz_add_test test)
 
     target_link_libraries(test_${test} PRIVATE ${PROJECT_NAME})
     if (RAPIDFUZZ_ENABLE_LINTERS)
-        target_link_libraries(test_${test} PRIVATE project_warnings)
-        # Catch2 v2 uses __COUNTER__, which newer clang flags as a C2y extension
-        if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-            target_compile_options(test_${test} PRIVATE -Wno-unknown-warning-option -Wno-c2y-extensions)
-        endif()
+        # has to be linked after project_warnings, so its flags come after -Wpedantic
+        target_link_libraries(test_${test} PRIVATE project_warnings rapidfuzz_test_warnings)
     endif()
     add_test(NAME ${test} COMMAND test_${test})
 endfunction()
