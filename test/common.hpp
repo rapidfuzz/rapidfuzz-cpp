@@ -64,6 +64,12 @@ constexpr auto make_bidir(Iter iter) -> BidirectionalIterWrapper<Iter>
     return BidirectionalIterWrapper<Iter>(iter);
 }
 
+template <typename T>
+std::vector<T> get_subsequence(const std::vector<T>& s, ptrdiff_t pos, ptrdiff_t len)
+{
+    return std::vector<T>(std::begin(s) + pos, std::begin(s) + pos + len);
+}
+
 template <typename T, typename = rapidfuzz::rf_enable_if_t<std::is_same<T, char>::value>>
 std::basic_string<T> str_multiply(std::basic_string<T> a, size_t b)
 {

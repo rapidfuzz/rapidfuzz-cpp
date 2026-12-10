@@ -11,7 +11,10 @@ void validate_editops(const std::vector<uint8_t>& s1, const std::vector<uint8_t>
                       size_t score_hint = std::numeric_limits<size_t>::max())
 {
     rapidfuzz::Editops ops = rapidfuzz::levenshtein_editops(s1, s2, score_hint);
-    if (ops.size() == score && s2 != rapidfuzz::editops_apply_vec<uint8_t>(ops, s1, s2))
+    if (ops.size() != score)
+        throw std::logic_error("levenshtein_editops returned wrong number of edits");
+
+    if (s2 != rapidfuzz::editops_apply_vec<uint8_t>(ops, s1, s2))
         throw std::logic_error("levenshtein_editops failed");
 }
 
@@ -30,10 +33,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         validate_editops(s1, s2, score, score);
 
         if (s1.size() > 1 && s2.size() > 1) {
-            auto hpos = rapidfuzz::detail::find_hirschberg_pos(rapidfuzz::detail::make_range(s1),
-                                                               rapidfuzz::detail::make_range(s2));
-            if (hpos.left_score + hpos.right_score != score)
-                throw std::logic_error("find_hirschberg_pos failed");
+            /* no bound, the exact bound (which is what levenshtein_editops uses) and a larger bound */
+            for (size_t max : {std::numeric_limits<size_t>::max(), score, score + 17}) {
+                auto hpos = rapidfuzz::detail::find_hirschberg_pos(rapidfuzz::detail::make_range(s1),
+                                                                   rapidfuzz::detail::make_range(s2), max);
+                if (hpos.left_score + hpos.right_score != score)
+                    throw std::logic_error("find_hirschberg_pos failed");
+            }
         }
 
         s1 = vec_multiply(s1, 2);

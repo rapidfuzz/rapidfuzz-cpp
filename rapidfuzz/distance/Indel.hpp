@@ -68,15 +68,17 @@ double indel_normalized_similarity(const Sentence1& s1, const Sentence2& s2, dou
 }
 
 template <typename InputIt1, typename InputIt2>
-Editops indel_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+Editops indel_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                      size_t score_hint = std::numeric_limits<size_t>::max())
 {
-    return lcs_seq_editops(first1, last1, first2, last2);
+    return lcs_seq_editops(first1, last1, first2, last2, score_hint);
 }
 
 template <typename Sentence1, typename Sentence2>
-Editops indel_editops(const Sentence1& s1, const Sentence2& s2)
+Editops indel_editops(const Sentence1& s1, const Sentence2& s2,
+                      size_t score_hint = std::numeric_limits<size_t>::max())
 {
-    return lcs_seq_editops(s1, s2);
+    return lcs_seq_editops(s1, s2, score_hint);
 }
 
 #ifdef RAPIDFUZZ_SIMD

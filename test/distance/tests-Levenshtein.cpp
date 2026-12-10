@@ -68,12 +68,6 @@ size_t levenshtein_distance(const Sentence1& s1, const Sentence2& s2,
     return res1;
 }
 
-template <typename T>
-std::vector<T> get_subsequence(const std::vector<T>& s, ptrdiff_t pos, ptrdiff_t len)
-{
-    return std::vector<T>(std::begin(s) + pos, std::begin(s) + pos + len);
-}
-
 template <typename Sentence1, typename Sentence2>
 double levenshtein_normalized_similarity(const Sentence1& s1, const Sentence2& s2,
                                          rapidfuzz::LevenshteinWeightTable weights = {1, 1, 1},

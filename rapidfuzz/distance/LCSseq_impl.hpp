@@ -447,20 +447,15 @@ size_t lcs_seq_similarity(Range<InputIt1> s1, Range<InputIt2> s2, size_t score_c
 }
 
 /**
- * @brief recover alignment from bitparallel Levenshtein matrix
+ * @brief recover alignment from bitparallel LCS matrix
  */
 template <typename InputIt1, typename InputIt2>
-Editops recover_alignment(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
-                          const LCSseqResult<true>& matrix, StringAffix affix)
+void recover_alignment(Editops& editops, const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                       const LCSseqResult<true>& matrix, size_t src_pos, size_t dest_pos, size_t editop_pos)
 {
     size_t len1 = s1.size();
     size_t len2 = s2.size();
     size_t dist = len1 + len2 - 2 * matrix.sim;
-    Editops editops(dist);
-    editops.set_src_len(len1 + affix.prefix_len + affix.suffix_len);
-    editops.set_dest_len(len2 + affix.prefix_len + affix.suffix_len);
-
-    if (dist == 0) return editops;
 
 #ifndef NDEBUG
     size_t band_width_right = s2.size() - matrix.sim;
@@ -477,9 +472,9 @@ Editops recover_alignment(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
                    static_cast<ptrdiff_t>(row) - static_cast<ptrdiff_t>(band_width_right));
             dist--;
             col--;
-            editops[dist].type = EditType::Delete;
-            editops[dist].src_pos = col + affix.prefix_len;
-            editops[dist].dest_pos = row + affix.prefix_len;
+            editops[editop_pos + dist].type = EditType::Delete;
+            editops[editop_pos + dist].src_pos = col + src_pos;
+            editops[editop_pos + dist].dest_pos = row + dest_pos;
         }
         else {
             row--;
@@ -488,9 +483,9 @@ Editops recover_alignment(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
             if (row && !(matrix.S.test_bit(row - 1, col - 1))) {
                 assert(dist > 0);
                 dist--;
-                editops[dist].type = EditType::Insert;
-                editops[dist].src_pos = col + affix.prefix_len;
-                editops[dist].dest_pos = row + affix.prefix_len;
+                editops[editop_pos + dist].type = EditType::Insert;
+                editops[editop_pos + dist].src_pos = col + src_pos;
+                editops[editop_pos + dist].dest_pos = row + dest_pos;
             }
             /* Match */
             else {
@@ -503,20 +498,18 @@ Editops recover_alignment(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
     while (col) {
         dist--;
         col--;
-        editops[dist].type = EditType::Delete;
-        editops[dist].src_pos = col + affix.prefix_len;
-        editops[dist].dest_pos = row + affix.prefix_len;
+        editops[editop_pos + dist].type = EditType::Delete;
+        editops[editop_pos + dist].src_pos = col + src_pos;
+        editops[editop_pos + dist].dest_pos = row + dest_pos;
     }
 
     while (row) {
         dist--;
         row--;
-        editops[dist].type = EditType::Insert;
-        editops[dist].src_pos = col + affix.prefix_len;
-        editops[dist].dest_pos = row + affix.prefix_len;
+        editops[editop_pos + dist].type = EditType::Insert;
+        editops[editop_pos + dist].src_pos = col + src_pos;
+        editops[editop_pos + dist].dest_pos = row + dest_pos;
     }
-
-    return editops;
 }
 
 template <typename InputIt1, typename InputIt2>
@@ -542,13 +535,218 @@ LCSseqResult<true> lcs_matrix(const Range<InputIt1>& s1, const Range<InputIt2>& 
     }
 }
 
+inline size_t lcs_cutoff_from_max_dist(size_t len1, size_t len2, size_t max)
+{
+    assert(max >= abs_diff(len1, len2));
+    if (max >= len1 + len2) return 0;
+    return (len1 + len2 - max + 1) / 2;
+}
+
 template <typename InputIt1, typename InputIt2>
-Editops lcs_seq_editops(Range<InputIt1> s1, Range<InputIt2> s2)
+LCSseqResult<true> lcs_matrix_banded(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max)
+{
+    size_t cutoff = lcs_cutoff_from_max_dist(s1.size(), s2.size(), max);
+    size_t band_width = (s1.size() - cutoff) + 1 + (s2.size() - cutoff);
+    size_t words = ceil_div(s1.size(), 64);
+    if (cutoff == 0 || band_width / 64 + 2 >= words) return lcs_matrix(s1, s2);
+
+    return lcs_blockwise<true>(BlockPatternMatchVector(s1), s1, s2, cutoff);
+}
+
+template <typename InputIt1, typename InputIt2>
+std::vector<size_t> lcs_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max,
+                            size_t stop_row)
+{
+    assert(stop_row < s2.size());
+
+    const size_t word_size = sizeof(uint64_t) * 8;
+    size_t len1 = s1.size();
+    size_t words = ceil_div(len1, word_size);
+    std::vector<size_t> scores(len1 + 1, 0);
+    if (words == 0) return scores;
+
+    size_t cutoff = lcs_cutoff_from_max_dist(len1, s2.size(), max);
+    size_t band_width_left = len1 - cutoff;
+    size_t band_width_right = s2.size() - cutoff;
+
+    BlockPatternMatchVector PM(s1);
+    std::vector<uint64_t> S(words, ~UINT64_C(0));
+
+    /* first_block is the index of the first block in Ukkonen band. */
+    size_t first_block = 0;
+    size_t last_block = std::min(words, ceil_div(band_width_left + 1, word_size));
+
+    auto iter_s2 = s2.begin();
+    for (size_t row = 0; row <= stop_row; ++row) {
+        uint64_t carry = 0;
+        for (size_t word = first_block; word < last_block; ++word) {
+            const uint64_t Matches = PM.get(word, *iter_s2);
+            uint64_t Stemp = S[word];
+            uint64_t u = Stemp & Matches;
+            uint64_t x = addc64(Stemp, u, carry, &carry);
+            S[word] = x | (Stemp - u);
+        }
+
+        if (row > band_width_right) first_block = (row - band_width_right) / word_size;
+
+        if (row + 2 + band_width_left <= len1)
+            last_block = ceil_div(row + 2 + band_width_left, word_size);
+
+        iter_s2++;
+    }
+
+    for (size_t i = 0; i < len1; ++i) {
+        bool bit = (S[i / word_size] >> (i % word_size)) & 1;
+        scores[i + 1] = scores[i] + (bit ? 0 : 1);
+    }
+
+    return scores;
+}
+
+template <typename InputIt1, typename InputIt2>
+void lcs_align(Editops& editops, const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+               size_t max = std::numeric_limits<size_t>::max(), size_t src_pos = 0, size_t dest_pos = 0,
+               size_t editop_pos = 0)
+{
+    /* upper bound */
+    max = std::min(max, s1.size() + s2.size());
+
+    LCSseqResult<true> matrix;
+    if (s1.empty() || s2.empty())
+        matrix.sim = 0;
+    else
+        matrix = lcs_matrix_banded(s1, s2, max);
+
+    size_t dist = s1.size() + s2.size() - 2 * matrix.sim;
+    assert(dist <= max);
+    if (dist != 0) {
+        if (editops.size() == 0) editops.resize(dist);
+
+        recover_alignment(editops, s1, s2, matrix, src_pos, dest_pos, editop_pos);
+    }
+}
+
+struct LCSHirschbergPos {
+    size_t left_sim;
+    size_t right_sim;
+    size_t s1_mid;
+    size_t s2_mid;
+};
+
+template <typename InputIt1, typename InputIt2>
+LCSHirschbergPos find_lcs_hirschberg_pos(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max)
+{
+    assert(s2.size() > 1);
+
+    LCSHirschbergPos hpos = {};
+    size_t len1 = s1.size();
+    size_t len2 = s2.size();
+    hpos.s2_mid = len2 / 2;
+
+    size_t left_size = hpos.s2_mid;
+    size_t right_size = len2 - left_size;
+    auto left = lcs_row(s1, s2, max, left_size - 1);
+    auto right = lcs_row(s1.reversed(), s2.reversed(), max, right_size - 1);
+
+    /* only positions inside the band are valid */
+    size_t cutoff = lcs_cutoff_from_max_dist(len1, len2, max);
+    size_t band_left = len1 - cutoff;
+    size_t band_right = len2 - cutoff;
+    size_t first = hpos.s2_mid > band_right ? hpos.s2_mid - band_right : 0;
+    size_t last = std::min(len1, hpos.s2_mid + band_left);
+
+    size_t best = 0;
+    bool found = false;
+    for (size_t i = first; i <= last; ++i) {
+        size_t sim = left[i] + right[len1 - i];
+        if (!found || sim > best) {
+            found = true;
+            best = sim;
+            hpos.left_sim = left[i];
+            hpos.right_sim = right[len1 - i];
+            hpos.s1_mid = i;
+        }
+    }
+
+    assert(found);
+    /* the upper bound was too small */
+    if (len1 + len2 - 2 * best > max && max < len1 + len2)
+        return find_lcs_hirschberg_pos(s1, s2, max * 2);
+    else {
+        assert(lcs_seq_similarity(s1, s2, 0) == hpos.left_sim + hpos.right_sim);
+        return hpos;
+    }
+}
+
+template <typename InputIt1, typename InputIt2>
+void lcs_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<InputIt2> s2, size_t src_pos = 0,
+                          size_t dest_pos = 0, size_t editop_pos = 0,
+                          size_t max = std::numeric_limits<size_t>::max())
 {
     /* prefix and suffix are no-ops, which do not need to be added to the editops */
     StringAffix affix = remove_common_affix(s1, s2);
+    src_pos += affix.prefix_len;
+    dest_pos += affix.prefix_len;
 
-    return recover_alignment(s1, s2, lcs_matrix(s1, s2), affix);
+    if (s1.empty() && s2.empty()) return;
+
+    max = std::min(max, s1.size() + s2.size());
+
+    /* size of the (banded) bit matrix in bytes */
+    size_t cutoff = lcs_cutoff_from_max_dist(s1.size(), s2.size(), max);
+    size_t band_width = (s1.size() - cutoff) + 1 + (s2.size() - cutoff);
+    size_t band_words = std::min(ceil_div(s1.size(), 64), band_width / 64 + 2);
+    size_t matrix_size = band_words * 8 * s2.size();
+    if (matrix_size < 1024 * 1024 || s1.size() < 65 || s2.size() < 10) {
+        lcs_align(editops, s1, s2, max, src_pos, dest_pos, editop_pos);
+    }
+    /* Hirschbergs algorithm */
+    else {
+        auto hpos = find_lcs_hirschberg_pos(s1, s2, max);
+        size_t left_dist = hpos.s1_mid + hpos.s2_mid - 2 * hpos.left_sim;
+        size_t right_dist = (s1.size() - hpos.s1_mid) + (s2.size() - hpos.s2_mid) - 2 * hpos.right_sim;
+
+        if (editops.size() == 0) editops.resize(left_dist + right_dist);
+
+        lcs_align_hirschberg(editops, s1.subseq(0, hpos.s1_mid), s2.subseq(0, hpos.s2_mid), src_pos,
+                             dest_pos, editop_pos, left_dist);
+        lcs_align_hirschberg(editops, s1.subseq(hpos.s1_mid), s2.subseq(hpos.s2_mid),
+                             src_pos + hpos.s1_mid, dest_pos + hpos.s2_mid, editop_pos + left_dist,
+                             right_dist);
+    }
+}
+
+template <typename InputIt1, typename InputIt2>
+Editops lcs_seq_editops(Range<InputIt1> s1, Range<InputIt2> s2, size_t score_hint)
+{
+    Editops editops;
+    size_t max = std::numeric_limits<size_t>::max();
+
+    /* score_hint leads to calculating the distance twice
+     * 1) to find the real distance, which allows a band in the second step
+     * 2) to find the alignment
+     * this is only worth it when a large part of the matrix can be skipped.
+     * Without a score_hint the alignment is calculated directly. */
+    size_t len1 = s1.size();
+    size_t len2 = s2.size();
+    if (score_hint != std::numeric_limits<size_t>::max() && 2 * score_hint < std::max(len1, len2)) {
+        /* a wrong hint only affects the runtime and never the result */
+        size_t guess = std::max<size_t>({abs_diff(len1, len2), score_hint, 64});
+        while (guess < std::max(len1, len2) / 4) {
+            size_t cutoff = lcs_cutoff_from_max_dist(len1, len2, guess);
+            size_t sim = lcs_seq_similarity(s1, s2, cutoff);
+            if (sim >= cutoff) {
+                max = len1 + len2 - 2 * sim;
+                break;
+            }
+            guess *= 2;
+        }
+    }
+
+    lcs_align_hirschberg(editops, s1, s2, 0, 0, 0, max);
+    editops.set_src_len(s1.size());
+    editops.set_dest_len(s2.size());
+    return editops;
 }
 
 class LCSseq : public SimilarityBase<LCSseq, size_t, 0, std::numeric_limits<int64_t>::max()> {

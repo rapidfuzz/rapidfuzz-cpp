@@ -68,15 +68,18 @@ double lcs_seq_normalized_similarity(const Sentence1& s1, const Sentence2& s2, d
 }
 
 template <typename InputIt1, typename InputIt2>
-Editops lcs_seq_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+Editops lcs_seq_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                        size_t score_hint = std::numeric_limits<size_t>::max())
 {
-    return detail::lcs_seq_editops(detail::make_range(first1, last1), detail::make_range(first2, last2));
+    return detail::lcs_seq_editops(detail::make_range(first1, last1), detail::make_range(first2, last2),
+                                   score_hint);
 }
 
 template <typename Sentence1, typename Sentence2>
-Editops lcs_seq_editops(const Sentence1& s1, const Sentence2& s2)
+Editops lcs_seq_editops(const Sentence1& s1, const Sentence2& s2,
+                        size_t score_hint = std::numeric_limits<size_t>::max())
 {
-    return detail::lcs_seq_editops(detail::make_range(s1), detail::make_range(s2));
+    return detail::lcs_seq_editops(detail::make_range(s1), detail::make_range(s2), score_hint);
 }
 
 #ifdef RAPIDFUZZ_SIMD

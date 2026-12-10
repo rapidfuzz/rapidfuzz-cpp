@@ -5,6 +5,9 @@
 - fix ukkonen band in LCSseq
 - fix out of bounds access in `CachedLevenshtein::distance` when `score_hint` was smaller than the length difference of the two strings
 
+### Performance
+- use hirschbergs algorithm for `lcs_seq_editops` / `indel_editops`, which reduces the memory usage and is significantly faster for long strings that are similar
+
 ## [3.4.0] - 2026-12-09
 ### Fixed
 - fixed negative shift in levenshtein causing undefined behavior

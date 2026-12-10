@@ -1100,6 +1100,7 @@ size_t levenshtein_distance(const Range<InputIt1>& s1, const Range<InputIt2>& s2
 
     return generalized_levenshtein_distance(s1, s2, weights, score_cutoff);
 }
+
 struct HirschbergPos {
     size_t left_score;
     size_t right_score;
