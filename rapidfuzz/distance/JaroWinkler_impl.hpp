@@ -1,10 +1,17 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright © 2022-present Max Bachmann */
 
+#include <limits>
 #include <rapidfuzz/distance/Jaro.hpp>
 
 namespace rapidfuzz {
 namespace detail {
+
+static inline double cutoff_jaro_winkler_to_jaro(double score_cutoff, double prefix_sim)
+{
+    double jaro_cutoff = (prefix_sim - score_cutoff) / (prefix_sim - 1.0);
+    return jaro_cutoff - 3.0 * std::numeric_limits<double>::epsilon() / (1.0 - prefix_sim);
+}
 
 template <typename InputIt1, typename InputIt2>
 double jaro_winkler_similarity(const Range<InputIt1>& P, const Range<InputIt2>& T, double prefix_weight,
@@ -26,7 +33,7 @@ double jaro_winkler_similarity(const Range<InputIt1>& P, const Range<InputIt2>& 
         if (prefix_sim >= 1.0)
             jaro_score_cutoff = 0.7;
         else
-            jaro_score_cutoff = std::max(0.7, (prefix_sim - jaro_score_cutoff) / (prefix_sim - 1.0));
+            jaro_score_cutoff = std::max(0.7, cutoff_jaro_winkler_to_jaro(jaro_score_cutoff, prefix_sim));
     }
 
     double Sim = jaro_similarity(P, T, jaro_score_cutoff);
@@ -58,7 +65,7 @@ double jaro_winkler_similarity(const BlockPatternMatchVector& PM, const Range<In
         if (prefix_sim >= 1.0)
             jaro_score_cutoff = 0.7;
         else
-            jaro_score_cutoff = std::max(0.7, (prefix_sim - jaro_score_cutoff) / (prefix_sim - 1.0));
+            jaro_score_cutoff = std::max(0.7, cutoff_jaro_winkler_to_jaro(jaro_score_cutoff, prefix_sim));
     }
 
     double Sim = jaro_similarity(PM, P, T, jaro_score_cutoff);

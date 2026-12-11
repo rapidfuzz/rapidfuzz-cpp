@@ -90,6 +90,12 @@ cutoff_norm_dist_to_dist(T maximum, double norm_dist_cutoff)
     return static_cast<T>(std::max(0.0, std::min(static_cast<double>(maximum), dist)));
 }
 
+/* lower bound of a score -> lower bound of the score before it is multiplied by scale */
+static inline double cutoff_unscale(double score_cutoff, double scale)
+{
+    return cutoff_step_down(score_cutoff / scale);
+}
+
 /* lower bound (percent) -> upper bound (distance) */
 template <typename T>
 static inline T cutoff_percent_to_dist(T maximum, double percent_cutoff)

@@ -10,6 +10,10 @@
 
 #include "../common.hpp"
 
+#include <cmath>
+#include <random>
+#include <string>
+
 using Catch::Matchers::WithinAbs;
 
 template <typename Sentence1, typename Sentence2>
@@ -213,5 +217,30 @@ TEST_CASE("JaroWinklerTest")
                 std::string("0100000000000000000000000000000000000000000000000000000000000000000000000000"
                             "0000000000000000000000000000000000000000000000000000")),
             WithinAbs(0.852344, 0.000001));
+    }
+}
+TEST_CASE("JaroWinkler at an exact score_cutoff")
+{
+    std::mt19937 gen(42);
+    const std::string alphabet = "abc ";
+    auto random_string = [&](size_t max_len) {
+        std::string res(1 + gen() % max_len, ' ');
+        for (auto& ch : res)
+            ch = alphabet[gen() % alphabet.size()];
+        return res;
+    };
+
+    const double prefix_weights[] = {0.1, 0.2, 0.25};
+    for (int i = 0; i < 5000; ++i) {
+        std::string a = random_string(14);
+        std::string b = random_string(30);
+        for (double prefix_weight : prefix_weights) {
+            double sim = rapidfuzz::jaro_winkler_similarity(a, b, prefix_weight);
+            if (sim <= 0.0 || sim >= 1.0) continue;
+            REQUIRE(rapidfuzz::jaro_winkler_similarity(a, b, prefix_weight, sim) == sim);
+            REQUIRE(rapidfuzz::jaro_winkler_similarity(a, b, prefix_weight, std::nextafter(sim, 1.0)) == 0.0);
+            rapidfuzz::CachedJaroWinkler<char> cached(a, prefix_weight);
+            REQUIRE(cached.similarity(b, sim) == sim);
+        }
     }
 }

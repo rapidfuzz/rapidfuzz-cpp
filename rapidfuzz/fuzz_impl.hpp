@@ -971,20 +971,23 @@ double WRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, 
 
     double end_ratio = ratio(first1, last1, first2, last2, score_cutoff);
 
+    const double final_cutoff = score_cutoff;
+
     if (len_ratio < 1.5) {
-        score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;
-        return std::max(end_ratio, token_ratio(first1, last1, first2, last2, score_cutoff) * UNBASE_SCALE);
+        score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);
+        double r = token_ratio(first1, last1, first2, last2, score_cutoff) * UNBASE_SCALE;
+        return std::max(end_ratio, (r >= final_cutoff) ? r : 0.0);
     }
 
     const double PARTIAL_SCALE = (len_ratio <= 8.0) ? 0.9 : 0.6;
 
-    score_cutoff = std::max(score_cutoff, end_ratio) / PARTIAL_SCALE;
-    end_ratio =
-        std::max(end_ratio, partial_ratio(first1, last1, first2, last2, score_cutoff) * PARTIAL_SCALE);
+    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), PARTIAL_SCALE);
+    double partial = partial_ratio(first1, last1, first2, last2, score_cutoff) * PARTIAL_SCALE;
+    end_ratio = std::max(end_ratio, (partial >= final_cutoff) ? partial : 0.0);
 
-    score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;
-    return std::max(end_ratio, partial_token_ratio(first1, last1, first2, last2, score_cutoff) *
-                                   UNBASE_SCALE * PARTIAL_SCALE);
+    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);
+    double r = partial_token_ratio(first1, last1, first2, last2, score_cutoff) * UNBASE_SCALE * PARTIAL_SCALE;
+    return std::max(end_ratio, (r >= final_cutoff) ? r : 0.0);
 }
 
 template <typename Sentence1, typename Sentence2>
@@ -1024,23 +1027,27 @@ double CachedWRatio<CharT1>::similarity(InputIt2 first2, InputIt2 last2, double 
 
     double end_ratio = cached_partial_ratio.cached_ratio.similarity(first2, last2, score_cutoff);
 
+    const double final_cutoff = score_cutoff;
+
     if (len_ratio < 1.5) {
-        score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;
+        score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);
         // use pre calculated values
-        auto r =
-            fuzz_detail::token_ratio(s1_sorted, tokens_s1, blockmap_s1_sorted, first2, last2, score_cutoff);
-        return std::max(end_ratio, r * UNBASE_SCALE);
+        double r =
+            fuzz_detail::token_ratio(s1_sorted, tokens_s1, blockmap_s1_sorted, first2, last2, score_cutoff) *
+            UNBASE_SCALE;
+        return std::max(end_ratio, (r >= final_cutoff) ? r : 0.0);
     }
 
     const double PARTIAL_SCALE = (len_ratio <= 8.0) ? 0.9 : 0.6;
 
-    score_cutoff = std::max(score_cutoff, end_ratio) / PARTIAL_SCALE;
-    end_ratio =
-        std::max(end_ratio, cached_partial_ratio.similarity(first2, last2, score_cutoff) * PARTIAL_SCALE);
+    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), PARTIAL_SCALE);
+    double partial = cached_partial_ratio.similarity(first2, last2, score_cutoff) * PARTIAL_SCALE;
+    end_ratio = std::max(end_ratio, (partial >= final_cutoff) ? partial : 0.0);
 
-    score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;
-    auto r = fuzz_detail::partial_token_ratio(s1_sorted, tokens_s1, first2, last2, score_cutoff);
-    return std::max(end_ratio, r * UNBASE_SCALE * PARTIAL_SCALE);
+    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);
+    double r = fuzz_detail::partial_token_ratio(s1_sorted, tokens_s1, first2, last2, score_cutoff) *
+               UNBASE_SCALE * PARTIAL_SCALE;
+    return std::max(end_ratio, (r >= final_cutoff) ? r : 0.0);
 }
 
 template <typename CharT1>

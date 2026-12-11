@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-11 00:58:57.311392
+//  Generated: 2026-12-11 01:31:26.788669
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1824,6 +1824,12 @@ cutoff_norm_dist_to_dist(T maximum, double norm_dist_cutoff)
 {
     double dist = std::floor(cutoff_step_up(static_cast<double>(maximum) * norm_dist_cutoff));
     return static_cast<T>(std::max(0.0, std::min(static_cast<double>(maximum), dist)));
+}
+
+/* lower bound of a score -> lower bound of the score before it is multiplied by scale */
+static inline double cutoff_unscale(double score_cutoff, double scale)
+{
+    return cutoff_step_down(score_cutoff / scale);
 }
 
 /* lower bound (percent) -> upper bound (distance) */
@@ -7976,8 +7982,16 @@ CachedJaro(InputIt1 first1, InputIt1 last1) -> CachedJaro<iter_value_t<InputIt1>
 
 } // namespace rapidfuzz
 
+#include <limits>
+
 namespace rapidfuzz {
 namespace detail {
+
+static inline double cutoff_jaro_winkler_to_jaro(double score_cutoff, double prefix_sim)
+{
+    double jaro_cutoff = (prefix_sim - score_cutoff) / (prefix_sim - 1.0);
+    return jaro_cutoff - 3.0 * std::numeric_limits<double>::epsilon() / (1.0 - prefix_sim);
+}
 
 template <typename InputIt1, typename InputIt2>
 double jaro_winkler_similarity(const Range<InputIt1>& P, const Range<InputIt2>& T, double prefix_weight,
@@ -7999,7 +8013,7 @@ double jaro_winkler_similarity(const Range<InputIt1>& P, const Range<InputIt2>& 
         if (prefix_sim >= 1.0)
             jaro_score_cutoff = 0.7;
         else
-            jaro_score_cutoff = std::max(0.7, (prefix_sim - jaro_score_cutoff) / (prefix_sim - 1.0));
+            jaro_score_cutoff = std::max(0.7, cutoff_jaro_winkler_to_jaro(jaro_score_cutoff, prefix_sim));
     }
 
     double Sim = jaro_similarity(P, T, jaro_score_cutoff);
@@ -8031,7 +8045,7 @@ double jaro_winkler_similarity(const BlockPatternMatchVector& PM, const Range<In
         if (prefix_sim >= 1.0)
             jaro_score_cutoff = 0.7;
         else
-            jaro_score_cutoff = std::max(0.7, (prefix_sim - jaro_score_cutoff) / (prefix_sim - 1.0));
+            jaro_score_cutoff = std::max(0.7, cutoff_jaro_winkler_to_jaro(jaro_score_cutoff, prefix_sim));
     }
 
     double Sim = jaro_similarity(PM, P, T, jaro_score_cutoff);
@@ -13507,20 +13521,23 @@ double WRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, 
 
     double end_ratio = ratio(first1, last1, first2, last2, score_cutoff);
 
+    const double final_cutoff = score_cutoff;
+
     if (len_ratio < 1.5) {
-        score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;
-        return std::max(end_ratio, token_ratio(first1, last1, first2, last2, score_cutoff) * UNBASE_SCALE);
+        score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);
+        double r = token_ratio(first1, last1, first2, last2, score_cutoff) * UNBASE_SCALE;
+        return std::max(end_ratio, (r >= final_cutoff) ? r : 0.0);
     }
 
     const double PARTIAL_SCALE = (len_ratio <= 8.0) ? 0.9 : 0.6;
 
-    score_cutoff = std::max(score_cutoff, end_ratio) / PARTIAL_SCALE;
-    end_ratio =
-        std::max(end_ratio, partial_ratio(first1, last1, first2, last2, score_cutoff) * PARTIAL_SCALE);
+    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), PARTIAL_SCALE);
+    double partial = partial_ratio(first1, last1, first2, last2, score_cutoff) * PARTIAL_SCALE;
+    end_ratio = std::max(end_ratio, (partial >= final_cutoff) ? partial : 0.0);
 
-    score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;
-    return std::max(end_ratio, partial_token_ratio(first1, last1, first2, last2, score_cutoff) *
-                                   UNBASE_SCALE * PARTIAL_SCALE);
+    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);
+    double r = partial_token_ratio(first1, last1, first2, last2, score_cutoff) * UNBASE_SCALE * PARTIAL_SCALE;
+    return std::max(end_ratio, (r >= final_cutoff) ? r : 0.0);
 }
 
 template <typename Sentence1, typename Sentence2>
@@ -13560,23 +13577,27 @@ double CachedWRatio<CharT1>::similarity(InputIt2 first2, InputIt2 last2, double 
 
     double end_ratio = cached_partial_ratio.cached_ratio.similarity(first2, last2, score_cutoff);
 
+    const double final_cutoff = score_cutoff;
+
     if (len_ratio < 1.5) {
-        score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;
+        score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);
         // use pre calculated values
-        auto r =
-            fuzz_detail::token_ratio(s1_sorted, tokens_s1, blockmap_s1_sorted, first2, last2, score_cutoff);
-        return std::max(end_ratio, r * UNBASE_SCALE);
+        double r =
+            fuzz_detail::token_ratio(s1_sorted, tokens_s1, blockmap_s1_sorted, first2, last2, score_cutoff) *
+            UNBASE_SCALE;
+        return std::max(end_ratio, (r >= final_cutoff) ? r : 0.0);
     }
 
     const double PARTIAL_SCALE = (len_ratio <= 8.0) ? 0.9 : 0.6;
 
-    score_cutoff = std::max(score_cutoff, end_ratio) / PARTIAL_SCALE;
-    end_ratio =
-        std::max(end_ratio, cached_partial_ratio.similarity(first2, last2, score_cutoff) * PARTIAL_SCALE);
+    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), PARTIAL_SCALE);
+    double partial = cached_partial_ratio.similarity(first2, last2, score_cutoff) * PARTIAL_SCALE;
+    end_ratio = std::max(end_ratio, (partial >= final_cutoff) ? partial : 0.0);
 
-    score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;
-    auto r = fuzz_detail::partial_token_ratio(s1_sorted, tokens_s1, first2, last2, score_cutoff);
-    return std::max(end_ratio, r * UNBASE_SCALE * PARTIAL_SCALE);
+    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);
+    double r = fuzz_detail::partial_token_ratio(s1_sorted, tokens_s1, first2, last2, score_cutoff) *
+               UNBASE_SCALE * PARTIAL_SCALE;
+    return std::max(end_ratio, (r >= final_cutoff) ? r : 0.0);
 }
 
 template <typename CharT1>

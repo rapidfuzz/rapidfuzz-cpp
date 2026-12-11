@@ -9,6 +9,7 @@
 #include <rapidfuzz/fuzz.hpp>
 
 #include <cmath>
+#include <functional>
 #include <random>
 
 #include "common.hpp"
@@ -82,6 +83,46 @@ TEST_CASE("ratio at an exact percentage cutoff")
     multi.similarity(scores.data(), scores.size(), choice, above);
     CHECK(scores[0] == 0.0);
 #endif
+}
+
+TEST_CASE("scorers at an exact percentage cutoff")
+{
+    std::mt19937 gen(42);
+    const std::string alphabet = "abc ";
+    auto random_string = [&](size_t max_len) {
+        std::string res(1 + gen() % max_len, ' ');
+        for (auto& ch : res)
+            ch = alphabet[gen() % alphabet.size()];
+        return res;
+    };
+
+    auto check = [](const std::string& name, double score, const std::function<double(double)>& scorer) {
+        if (score <= 0.0 || score >= 100.0) return;
+        INFO(name);
+        CHECK(scorer(score) == score);
+        CHECK(scorer(std::nextafter(score, 100.0)) == 0.0);
+    };
+
+    for (int i = 0; i < 2000; ++i) {
+        std::string a = random_string(14);
+        std::string b = random_string(30);
+        check("ratio", fuzz::ratio(a, b), [&](double c) { return fuzz::ratio(a, b, c); });
+        check("partial_ratio", fuzz::partial_ratio(a, b),
+              [&](double c) { return fuzz::partial_ratio(a, b, c); });
+        check("token_sort_ratio", fuzz::token_sort_ratio(a, b),
+              [&](double c) { return fuzz::token_sort_ratio(a, b, c); });
+        check("token_set_ratio", fuzz::token_set_ratio(a, b),
+              [&](double c) { return fuzz::token_set_ratio(a, b, c); });
+        check("partial_token_sort_ratio", fuzz::partial_token_sort_ratio(a, b),
+              [&](double c) { return fuzz::partial_token_sort_ratio(a, b, c); });
+        check("partial_token_set_ratio", fuzz::partial_token_set_ratio(a, b),
+              [&](double c) { return fuzz::partial_token_set_ratio(a, b, c); });
+        check("token_ratio", fuzz::token_ratio(a, b), [&](double c) { return fuzz::token_ratio(a, b, c); });
+        check("partial_token_ratio", fuzz::partial_token_ratio(a, b),
+              [&](double c) { return fuzz::partial_token_ratio(a, b, c); });
+        check("WRatio", fuzz::WRatio(a, b), [&](double c) { return fuzz::WRatio(a, b, c); });
+        check("QRatio", fuzz::QRatio(a, b), [&](double c) { return fuzz::QRatio(a, b, c); });
+    }
 }
 
 /**
