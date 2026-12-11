@@ -104,35 +104,6 @@ static inline size_t levenshtein_no_replace_dist(size_t len1, size_t len2, size_
     return (dist <= score_cutoff) ? dist : score_cutoff + 1;
 }
 
-template <typename InputIt1, typename InputIt2>
-size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
-                                              LevenshteinWeightTable weights, size_t max)
-{
-    size_t cache_size = s1.size() + 1;
-    std::vector<size_t> cache(cache_size);
-    assume(cache_size != 0);
-
-    for (size_t i = 0; i < cache_size; ++i)
-        cache[i] = i * weights.delete_cost;
-
-    for (const auto& ch2 : s2) {
-        auto cache_iter = cache.begin();
-        size_t temp = *cache_iter;
-        *cache_iter += weights.insert_cost;
-
-        for (const auto& ch1 : s1) {
-            if (ch1 != ch2)
-                temp = std::min({*cache_iter + weights.delete_cost, *(cache_iter + 1) + weights.insert_cost,
-                                 temp + weights.replace_cost});
-            ++cache_iter;
-            std::swap(*cache_iter, temp);
-        }
-    }
-
-    size_t dist = cache.back();
-    return (dist <= max) ? dist : max + 1;
-}
-
 /**
  * @brief calculates the maximum possible Levenshtein distance based on
  * string lengths and weights
@@ -161,6 +132,83 @@ size_t levenshtein_min_distance(const Range<InputIt1>& s1, const Range<InputIt2>
         return (s1.size() - s2.size()) * weights.delete_cost;
     else
         return (s2.size() - s1.size()) * weights.insert_cost;
+}
+
+/**
+ * Wagner-Fischer restricted to the diagonals (i - j) that can still lead to a distance <= max.
+ * Reaching diagonal +t requires >= t deletions and t - (n - m) insertions, diagonal -t requires
+ * >= t insertions and t + (n - m) deletions, which bounds the band depending on max.
+ */
+template <typename InputIt1, typename InputIt2>
+size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                              LevenshteinWeightTable weights, size_t max)
+{
+    const size_t len1 = s1.size();
+    const size_t len2 = s2.size();
+    const size_t ins = weights.insert_cost;
+    const size_t del = weights.delete_cost;
+    const size_t rep = weights.replace_cost;
+
+    /* the distance can never exceed the maximum, which keeps the calculations below from overflowing */
+    max = std::min(max, levenshtein_maximum(len1, len2, weights));
+    if (levenshtein_min_distance(s1, s2, weights) > max) return max + 1;
+
+    /* maximum number of diagonals above/below the main diagonal that are relevant */
+    size_t band_up = len1;
+    size_t band_down = len2;
+    if (ins + del != 0) {
+        size_t up;
+        size_t down;
+        if (len1 >= len2) {
+            up = (max + (len1 - len2) * ins) / (ins + del);
+            down = (max - (len1 - len2) * del) / (ins + del);
+        }
+        else {
+            up = (max - (len2 - len1) * ins) / (ins + del);
+            down = (max + (len2 - len1) * del) / (ins + del);
+        }
+        band_up = std::min(band_up, up);
+        band_down = std::min(band_down, down);
+    }
+
+    /* cells outside of the band are treated as unreachable */
+    const size_t inf = std::numeric_limits<size_t>::max() / 4;
+    std::vector<size_t> cache(len1 + 1, inf);
+    for (size_t i = 0; i <= std::min(len1, band_up); ++i)
+        cache[i] = i * del;
+
+    size_t row = 0;
+    for (const auto& ch2 : s2) {
+        ++row;
+        size_t lo = (row > band_down) ? row - band_down : 0;
+        size_t hi = std::min(len1, row + band_up);
+
+        size_t diag;
+        size_t left;
+        size_t i = lo;
+        if (lo == 0) {
+            diag = cache[0];
+            cache[0] += ins;
+            left = cache[0];
+            i = 1;
+        }
+        else {
+            diag = cache[lo - 1];
+            left = inf;
+        }
+
+        for (; i <= hi; ++i) {
+            size_t up = cache[i];
+            size_t cur = diag;
+            if (s1[i - 1] != ch2) cur = std::min({left + del, up + ins, diag + rep});
+            diag = up;
+            cache[i] = cur;
+            left = cur;
+        }
+    }
+
+    size_t dist = cache.back();
+    return (dist <= max) ? dist : max + 1;
 }
 
 template <typename InputIt1, typename InputIt2>

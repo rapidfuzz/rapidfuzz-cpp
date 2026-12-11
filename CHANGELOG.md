@@ -14,6 +14,9 @@
 ### Performance
 - use hirschbergs algorithm for `lcs_seq_editops` / `indel_editops`, which reduces the memory usage and is significantly faster for long strings that are similar
 - implement ukkonen band for unrestricted damerau levenshtein
+- implement ukkonen band for general levenshtein
+- `Levenshtein` with weights where a replacement is at least as expensive as an insertion plus a deletion
+  (e.g. `(1, 2, 3)`) is now calculated using the LCS even when the insertion and deletion weights differ.
 
 ## [3.4.0] - 2026-12-09
 ### Fixed
