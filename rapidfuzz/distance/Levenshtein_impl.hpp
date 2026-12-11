@@ -82,6 +82,28 @@ LevenshteinResult<false, true>& getBitRowRef(LevenshteinResult<RecordMatrix, Rec
 #endif
 }
 
+/*
+ * When replace_cost >= insert_cost + delete_cost a substitution can always be replaced by a
+ * deletion + insertion, so the distance only depends on the length of the LCS:
+ *   dist = delete_cost * (len1 - lcs) + insert_cost * (len2 - lcs)
+ */
+static inline size_t levenshtein_no_replace_lcs_cutoff(size_t len1, size_t len2,
+                                                       LevenshteinWeightTable weights, size_t score_cutoff)
+{
+    size_t max_dist = len1 * weights.delete_cost + len2 * weights.insert_cost;
+    /* dist = max_dist - lcs * (insert_cost + delete_cost) <= score_cutoff */
+    return (max_dist > score_cutoff) ? ceil_div(max_dist - score_cutoff, weights.insert_cost + weights.delete_cost)
+                                     : 0;
+}
+
+static inline size_t levenshtein_no_replace_dist(size_t len1, size_t len2, size_t lcs_sim,
+                                                 LevenshteinWeightTable weights, size_t score_cutoff)
+{
+    size_t dist = len1 * weights.delete_cost + len2 * weights.insert_cost -
+                  lcs_sim * (weights.insert_cost + weights.delete_cost);
+    return (dist <= score_cutoff) ? dist : score_cutoff + 1;
+}
+
 template <typename InputIt1, typename InputIt2>
 size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
                                               LevenshteinWeightTable weights, size_t max)
@@ -1085,17 +1107,17 @@ size_t levenshtein_distance(const Range<InputIt1>& s1, const Range<InputIt2>& s2
             distance *= weights.insert_cost;
             return (distance <= score_cutoff) ? distance : score_cutoff + 1;
         }
-        /*
-         * when replace_cost >= insert_cost + delete_cost no substitutions are performed
-         * therefore this can be implemented as InDel distance multiplied with the common factor
-         */
-        else if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
-            // score_cutoff can make use of the common divisor of the three weights
-            size_t new_score_cutoff = ceil_div(score_cutoff, weights.insert_cost);
-            size_t distance = rapidfuzz::indel_distance(s1, s2, new_score_cutoff);
-            distance *= weights.insert_cost;
-            return (distance <= score_cutoff) ? distance : score_cutoff + 1;
-        }
+    }
+
+    /*
+     * when replace_cost >= insert_cost + delete_cost no substitutions are performed
+     * (a substitution can always be replaced by a deletion + insertion),
+     * so the distance only depends on the length of the LCS
+     */
+    if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
+        size_t lcs_cutoff = levenshtein_no_replace_lcs_cutoff(s1.size(), s2.size(), weights, score_cutoff);
+        size_t lcs_sim = lcs_seq_similarity(s1, s2, lcs_cutoff);
+        return levenshtein_no_replace_dist(s1.size(), s2.size(), lcs_sim, weights, score_cutoff);
     }
 
     return generalized_levenshtein_distance(s1, s2, weights, score_cutoff);

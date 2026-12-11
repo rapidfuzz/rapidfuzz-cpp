@@ -342,8 +342,9 @@ public:
         : input_count(count), PM(find_block_count(count) * 64), weights(aWeights)
     {
         str_lens.resize(result_count());
-        if (weights.delete_cost != 1 || weights.insert_cost != 1 || weights.replace_cost > 2)
-            throw std::invalid_argument("unsupported weights");
+        bool uniform = weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
+        bool no_replace = weights.replace_cost >= weights.insert_cost + weights.delete_cost;
+        if (!uniform && !no_replace) throw std::invalid_argument("unsupported weights");
     }
 
     /**
@@ -395,14 +396,47 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::make_range(scores, scores + score_count);
+
+        /* no substitutions are performed -> only the LCS is relevant */
+        if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
+            RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
+                detail::lcs_simd<uint8_t>(scores_, PM, s2, 0);
+            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
+                detail::lcs_simd<uint16_t>(scores_, PM, s2, 0);
+            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
+                detail::lcs_simd<uint32_t>(scores_, PM, s2, 0);
+            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
+                detail::lcs_simd<uint64_t>(scores_, PM, s2, 0);
+
+            for (size_t i = 0; i < score_count; ++i)
+                scores[i] = detail::levenshtein_no_replace_dist(str_lens[i], s2.size(), scores[i], weights,
+                                                                score_cutoff);
+            return;
+        }
+
+        /* uniform Levenshtein multiplied with the common factor */
+        if (weights.insert_cost == 0) {
+            for (size_t i = 0; i < score_count; ++i)
+                scores[i] = 0;
+            return;
+        }
+
+        size_t new_score_cutoff = detail::ceil_div(score_cutoff, weights.insert_cost);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, PM, str_lens, s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, PM, str_lens, s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, PM, str_lens, s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, PM, str_lens, s2, new_score_cutoff);
+
+        if (weights.insert_cost != 1) {
+            for (size_t i = 0; i < score_count; ++i) {
+                size_t dist = scores[i] * weights.insert_cost;
+                scores[i] = (dist <= score_cutoff) ? dist : score_cutoff + 1;
+            }
+        }
     }
 
     template <typename InputIt2>
@@ -467,17 +501,13 @@ private:
 
                 return (dist <= score_cutoff) ? dist : score_cutoff + 1;
             }
-            /*
-             * when replace_cost >= insert_cost + delete_cost no substitutions are performed
-             * therefore this can be implemented as InDel distance multiplied with the common factor
-             */
-            else if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
-                // max can make use of the common divisor of the three weights
-                size_t new_max = detail::ceil_div(score_cutoff, weights.insert_cost);
-                size_t dist = detail::indel_distance(PM, detail::make_range(s1), s2, new_max);
-                dist *= weights.insert_cost;
-                return (dist <= score_cutoff) ? dist : score_cutoff + 1;
-            }
+        }
+
+        /* no substitutions are performed -> only the LCS is relevant */
+        if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
+            size_t lcs_cutoff = detail::levenshtein_no_replace_lcs_cutoff(s1.size(), s2.size(), weights, score_cutoff);
+            size_t lcs_sim = detail::lcs_seq_similarity(PM, detail::make_range(s1), s2, lcs_cutoff);
+            return detail::levenshtein_no_replace_dist(s1.size(), s2.size(), lcs_sim, weights, score_cutoff);
         }
 
         return detail::generalized_levenshtein_distance(detail::make_range(s1), s2, weights, score_cutoff);
