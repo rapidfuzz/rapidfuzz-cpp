@@ -47,25 +47,25 @@ struct make_void {
 template <typename T>
 using remove_cvref_t = typename std::remove_cv<typename std::remove_reference<T>::type>::type;
 
-template <typename T>
-using container_data_t = decltype(std::declval<T&>().data());
-
-template <typename T, typename = void>
-struct has_contiguous_data : std::false_type {};
-
 /*
  * Containers with contiguous storage (std::string, std::vector, std::array, std::string_view, ...) are
  * converted to pointers, since algorithms can compare multiple characters at once for pointers.
+ *
+ * This is detected through function overload SFINAE (instead of class template partial specialization),
+ * since clang does not treat access errors (e.g. the protected, deleted std::vector<bool>::data) as
+ * substitution failures in the latter.
  */
 template <typename T>
-using is_pointer_to_value_t = std::integral_constant<
-    bool, std::is_pointer<container_data_t<T>>::value &&
-              std::is_same<remove_cvref_t<typename std::remove_pointer<container_data_t<T>>::type>,
+auto has_contiguous_data_test(int) -> std::integral_constant<
+    bool, std::is_pointer<decltype(std::declval<T&>().data())>::value &&
+              std::is_same<remove_cvref_t<typename std::remove_pointer<decltype(std::declval<T&>().data())>::type>,
                            remove_cvref_t<typename T::value_type>>::value>;
 
 template <typename T>
-struct has_contiguous_data<T, typename make_void<container_data_t<T>, decltype(std::declval<T&>().size()),
-                                                 typename T::value_type>::type> : is_pointer_to_value_t<T> {};
+auto has_contiguous_data_test(long) -> std::false_type;
+
+template <typename T>
+struct has_contiguous_data : decltype(has_contiguous_data_test<T>(0)) {};
 
 namespace to_begin_detail {
 using std::begin;
