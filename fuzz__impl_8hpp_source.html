@@ -1112,7 +1112,7 @@ $(function(){initNavTree('fuzz__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l01001" name="l01001"></a><span class="lineno"> 1001</span>CachedWRatio&lt;Sentence1&gt;::CachedWRatio(InputIt1 first1, InputIt1 last1)</div>
 <div class="line"><a id="l01002" name="l01002"></a><span class="lineno"> 1002</span>    : s1(first1, last1),</div>
 <div class="line"><a id="l01003" name="l01003"></a><span class="lineno"> 1003</span>      cached_partial_ratio(first1, last1),</div>
-<div class="line"><a id="l01004" name="l01004"></a><span class="lineno"> 1004</span>      tokens_s1(detail::sorted_split(std::begin(s1), std::end(s1))),</div>
+<div class="line"><a id="l01004" name="l01004"></a><span class="lineno"> 1004</span>      tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size())),</div>
 <div class="line"><a id="l01005" name="l01005"></a><span class="lineno"> 1005</span>      s1_sorted(tokens_s1.join()),</div>
 <div class="line"><a id="l01006" name="l01006"></a><span class="lineno"> 1006</span>      blockmap_s1_sorted(detail::make_range(s1_sorted))</div>
 <div class="line"><a id="l01007" name="l01007"></a><span class="lineno"> 1007</span>{}</div>

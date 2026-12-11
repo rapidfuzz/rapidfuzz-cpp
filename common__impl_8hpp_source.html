@@ -434,28 +434,31 @@ $(function(){initNavTree('common__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00353" name="l00353"></a><span class="lineno">  353</span>}</div>
 <div class="line"><a id="l00354" name="l00354"></a><span class="lineno">  354</span> </div>
 <div class="line"><a id="l00355" name="l00355"></a><span class="lineno">  355</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt, <span class="keyword">typename</span> CharT&gt;</div>
-<div class="line"><a id="l00356" name="l00356"></a><span class="lineno">  356</span>SplittedSentenceView&lt;InputIt&gt; sorted_split(InputIt first, InputIt last)</div>
+<div class="line"><a id="l00356" name="l00356"></a><span class="lineno">  356</span>SplittedSentenceView&lt;canonical_iterator_t&lt;InputIt&gt;&gt; sorted_split(InputIt first_, InputIt last_)</div>
 <div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span>{</div>
-<div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>    RangeVec&lt;InputIt&gt; splitted;</div>
-<div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span>    <span class="keyword">auto</span> second = first;</div>
-<div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span> </div>
-<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>    <span class="keywordflow">for</span> (; first != last; first = second + 1) {</div>
-<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>        second = std::find_if(first, last, is_space&lt;CharT&gt;);</div>
+<div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>    <span class="keyword">using </span>Iter = canonical_iterator_t&lt;InputIt&gt;;</div>
+<div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span>    Iter first = first_;</div>
+<div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span>    Iter last = last_;</div>
+<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>    RangeVec&lt;Iter&gt; splitted;</div>
+<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>    <span class="keyword">auto</span> second = first;</div>
 <div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span> </div>
-<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>        <span class="keywordflow">if</span> (first != second) {</div>
-<div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span>            splitted.emplace_back(first, second);</div>
-<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>        }</div>
-<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span> </div>
-<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>        <span class="keywordflow">if</span> (second == last) <span class="keywordflow">break</span>;</div>
-<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>    }</div>
+<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>    <span class="keywordflow">for</span> (; first != last; first = second + 1) {</div>
+<div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span>        second = std::find_if(first, last, is_space&lt;CharT&gt;);</div>
+<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span> </div>
+<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>        <span class="keywordflow">if</span> (first != second) {</div>
+<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>            splitted.emplace_back(first, second);</div>
+<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>        }</div>
 <div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span> </div>
-<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>    std::sort(splitted.begin(), splitted.end());</div>
-<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span> </div>
-<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>    <span class="keywordflow">return</span> SplittedSentenceView&lt;InputIt&gt;(splitted);</div>
-<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>}</div>
+<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>        <span class="keywordflow">if</span> (second == last) <span class="keywordflow">break</span>;</div>
+<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>    }</div>
+<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span> </div>
+<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>    std::sort(splitted.begin(), splitted.end());</div>
 <div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span> </div>
-<div class="line"><a id="l00376" name="l00376"></a><span class="lineno">  376</span>} <span class="comment">// namespace detail</span></div>
-<div class="line"><a id="l00377" name="l00377"></a><span class="lineno">  377</span>} <span class="comment">// namespace rapidfuzz</span></div>
+<div class="line"><a id="l00376" name="l00376"></a><span class="lineno">  376</span>    <span class="keywordflow">return</span> SplittedSentenceView&lt;Iter&gt;(splitted);</div>
+<div class="line"><a id="l00377" name="l00377"></a><span class="lineno">  377</span>}</div>
+<div class="line"><a id="l00378" name="l00378"></a><span class="lineno">  378</span> </div>
+<div class="line"><a id="l00379" name="l00379"></a><span class="lineno">  379</span>} <span class="comment">// namespace detail</span></div>
+<div class="line"><a id="l00380" name="l00380"></a><span class="lineno">  380</span>} <span class="comment">// namespace rapidfuzz</span></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
 </div><!-- container -->
