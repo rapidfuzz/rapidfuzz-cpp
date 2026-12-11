@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-11 22:30:07.317047
+//  Generated: 2026-12-11 22:31:56.366693
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -3496,7 +3496,7 @@ public:
 
     lane_bits operator~() const noexcept
     {
-        return lane_bits(~bits);
+        return lane_bits(static_cast<uint16_t>(~bits));
     }
 
     bool any() const noexcept
