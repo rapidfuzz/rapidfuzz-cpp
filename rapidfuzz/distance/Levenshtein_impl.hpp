@@ -197,10 +197,13 @@ size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const R
             left = inf;
         }
 
-        for (; i <= hi; ++i) {
+        if (i > hi) continue;
+        auto it1 = s1.begin();
+        std::advance(it1, static_cast<ptrdiff_t>(i - 1));
+        for (; i <= hi; ++i, ++it1) {
             size_t up = cache[i];
             size_t cur = diag;
-            if (s1[i - 1] != ch2) cur = std::min({left + del, up + ins, diag + rep});
+            if (*it1 != ch2) cur = std::min({left + del, up + ins, diag + rep});
             diag = up;
             cache[i] = cur;
             left = cur;
