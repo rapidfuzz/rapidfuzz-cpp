@@ -291,8 +291,8 @@ $(function(){initNavTree('LCSseq__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span> </div>
 <div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span><span class="preprocessor">#endif</span></div>
 <div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span> </div>
-<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span><span class="keyword">template</span> &lt;<span class="keywordtype">size_t</span> N, <span class="keywordtype">bool</span> RecordMatrix, <span class="keyword">typename</span> PMV, <span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span><span class="keyword">auto</span> lcs_unroll(<span class="keyword">const</span> PMV&amp; block, <span class="keyword">const</span> Range&lt;InputIt1&gt;&amp;, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2, <span class="keywordtype">size_t</span> score_cutoff = 0)</div>
+<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span><span class="keyword">template</span> &lt;<span class="keywordtype">size_t</span> N, <span class="keywordtype">bool</span> RecordMatrix, <span class="keyword">typename</span> PMV, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span><span class="keyword">auto</span> lcs_unroll(<span class="keyword">const</span> PMV&amp; block, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2, <span class="keywordtype">size_t</span> score_cutoff = 0)</div>
 <div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span>    -&gt; LCSseqResult&lt;RecordMatrix&gt;</div>
 <div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span>{</div>
 <div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>    <span class="keyword">static</span> <span class="keyword">constexpr</span> <span class="keywordtype">size_t</span> group_size = PMV::group_size;</div>
@@ -358,18 +358,18 @@ $(function(){initNavTree('LCSseq__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00265" name="l00265"></a><span class="lineno">  265</span>    <span class="keywordflow">return</span> res;</div>
 <div class="line"><a id="l00266" name="l00266"></a><span class="lineno">  266</span>}</div>
 <div class="line"><a id="l00267" name="l00267"></a><span class="lineno">  267</span></div>
-<div class="line"><a id="l00274" name="l00274"></a><span class="lineno">  274</span><span class="keyword">template</span> &lt;<span class="keywordtype">bool</span> RecordMatrix, <span class="keyword">typename</span> PMV, <span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l00275" name="l00275"></a><span class="lineno">  275</span><span class="keyword">auto</span> lcs_blockwise(<span class="keyword">const</span> PMV&amp; PM, <span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2,</div>
+<div class="line"><a id="l00274" name="l00274"></a><span class="lineno">  274</span><span class="keyword">template</span> &lt;<span class="keywordtype">bool</span> RecordMatrix, <span class="keyword">typename</span> PMV, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l00275" name="l00275"></a><span class="lineno">  275</span><span class="keyword">auto</span> lcs_blockwise(<span class="keyword">const</span> PMV&amp; PM, <span class="keywordtype">size_t</span> len1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2,</div>
 <div class="line"><a id="l00276" name="l00276"></a><span class="lineno">  276</span>                   <span class="keywordtype">size_t</span> score_cutoff = 0) -&gt; LCSseqResult&lt;RecordMatrix&gt;</div>
 <div class="line"><a id="l00277" name="l00277"></a><span class="lineno">  277</span>{</div>
-<div class="line"><a id="l00278" name="l00278"></a><span class="lineno">  278</span>    assert(score_cutoff &lt;= s1.size());</div>
+<div class="line"><a id="l00278" name="l00278"></a><span class="lineno">  278</span>    assert(score_cutoff &lt;= len1);</div>
 <div class="line"><a id="l00279" name="l00279"></a><span class="lineno">  279</span>    assert(score_cutoff &lt;= s2.size());</div>
 <div class="line"><a id="l00280" name="l00280"></a><span class="lineno">  280</span> </div>
 <div class="line"><a id="l00281" name="l00281"></a><span class="lineno">  281</span>    <span class="keywordtype">size_t</span> word_size = <span class="keyword">sizeof</span>(uint64_t) * 8;</div>
 <div class="line"><a id="l00282" name="l00282"></a><span class="lineno">  282</span>    <span class="keywordtype">size_t</span> words = PM.size();</div>
 <div class="line"><a id="l00283" name="l00283"></a><span class="lineno">  283</span>    std::vector&lt;uint64_t&gt; S(words, ~UINT64_C(0));</div>
 <div class="line"><a id="l00284" name="l00284"></a><span class="lineno">  284</span> </div>
-<div class="line"><a id="l00285" name="l00285"></a><span class="lineno">  285</span>    <span class="keywordtype">size_t</span> band_width_left = s1.size() - score_cutoff;</div>
+<div class="line"><a id="l00285" name="l00285"></a><span class="lineno">  285</span>    <span class="keywordtype">size_t</span> band_width_left = len1 - score_cutoff;</div>
 <div class="line"><a id="l00286" name="l00286"></a><span class="lineno">  286</span>    <span class="keywordtype">size_t</span> band_width_right = s2.size() - score_cutoff;</div>
 <div class="line"><a id="l00287" name="l00287"></a><span class="lineno">  287</span> </div>
 <div class="line"><a id="l00288" name="l00288"></a><span class="lineno">  288</span>    LCSseqResult&lt;RecordMatrix&gt; res;</div>
@@ -417,7 +417,7 @@ $(function(){initNavTree('LCSseq__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00330" name="l00330"></a><span class="lineno">  330</span> </div>
 <div class="line"><a id="l00331" name="l00331"></a><span class="lineno">  331</span>        <span class="keywordflow">if</span> (row &gt; band_width_right) first_block = (row - band_width_right) / word_size;</div>
 <div class="line"><a id="l00332" name="l00332"></a><span class="lineno">  332</span> </div>
-<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span>        <span class="keywordflow">if</span> (row + 2 + band_width_left &lt;= s1.size())</div>
+<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span>        <span class="keywordflow">if</span> (row + 2 + band_width_left &lt;= len1)</div>
 <div class="line"><a id="l00334" name="l00334"></a><span class="lineno">  334</span>            last_block = ceil_div(row + 2 + band_width_left, word_size);</div>
 <div class="line"><a id="l00335" name="l00335"></a><span class="lineno">  335</span> </div>
 <div class="line"><a id="l00336" name="l00336"></a><span class="lineno">  336</span>        iter_s2++;</div>
@@ -432,34 +432,34 @@ $(function(){initNavTree('LCSseq__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00345" name="l00345"></a><span class="lineno">  345</span>    <span class="keywordflow">return</span> res;</div>
 <div class="line"><a id="l00346" name="l00346"></a><span class="lineno">  346</span>}</div>
 <div class="line"><a id="l00347" name="l00347"></a><span class="lineno">  347</span> </div>
-<div class="line"><a id="l00348" name="l00348"></a><span class="lineno">  348</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> PMV, <span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span><span class="keywordtype">size_t</span> longest_common_subsequence(<span class="keyword">const</span> PMV&amp; PM, <span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2,</div>
+<div class="line"><a id="l00348" name="l00348"></a><span class="lineno">  348</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> PMV, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span><span class="keywordtype">size_t</span> longest_common_subsequence(<span class="keyword">const</span> PMV&amp; PM, <span class="keywordtype">size_t</span> len1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2,</div>
 <div class="line"><a id="l00350" name="l00350"></a><span class="lineno">  350</span>                                  <span class="keywordtype">size_t</span> score_cutoff)</div>
 <div class="line"><a id="l00351" name="l00351"></a><span class="lineno">  351</span>{</div>
-<div class="line"><a id="l00352" name="l00352"></a><span class="lineno">  352</span>    assert(score_cutoff &lt;= s1.size());</div>
+<div class="line"><a id="l00352" name="l00352"></a><span class="lineno">  352</span>    assert(score_cutoff &lt;= len1);</div>
 <div class="line"><a id="l00353" name="l00353"></a><span class="lineno">  353</span>    assert(score_cutoff &lt;= s2.size());</div>
 <div class="line"><a id="l00354" name="l00354"></a><span class="lineno">  354</span> </div>
 <div class="line"><a id="l00355" name="l00355"></a><span class="lineno">  355</span>    <span class="keywordtype">size_t</span> word_size = <span class="keyword">sizeof</span>(uint64_t) * 8;</div>
 <div class="line"><a id="l00356" name="l00356"></a><span class="lineno">  356</span>    <span class="keywordtype">size_t</span> words = PM.size();</div>
-<div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span>    <span class="keywordtype">size_t</span> band_width_left = s1.size() - score_cutoff;</div>
+<div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span>    <span class="keywordtype">size_t</span> band_width_left = len1 - score_cutoff;</div>
 <div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>    <span class="keywordtype">size_t</span> band_width_right = s2.size() - score_cutoff;</div>
 <div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span>    <span class="keywordtype">size_t</span> full_band = band_width_left + 1 + band_width_right;</div>
 <div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span>    <span class="keywordtype">size_t</span> full_band_words = std::min(words, full_band / word_size + 2);</div>
 <div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span> </div>
-<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>    <span class="keywordflow">if</span> (full_band_words &lt; words) <span class="keywordflow">return</span> lcs_blockwise&lt;false&gt;(PM, s1, s2, score_cutoff).sim;</div>
+<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>    <span class="keywordflow">if</span> (full_band_words &lt; words) <span class="keywordflow">return</span> lcs_blockwise&lt;false&gt;(PM, len1, s2, score_cutoff).sim;</div>
 <div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span> </div>
-<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>    <span class="keyword">auto</span> nr = ceil_div(s1.size(), 64);</div>
+<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>    <span class="keyword">auto</span> nr = ceil_div(len1, 64);</div>
 <div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span>    <span class="keywordflow">switch</span> (nr) {</div>
 <div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>    <span class="keywordflow">case</span> 0: <span class="keywordflow">return</span> 0;</div>
-<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>    <span class="keywordflow">case</span> 1: <span class="keywordflow">return</span> lcs_unroll&lt;1, false&gt;(PM, s1, s2, score_cutoff).sim;</div>
-<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>    <span class="keywordflow">case</span> 2: <span class="keywordflow">return</span> lcs_unroll&lt;2, false&gt;(PM, s1, s2, score_cutoff).sim;</div>
-<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>    <span class="keywordflow">case</span> 3: <span class="keywordflow">return</span> lcs_unroll&lt;3, false&gt;(PM, s1, s2, score_cutoff).sim;</div>
-<div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span>    <span class="keywordflow">case</span> 4: <span class="keywordflow">return</span> lcs_unroll&lt;4, false&gt;(PM, s1, s2, score_cutoff).sim;</div>
-<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>    <span class="keywordflow">case</span> 5: <span class="keywordflow">return</span> lcs_unroll&lt;5, false&gt;(PM, s1, s2, score_cutoff).sim;</div>
-<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>    <span class="keywordflow">case</span> 6: <span class="keywordflow">return</span> lcs_unroll&lt;6, false&gt;(PM, s1, s2, score_cutoff).sim;</div>
-<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>    <span class="keywordflow">case</span> 7: <span class="keywordflow">return</span> lcs_unroll&lt;7, false&gt;(PM, s1, s2, score_cutoff).sim;</div>
-<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>    <span class="keywordflow">case</span> 8: <span class="keywordflow">return</span> lcs_unroll&lt;8, false&gt;(PM, s1, s2, score_cutoff).sim;</div>
-<div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span>    <span class="keywordflow">default</span>: <span class="keywordflow">return</span> lcs_blockwise&lt;false&gt;(PM, s1, s2, score_cutoff).sim;</div>
+<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>    <span class="keywordflow">case</span> 1: <span class="keywordflow">return</span> lcs_unroll&lt;1, false&gt;(PM, s2, score_cutoff).sim;</div>
+<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>    <span class="keywordflow">case</span> 2: <span class="keywordflow">return</span> lcs_unroll&lt;2, false&gt;(PM, s2, score_cutoff).sim;</div>
+<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>    <span class="keywordflow">case</span> 3: <span class="keywordflow">return</span> lcs_unroll&lt;3, false&gt;(PM, s2, score_cutoff).sim;</div>
+<div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span>    <span class="keywordflow">case</span> 4: <span class="keywordflow">return</span> lcs_unroll&lt;4, false&gt;(PM, s2, score_cutoff).sim;</div>
+<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>    <span class="keywordflow">case</span> 5: <span class="keywordflow">return</span> lcs_unroll&lt;5, false&gt;(PM, s2, score_cutoff).sim;</div>
+<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>    <span class="keywordflow">case</span> 6: <span class="keywordflow">return</span> lcs_unroll&lt;6, false&gt;(PM, s2, score_cutoff).sim;</div>
+<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>    <span class="keywordflow">case</span> 7: <span class="keywordflow">return</span> lcs_unroll&lt;7, false&gt;(PM, s2, score_cutoff).sim;</div>
+<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>    <span class="keywordflow">case</span> 8: <span class="keywordflow">return</span> lcs_unroll&lt;8, false&gt;(PM, s2, score_cutoff).sim;</div>
+<div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span>    <span class="keywordflow">default</span>: <span class="keywordflow">return</span> lcs_blockwise&lt;false&gt;(PM, len1, s2, score_cutoff).sim;</div>
 <div class="line"><a id="l00376" name="l00376"></a><span class="lineno">  376</span>    }</div>
 <div class="line"><a id="l00377" name="l00377"></a><span class="lineno">  377</span>}</div>
 <div class="line"><a id="l00378" name="l00378"></a><span class="lineno">  378</span> </div>
@@ -467,9 +467,9 @@ $(function(){initNavTree('LCSseq__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00380" name="l00380"></a><span class="lineno">  380</span><span class="keywordtype">size_t</span> longest_common_subsequence(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2, <span class="keywordtype">size_t</span> score_cutoff)</div>
 <div class="line"><a id="l00381" name="l00381"></a><span class="lineno">  381</span>{</div>
 <div class="line"><a id="l00382" name="l00382"></a><span class="lineno">  382</span>    <span class="keywordflow">if</span> (s1.empty()) <span class="keywordflow">return</span> 0;</div>
-<div class="line"><a id="l00383" name="l00383"></a><span class="lineno">  383</span>    <span class="keywordflow">if</span> (s1.size() &lt;= 64) <span class="keywordflow">return</span> longest_common_subsequence(PatternMatchVector(s1), s1, s2, score_cutoff);</div>
+<div class="line"><a id="l00383" name="l00383"></a><span class="lineno">  383</span>    <span class="keywordflow">if</span> (s1.size() &lt;= 64) <span class="keywordflow">return</span> longest_common_subsequence(PatternMatchVector(s1), s1.size(), s2, score_cutoff);</div>
 <div class="line"><a id="l00384" name="l00384"></a><span class="lineno">  384</span> </div>
-<div class="line"><a id="l00385" name="l00385"></a><span class="lineno">  385</span>    <span class="keywordflow">return</span> longest_common_subsequence(BlockPatternMatchVector(s1), s1, s2, score_cutoff);</div>
+<div class="line"><a id="l00385" name="l00385"></a><span class="lineno">  385</span>    <span class="keywordflow">return</span> longest_common_subsequence(BlockPatternMatchVector(s1), s1.size(), s2, score_cutoff);</div>
 <div class="line"><a id="l00386" name="l00386"></a><span class="lineno">  386</span>}</div>
 <div class="line"><a id="l00387" name="l00387"></a><span class="lineno">  387</span></div>
 <div class="line"><a id="l00399" name="l00399"></a><span class="lineno">  399</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
@@ -632,7 +632,7 @@ $(function(){initNavTree('LCSseq__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00576" name="l00576"></a><span class="lineno">  576</span>    <span class="keywordflow">if</span> (max_misses &lt; abs_diff(len1, len2)) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><a id="l00577" name="l00577"></a><span class="lineno">  577</span> </div>
 <div class="line"><a id="l00578" name="l00578"></a><span class="lineno">  578</span>    <span class="comment">// do this first, since we can not remove any affix in encoded form</span></div>
-<div class="line"><a id="l00579" name="l00579"></a><span class="lineno">  579</span>    <span class="keywordflow">if</span> (max_misses &gt;= 5) <span class="keywordflow">return</span> longest_common_subsequence(block, s1, s2, score_cutoff);</div>
+<div class="line"><a id="l00579" name="l00579"></a><span class="lineno">  579</span>    <span class="keywordflow">if</span> (max_misses &gt;= 5) <span class="keywordflow">return</span> longest_common_subsequence(block, s1.size(), s2, score_cutoff);</div>
 <div class="line"><a id="l00580" name="l00580"></a><span class="lineno">  580</span> </div>
 <div class="line"><a id="l00581" name="l00581"></a><span class="lineno">  581</span>    <span class="comment">/* common affix does not effect Levenshtein distance */</span></div>
 <div class="line"><a id="l00582" name="l00582"></a><span class="lineno">  582</span>    StringAffix affix = remove_common_affix(s1, s2);</div>
@@ -754,15 +754,15 @@ $(function(){initNavTree('LCSseq__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00701" name="l00701"></a><span class="lineno">  701</span>        res.sim = 0;</div>
 <div class="line"><a id="l00702" name="l00702"></a><span class="lineno">  702</span>        <span class="keywordflow">return</span> res;</div>
 <div class="line"><a id="l00703" name="l00703"></a><span class="lineno">  703</span>    }</div>
-<div class="line"><a id="l00704" name="l00704"></a><span class="lineno">  704</span>    <span class="keywordflow">case</span> 1: <span class="keywordflow">return</span> lcs_unroll&lt;1, true&gt;(PatternMatchVector(s1), s1, s2);</div>
-<div class="line"><a id="l00705" name="l00705"></a><span class="lineno">  705</span>    <span class="keywordflow">case</span> 2: <span class="keywordflow">return</span> lcs_unroll&lt;2, true&gt;(BlockPatternMatchVector(s1), s1, s2);</div>
-<div class="line"><a id="l00706" name="l00706"></a><span class="lineno">  706</span>    <span class="keywordflow">case</span> 3: <span class="keywordflow">return</span> lcs_unroll&lt;3, true&gt;(BlockPatternMatchVector(s1), s1, s2);</div>
-<div class="line"><a id="l00707" name="l00707"></a><span class="lineno">  707</span>    <span class="keywordflow">case</span> 4: <span class="keywordflow">return</span> lcs_unroll&lt;4, true&gt;(BlockPatternMatchVector(s1), s1, s2);</div>
-<div class="line"><a id="l00708" name="l00708"></a><span class="lineno">  708</span>    <span class="keywordflow">case</span> 5: <span class="keywordflow">return</span> lcs_unroll&lt;5, true&gt;(BlockPatternMatchVector(s1), s1, s2);</div>
-<div class="line"><a id="l00709" name="l00709"></a><span class="lineno">  709</span>    <span class="keywordflow">case</span> 6: <span class="keywordflow">return</span> lcs_unroll&lt;6, true&gt;(BlockPatternMatchVector(s1), s1, s2);</div>
-<div class="line"><a id="l00710" name="l00710"></a><span class="lineno">  710</span>    <span class="keywordflow">case</span> 7: <span class="keywordflow">return</span> lcs_unroll&lt;7, true&gt;(BlockPatternMatchVector(s1), s1, s2);</div>
-<div class="line"><a id="l00711" name="l00711"></a><span class="lineno">  711</span>    <span class="keywordflow">case</span> 8: <span class="keywordflow">return</span> lcs_unroll&lt;8, true&gt;(BlockPatternMatchVector(s1), s1, s2);</div>
-<div class="line"><a id="l00712" name="l00712"></a><span class="lineno">  712</span>    <span class="keywordflow">default</span>: <span class="keywordflow">return</span> lcs_blockwise&lt;true&gt;(BlockPatternMatchVector(s1), s1, s2);</div>
+<div class="line"><a id="l00704" name="l00704"></a><span class="lineno">  704</span>    <span class="keywordflow">case</span> 1: <span class="keywordflow">return</span> lcs_unroll&lt;1, true&gt;(PatternMatchVector(s1), s2);</div>
+<div class="line"><a id="l00705" name="l00705"></a><span class="lineno">  705</span>    <span class="keywordflow">case</span> 2: <span class="keywordflow">return</span> lcs_unroll&lt;2, true&gt;(BlockPatternMatchVector(s1), s2);</div>
+<div class="line"><a id="l00706" name="l00706"></a><span class="lineno">  706</span>    <span class="keywordflow">case</span> 3: <span class="keywordflow">return</span> lcs_unroll&lt;3, true&gt;(BlockPatternMatchVector(s1), s2);</div>
+<div class="line"><a id="l00707" name="l00707"></a><span class="lineno">  707</span>    <span class="keywordflow">case</span> 4: <span class="keywordflow">return</span> lcs_unroll&lt;4, true&gt;(BlockPatternMatchVector(s1), s2);</div>
+<div class="line"><a id="l00708" name="l00708"></a><span class="lineno">  708</span>    <span class="keywordflow">case</span> 5: <span class="keywordflow">return</span> lcs_unroll&lt;5, true&gt;(BlockPatternMatchVector(s1), s2);</div>
+<div class="line"><a id="l00709" name="l00709"></a><span class="lineno">  709</span>    <span class="keywordflow">case</span> 6: <span class="keywordflow">return</span> lcs_unroll&lt;6, true&gt;(BlockPatternMatchVector(s1), s2);</div>
+<div class="line"><a id="l00710" name="l00710"></a><span class="lineno">  710</span>    <span class="keywordflow">case</span> 7: <span class="keywordflow">return</span> lcs_unroll&lt;7, true&gt;(BlockPatternMatchVector(s1), s2);</div>
+<div class="line"><a id="l00711" name="l00711"></a><span class="lineno">  711</span>    <span class="keywordflow">case</span> 8: <span class="keywordflow">return</span> lcs_unroll&lt;8, true&gt;(BlockPatternMatchVector(s1), s2);</div>
+<div class="line"><a id="l00712" name="l00712"></a><span class="lineno">  712</span>    <span class="keywordflow">default</span>: <span class="keywordflow">return</span> lcs_blockwise&lt;true&gt;(BlockPatternMatchVector(s1), s1.size(), s2);</div>
 <div class="line"><a id="l00713" name="l00713"></a><span class="lineno">  713</span>    }</div>
 <div class="line"><a id="l00714" name="l00714"></a><span class="lineno">  714</span>}</div>
 <div class="line"><a id="l00715" name="l00715"></a><span class="lineno">  715</span> </div>
@@ -781,7 +781,7 @@ $(function(){initNavTree('LCSseq__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00728" name="l00728"></a><span class="lineno">  728</span>    <span class="keywordtype">size_t</span> words = ceil_div(s1.size(), 64);</div>
 <div class="line"><a id="l00729" name="l00729"></a><span class="lineno">  729</span>    <span class="keywordflow">if</span> (cutoff == 0 || band_width / 64 + 2 &gt;= words) <span class="keywordflow">return</span> lcs_matrix(s1, s2);</div>
 <div class="line"><a id="l00730" name="l00730"></a><span class="lineno">  730</span> </div>
-<div class="line"><a id="l00731" name="l00731"></a><span class="lineno">  731</span>    <span class="keywordflow">return</span> lcs_blockwise&lt;true&gt;(BlockPatternMatchVector(s1), s1, s2, cutoff);</div>
+<div class="line"><a id="l00731" name="l00731"></a><span class="lineno">  731</span>    <span class="keywordflow">return</span> lcs_blockwise&lt;true&gt;(BlockPatternMatchVector(s1), s1.size(), s2, cutoff);</div>
 <div class="line"><a id="l00732" name="l00732"></a><span class="lineno">  732</span>}</div>
 <div class="line"><a id="l00733" name="l00733"></a><span class="lineno">  733</span> </div>
 <div class="line"><a id="l00734" name="l00734"></a><span class="lineno">  734</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
