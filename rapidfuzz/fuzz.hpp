@@ -90,7 +90,8 @@ public:
     template <typename Sentence2>
     void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
     {
-        scorer.normalized_similarity(scores, score_count, s2, detail::cutoff_percent_to_norm_sim(score_cutoff));
+        scorer.normalized_similarity(scores, score_count, s2,
+                                     detail::cutoff_percent_to_norm_sim(score_cutoff));
 
         for (size_t i = 0; i < input_count; ++i)
             scores[i] = fuzz_detail::ratio_from_norm_sim(scores[i], score_cutoff);

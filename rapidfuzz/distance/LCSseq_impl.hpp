@@ -732,8 +732,7 @@ LCSseqResult<true> lcs_matrix_banded(const Range<InputIt1>& s1, const Range<Inpu
 }
 
 template <typename InputIt1, typename InputIt2>
-std::vector<size_t> lcs_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max,
-                            size_t stop_row)
+std::vector<size_t> lcs_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max, size_t stop_row)
 {
     assert(stop_row < s2.size());
 
@@ -767,8 +766,7 @@ std::vector<size_t> lcs_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2
 
         if (row > band_width_right) first_block = (row - band_width_right) / word_size;
 
-        if (row + 2 + band_width_left <= len1)
-            last_block = ceil_div(row + 2 + band_width_left, word_size);
+        if (row + 2 + band_width_left <= len1) last_block = ceil_div(row + 2 + band_width_left, word_size);
 
         iter_s2++;
     }
@@ -886,11 +884,10 @@ void lcs_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<InputIt2> 
 
         if (editops.size() == 0) editops.resize(left_dist + right_dist);
 
-        lcs_align_hirschberg(editops, s1.subseq(0, hpos.s1_mid), s2.subseq(0, hpos.s2_mid), src_pos,
-                             dest_pos, editop_pos, left_dist);
-        lcs_align_hirschberg(editops, s1.subseq(hpos.s1_mid), s2.subseq(hpos.s2_mid),
-                             src_pos + hpos.s1_mid, dest_pos + hpos.s2_mid, editop_pos + left_dist,
-                             right_dist);
+        lcs_align_hirschberg(editops, s1.subseq(0, hpos.s1_mid), s2.subseq(0, hpos.s2_mid), src_pos, dest_pos,
+                             editop_pos, left_dist);
+        lcs_align_hirschberg(editops, s1.subseq(hpos.s1_mid), s2.subseq(hpos.s2_mid), src_pos + hpos.s1_mid,
+                             dest_pos + hpos.s2_mid, editop_pos + left_dist, right_dist);
     }
 }
 

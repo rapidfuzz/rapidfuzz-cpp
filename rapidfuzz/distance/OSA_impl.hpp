@@ -386,9 +386,9 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
                 size_t chars_in_block = (last_block + 1 == words) ? ((s1.size() - 1) % word_size + 1) : 64;
                 scores[last_block] = scores[last_block - 1] + chars_in_block -
                                      opt_static_cast<size_t>(HP_carry) + opt_static_cast<size_t>(HN_carry);
-                scores[last_block] = static_cast<size_t>(
-                    static_cast<ptrdiff_t>(scores[last_block]) +
-                    advance_block(last_block, PM.get(last_block, *iter_s2)));
+                scores[last_block] =
+                    static_cast<size_t>(static_cast<ptrdiff_t>(scores[last_block]) +
+                                        advance_block(last_block, PM.get(last_block, *iter_s2)));
             }
         }
 

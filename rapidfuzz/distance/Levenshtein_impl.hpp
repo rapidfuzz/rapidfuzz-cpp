@@ -92,8 +92,9 @@ static inline size_t levenshtein_no_replace_lcs_cutoff(size_t len1, size_t len2,
 {
     size_t max_dist = len1 * weights.delete_cost + len2 * weights.insert_cost;
     /* dist = max_dist - lcs * (insert_cost + delete_cost) <= score_cutoff */
-    return (max_dist > score_cutoff) ? ceil_div(max_dist - score_cutoff, weights.insert_cost + weights.delete_cost)
-                                     : 0;
+    return (max_dist > score_cutoff)
+               ? ceil_div(max_dist - score_cutoff, weights.insert_cost + weights.delete_cost)
+               : 0;
 }
 
 static inline size_t levenshtein_no_replace_dist(size_t len1, size_t len2, size_t lcs_sim,

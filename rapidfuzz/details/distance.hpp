@@ -180,9 +180,8 @@ protected:
         ResType cutoff_similarity = (maximum >= score_cutoff)
                                         ? cutoff_dist_to_sim<ResType>(maximum, score_cutoff)
                                         : static_cast<ResType>(WorstSimilarity);
-        ResType hint_similarity = (maximum >= score_hint)
-                                      ? cutoff_dist_to_sim<ResType>(maximum, score_hint)
-                                      : static_cast<ResType>(WorstSimilarity);
+        ResType hint_similarity = (maximum >= score_hint) ? cutoff_dist_to_sim<ResType>(maximum, score_hint)
+                                                          : static_cast<ResType>(WorstSimilarity);
         ResType sim = T::_similarity(s1, s2, std::forward<Args>(args)..., cutoff_similarity, hint_similarity);
         ResType dist = maximum - sim;
         return _apply_distance_score_cutoff(dist, score_cutoff);

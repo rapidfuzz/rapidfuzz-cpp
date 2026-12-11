@@ -813,10 +813,9 @@ double token_ratio(const std::vector<CharT1>& s1_sorted,
     double result = 0;
     auto s2_sorted = tokens_b.join();
     if (s1_sorted.size() < 65) {
-        double norm_sim =
-            detail::indel_normalized_similarity(blockmap_s1_sorted, detail::make_range(s1_sorted),
-                                                detail::make_range(s2_sorted),
-                                                detail::cutoff_percent_to_norm_sim(score_cutoff));
+        double norm_sim = detail::indel_normalized_similarity(
+            blockmap_s1_sorted, detail::make_range(s1_sorted), detail::make_range(s2_sorted),
+            detail::cutoff_percent_to_norm_sim(score_cutoff));
         result = fuzz_detail::ratio_from_norm_sim(norm_sim, score_cutoff);
     }
     else {

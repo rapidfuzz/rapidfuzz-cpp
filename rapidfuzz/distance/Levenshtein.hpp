@@ -342,7 +342,8 @@ public:
         : input_count(count), PM(find_block_count(count) * 64), weights(aWeights)
     {
         str_lens.resize(result_count());
-        bool uniform = weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
+        bool uniform =
+            weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
         bool no_replace = weights.replace_cost >= weights.insert_cost + weights.delete_cost;
         if (!uniform && !no_replace) throw std::invalid_argument("unsupported weights");
     }
@@ -505,7 +506,8 @@ private:
 
         /* no substitutions are performed -> only the LCS is relevant */
         if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
-            size_t lcs_cutoff = detail::levenshtein_no_replace_lcs_cutoff(s1.size(), s2.size(), weights, score_cutoff);
+            size_t lcs_cutoff =
+                detail::levenshtein_no_replace_lcs_cutoff(s1.size(), s2.size(), weights, score_cutoff);
             size_t lcs_sim = detail::lcs_seq_similarity(PM, detail::make_range(s1), s2, lcs_cutoff);
             return detail::levenshtein_no_replace_dist(s1.size(), s2.size(), lcs_sim, weights, score_cutoff);
         }

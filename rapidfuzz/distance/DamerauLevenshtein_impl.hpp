@@ -400,8 +400,7 @@ void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2>
     for (size_t q = v2 + 1; q < v1; ++q)
         ops.push_back({EditType::Insert, src_pos + u2, dest_pos + q});
 
-    damerau_levenshtein_trace(ops, s1.subseq(u2 + 1), s2.subseq(v1 + 1), src_pos + u2 + 1,
-                              dest_pos + v1 + 1);
+    damerau_levenshtein_trace(ops, s1.subseq(u2 + 1), s2.subseq(v1 + 1), src_pos + u2 + 1, dest_pos + v1 + 1);
 }
 
 template <typename InputIt1, typename InputIt2>

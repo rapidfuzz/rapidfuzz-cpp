@@ -105,8 +105,8 @@ static inline T cutoff_percent_to_dist(T maximum, double percent_cutoff)
 
 /* upper bound (distance) -> lower bound (similarity) */
 template <typename T>
-static inline rapidfuzz::rf_enable_if_t<std::is_floating_point<T>::value, T>
-cutoff_dist_to_sim(T maximum, T dist_cutoff)
+static inline rapidfuzz::rf_enable_if_t<std::is_floating_point<T>::value, T> cutoff_dist_to_sim(T maximum,
+                                                                                                T dist_cutoff)
 {
     return std::max(static_cast<T>(0), static_cast<T>(maximum - cutoff_step_up(dist_cutoff)));
 }

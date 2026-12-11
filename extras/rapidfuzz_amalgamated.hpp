@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-11 06:42:19.985660
+//  Generated: 2026-12-11 22:30:07.317047
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -422,12 +422,19 @@ private:
 #include <cstddef>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <ostream>
 #include <stdexcept>
 #include <stdint.h>
 #include <sys/types.h>
+#include <type_traits>
 #include <utility>
 #include <vector>
+#if defined(__has_include)
+#    if __has_include(<version>)
+#        include <version>
+#    endif
+#endif
 
 #include <algorithm>
 
@@ -474,6 +481,22 @@ private:
 #    define RAPIDFUZZ_FORCE_INLINE_CALLS [[msvc::forceinline_calls]]
 #else
 #    define RAPIDFUZZ_FORCE_INLINE_CALLS
+#endif
+
+/* Keeps rarely used code out of line, so the compiler does not add code for it in front of the common case.
+ * Place it in front of the return type */
+#if defined(_MSC_VER) && !defined(__clang__)
+#    define RAPIDFUZZ_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__) || defined(__clang__)
+#    define RAPIDFUZZ_NOINLINE __attribute__((noinline))
+#else
+#    define RAPIDFUZZ_NOINLINE
+#endif
+
+/* little endian is assumed, since the compilers that do not define __BYTE_ORDER__ (e.g. MSVC) only target
+ * little endian */
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#    define RAPIDFUZZ_BIG_ENDIAN
 #endif
 
 #include <stddef.h>
@@ -1220,6 +1243,35 @@ static inline void assume(bool b)
 #endif
 }
 
+/* backport of std::void_t from C++17 */
+template <typename...>
+struct make_void {
+    using type = void;
+};
+
+template <typename T>
+using remove_cvref_t = typename std::remove_cv<typename std::remove_reference<T>::type>::type;
+
+template <typename T>
+using container_data_t = decltype(std::declval<T&>().data());
+
+template <typename T, typename = void>
+struct has_contiguous_data : std::false_type {};
+
+/*
+ * Containers with contiguous storage (std::string, std::vector, std::array, std::string_view, ...) are
+ * converted to pointers, since algorithms can compare multiple characters at once for pointers.
+ */
+template <typename T>
+using is_pointer_to_value_t = std::integral_constant<
+    bool, std::is_pointer<container_data_t<T>>::value &&
+              std::is_same<remove_cvref_t<typename std::remove_pointer<container_data_t<T>>::type>,
+                           remove_cvref_t<typename T::value_type>>::value>;
+
+template <typename T>
+struct has_contiguous_data<T, typename make_void<container_data_t<T>, decltype(std::declval<T&>().size()),
+                                                 typename T::value_type>::type> : is_pointer_to_value_t<T> {};
+
 namespace to_begin_detail {
 using std::begin;
 
@@ -1230,9 +1282,14 @@ CharT* to_begin(CharT* s)
 }
 
 template <typename T>
-auto to_begin(T& x) -> decltype(begin(x))
+auto to_begin(T& x) -> rapidfuzz::rf_enable_if_t<has_contiguous_data<T>::value, decltype(x.data())>
 {
+    return x.data();
+}
 
+template <typename T>
+auto to_begin(T& x) -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value, decltype(begin(x))>
+{
     return begin(x);
 }
 } // namespace to_begin_detail
@@ -1253,7 +1310,13 @@ CharT* to_end(CharT* s)
 }
 
 template <typename T>
-auto to_end(T& x) -> decltype(end(x))
+auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<has_contiguous_data<T>::value, decltype(x.data())>
+{
+    return x.data() + static_cast<ptrdiff_t>(x.size());
+}
+
+template <typename T>
+auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value, decltype(end(x))>
 {
     return end(x);
 }
@@ -1381,6 +1444,17 @@ auto make_range(Iter first, Iter last) -> Range<Iter>
 {
     return Range<Iter>(first, last);
 }
+
+#if defined(__cpp_lib_concepts) && defined(__cpp_concepts)
+/* iterators into contiguous storage (e.g. of std::vector or std::string) are converted to pointers */
+template <std::contiguous_iterator Iter>
+    requires(!std::is_pointer_v<Iter>)
+auto make_range(Iter first, Iter last)
+{
+    auto first_ptr = std::to_address(first);
+    return Range<decltype(first_ptr)>(first_ptr, first_ptr + (last - first));
+}
+#endif
 
 template <typename T>
 auto make_range(T& x) -> Range<decltype(to_begin(x))>
@@ -1718,6 +1792,42 @@ static inline unsigned int countr_zero(uint8_t x)
     return countr_zero(static_cast<uint32_t>(x));
 }
 
+#if defined(_MSC_VER) && !defined(__clang__)
+static inline unsigned int countl_zero(uint32_t x)
+{
+    unsigned long index = 0;
+    _BitScanReverse(&index, x);
+    return 31 - index;
+}
+
+#    if defined(_M_ARM) || defined(_M_X64)
+static inline unsigned int countl_zero(uint64_t x)
+{
+    unsigned long index = 0;
+    _BitScanReverse64(&index, x);
+    return 63 - index;
+}
+#    else
+static inline unsigned int countl_zero(uint64_t x)
+{
+    uint32_t msh = (uint32_t)(x >> 32);
+    uint32_t lsh = (uint32_t)(x & 0xFFFFFFFF);
+    if (msh != 0) return countl_zero(msh);
+    return 32 + countl_zero(lsh);
+}
+#    endif
+#else /*  gcc / clang */
+static inline unsigned int countl_zero(uint32_t x)
+{
+    return static_cast<unsigned int>(__builtin_clz(x));
+}
+
+static inline unsigned int countl_zero(uint64_t x)
+{
+    return static_cast<unsigned int>(__builtin_clzll(x));
+}
+#endif
+
 template <typename T, T N, T Pos = 0, bool IsEmpty = (N == 0)>
 struct UnrollImpl;
 
@@ -1900,186 +2010,9 @@ static inline void rf_aligned_free(void* ptr)
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <cstring>
 #include <iterator>
-
-namespace rapidfuzz {
-namespace detail {
-
-template <typename InputIt1, typename InputIt2>
-DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceView<InputIt1> a,
-                                                              SplittedSentenceView<InputIt2> b)
-{
-    a.dedupe();
-    b.dedupe();
-
-    RangeVec<InputIt1> intersection;
-    RangeVec<InputIt1> difference_ab;
-    RangeVec<InputIt2> difference_ba = b.words();
-
-    for (const auto& current_a : a.words()) {
-        auto element_b = std::find(difference_ba.begin(), difference_ba.end(), current_a);
-
-        if (element_b != difference_ba.end()) {
-            difference_ba.erase(element_b);
-            intersection.push_back(current_a);
-        }
-        else {
-            difference_ab.push_back(current_a);
-        }
-    }
-
-    return {difference_ab, difference_ba, intersection};
-}
-
-template <class InputIt1, class InputIt2>
-std::pair<InputIt1, InputIt2> rf_mismatch(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
-{
-    while (first1 != last1 && first2 != last2 && *first1 == *first2)
-        ++first1, ++first2;
-
-    return std::make_pair(first1, first2);
-}
-
-/**
- * Removes common prefix of two string views
- */
-template <typename InputIt1, typename InputIt2>
-size_t remove_common_prefix(Range<InputIt1>& s1, Range<InputIt2>& s2)
-{
-    auto first1 = std::begin(s1);
-    size_t prefix = static_cast<size_t>(
-        std::distance(first1, rf_mismatch(first1, std::end(s1), std::begin(s2), std::end(s2)).first));
-    s1.remove_prefix(prefix);
-    s2.remove_prefix(prefix);
-    return prefix;
-}
-
-/**
- * Removes common suffix of two string views
- */
-template <typename InputIt1, typename InputIt2>
-size_t remove_common_suffix(Range<InputIt1>& s1, Range<InputIt2>& s2)
-{
-    auto rfirst1 = s1.rbegin();
-    size_t suffix = static_cast<size_t>(
-        std::distance(rfirst1, rf_mismatch(rfirst1, s1.rend(), s2.rbegin(), s2.rend()).first));
-    s1.remove_suffix(suffix);
-    s2.remove_suffix(suffix);
-    return suffix;
-}
-
-/**
- * Removes common affix of two string views
- */
-template <typename InputIt1, typename InputIt2>
-StringAffix remove_common_affix(Range<InputIt1>& s1, Range<InputIt2>& s2)
-{
-    return StringAffix{remove_common_prefix(s1, s2), remove_common_suffix(s1, s2)};
-}
-
-template <typename, typename = void>
-struct is_space_dispatch_tag : std::integral_constant<int, 0> {};
-
-template <typename CharT>
-struct is_space_dispatch_tag<CharT, typename std::enable_if<sizeof(CharT) == 1>::type>
-    : std::integral_constant<int, 1> {};
-
-/*
- * Implementation of is_space for char types that are at least 2 Byte in size
- */
-template <typename CharT>
-bool is_space_impl(const CharT ch, std::integral_constant<int, 0>)
-{
-    switch (ch) {
-    case 0x0009:
-    case 0x000A:
-    case 0x000B:
-    case 0x000C:
-    case 0x000D:
-    case 0x001C:
-    case 0x001D:
-    case 0x001E:
-    case 0x001F:
-    case 0x0020:
-    case 0x0085:
-    case 0x00A0:
-    case 0x1680:
-    case 0x2000:
-    case 0x2001:
-    case 0x2002:
-    case 0x2003:
-    case 0x2004:
-    case 0x2005:
-    case 0x2006:
-    case 0x2007:
-    case 0x2008:
-    case 0x2009:
-    case 0x200A:
-    case 0x2028:
-    case 0x2029:
-    case 0x202F:
-    case 0x205F:
-    case 0x3000: return true;
-    }
-    return false;
-}
-
-/*
- * Implementation of is_space for char types that are 1 Byte in size
- */
-template <typename CharT>
-bool is_space_impl(const CharT ch, std::integral_constant<int, 1>)
-{
-    switch (ch) {
-    case 0x0009:
-    case 0x000A:
-    case 0x000B:
-    case 0x000C:
-    case 0x000D:
-    case 0x001C:
-    case 0x001D:
-    case 0x001E:
-    case 0x001F:
-    case 0x0020: return true;
-    }
-    return false;
-}
-
-/*
- * checks whether unicode characters have the bidirectional
- * type 'WS', 'B' or 'S' or the category 'Zs'
- */
-template <typename CharT>
-bool is_space(const CharT ch)
-{
-    return is_space_impl(ch, is_space_dispatch_tag<CharT>{});
-}
-
-template <typename InputIt, typename CharT>
-SplittedSentenceView<InputIt> sorted_split(InputIt first, InputIt last)
-{
-    RangeVec<InputIt> splitted;
-    auto second = first;
-
-    for (; first != last; first = second + 1) {
-        second = std::find_if(first, last, is_space<CharT>);
-
-        if (first != second) {
-            splitted.emplace_back(first, second);
-        }
-
-        if (second == last) break;
-    }
-
-    std::sort(splitted.begin(), splitted.end());
-
-    return SplittedSentenceView<InputIt>(splitted);
-}
-
-} // namespace detail
-} // namespace rapidfuzz
-
-#include <cmath>
 
 /* RAPIDFUZZ_LTO_HACK is used to differentiate functions between different
  * translation units to avoid warnings when using lto */
@@ -2738,6 +2671,43 @@ static inline native_simd<uint64_t> sllv(const native_simd<uint64_t>& a,
 {
     return _mm256_sllv_epi64(a, count);
 }
+
+/* Result of comparing two native_simd<uint8_t> as bitmask */
+class lane_bits {
+public:
+    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
+    {
+        bits = static_cast<uint32_t>(_mm256_movemask_epi8(a));
+    }
+
+    lane_bits operator~() const noexcept
+    {
+        return lane_bits(~bits);
+    }
+
+    bool any() const noexcept
+    {
+        return bits != 0;
+    }
+
+    /* index of the first set lane, the mask must not be empty */
+    size_t first_set() const noexcept
+    {
+        return countr_zero(bits);
+    }
+
+    /* index of the last set lane, the mask must not be empty */
+    size_t last_set() const noexcept
+    {
+        return 31 - countl_zero(bits);
+    }
+
+private:
+    explicit lane_bits(uint32_t b) noexcept : bits(b)
+    {}
+
+    uint32_t bits;
+};
 
 } // namespace simd_avx2
 } // namespace detail
@@ -3516,6 +3486,43 @@ static inline native_simd<T> operator<(const native_simd<T>& a, const native_sim
     return b > a;
 }
 
+/* Result of comparing two native_simd<uint8_t> as bitmask */
+class lane_bits {
+public:
+    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
+    {
+        bits = static_cast<uint16_t>(_mm_movemask_epi8(a));
+    }
+
+    lane_bits operator~() const noexcept
+    {
+        return lane_bits(~bits);
+    }
+
+    bool any() const noexcept
+    {
+        return bits != 0;
+    }
+
+    /* index of the first set lane, the mask must not be empty */
+    size_t first_set() const noexcept
+    {
+        return countr_zero(bits);
+    }
+
+    /* index of the last set lane, the mask must not be empty */
+    size_t last_set() const noexcept
+    {
+        return 31 - countl_zero(static_cast<uint32_t>(bits));
+    }
+
+private:
+    explicit lane_bits(uint16_t b) noexcept : bits(b)
+    {}
+
+    uint16_t bits;
+};
+
 } // namespace simd_sse2
 } // namespace detail
 } // namespace rapidfuzz
@@ -4121,12 +4128,420 @@ static inline native_simd<uint64_t> sllv(const native_simd<uint64_t>& a,
     return vreinterpretq_u8_u64(vshlq_u64(vreinterpretq_u64_u8(a), vreinterpretq_s64_u8(count)));
 }
 
+/* Result of comparing two native_simd<uint8_t> as bitmask */
+class lane_bits {
+public:
+    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
+    {
+        /* narrowing shift keeps a nibble per lane of a comparison result */
+        bits = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(a.vec), 4)), 0);
+    }
+
+    lane_bits operator~() const noexcept
+    {
+        return lane_bits(~bits);
+    }
+
+    bool any() const noexcept
+    {
+        return bits != 0;
+    }
+
+    /* index of the first set lane, the mask must not be empty */
+    size_t first_set() const noexcept
+    {
+        return countr_zero(bits) >> 2;
+    }
+
+    /* index of the last set lane, the mask must not be empty */
+    size_t last_set() const noexcept
+    {
+        return (63 - countl_zero(bits)) >> 2;
+    }
+
+private:
+    explicit lane_bits(uint64_t b) noexcept : bits(b)
+    {}
+
+    uint64_t bits;
+};
+
 } // namespace simd_neon
 } // namespace detail
 } // namespace rapidfuzz
 
 #    endif
 #endif
+#include <type_traits>
+
+namespace rapidfuzz {
+namespace detail {
+
+template <typename InputIt1, typename InputIt2>
+DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceView<InputIt1> a,
+                                                              SplittedSentenceView<InputIt2> b)
+{
+    a.dedupe();
+    b.dedupe();
+
+    RangeVec<InputIt1> intersection;
+    RangeVec<InputIt1> difference_ab;
+    RangeVec<InputIt2> difference_ba = b.words();
+
+    for (const auto& current_a : a.words()) {
+        auto element_b = std::find(difference_ba.begin(), difference_ba.end(), current_a);
+
+        if (element_b != difference_ba.end()) {
+            difference_ba.erase(element_b);
+            intersection.push_back(current_a);
+        }
+        else {
+            difference_ab.push_back(current_a);
+        }
+    }
+
+    return {difference_ab, difference_ba, intersection};
+}
+
+template <class InputIt1, class InputIt2>
+std::pair<InputIt1, InputIt2> rf_mismatch(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+{
+    while (first1 != last1 && first2 != last2 && *first1 == *first2)
+        ++first1, ++first2;
+
+    return std::make_pair(first1, first2);
+}
+
+/**
+ * @brief length of the common prefix of [a, a + limit) and [b, b + limit)
+ */
+template <typename InputIt1, typename InputIt2>
+size_t common_prefix_length(InputIt1 a, InputIt2 b, size_t limit)
+{
+    size_t i = 0;
+    while (i < limit && a[i] == b[i])
+        ++i;
+    return i;
+}
+
+#if defined(RAPIDFUZZ_SIMD)
+#    if defined(RAPIDFUZZ_AVX2)
+namespace cmp_simd = ::rapidfuzz::detail::simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+namespace cmp_simd = ::rapidfuzz::detail::simd_neon;
+#    else
+namespace cmp_simd = ::rapidfuzz::detail::simd_sse2;
+#    endif
+#endif
+
+/* Number of equal characters before the first difference / after the last difference in two words */
+template <typename CharT>
+inline size_t leading_equal_chars(uint64_t diff)
+{
+#if defined(RAPIDFUZZ_BIG_ENDIAN)
+    return countl_zero(diff) / (8 * sizeof(CharT));
+#else
+    return countr_zero(diff) / (8 * sizeof(CharT));
+#endif
+}
+
+template <typename CharT>
+inline size_t trailing_equal_chars(uint64_t diff)
+{
+#if defined(RAPIDFUZZ_BIG_ENDIAN)
+    return countr_zero(diff) / (8 * sizeof(CharT));
+#else
+    return countl_zero(diff) / (8 * sizeof(CharT));
+#endif
+}
+
+template <typename CharT>
+RAPIDFUZZ_NOINLINE size_t common_prefix_length_long(const CharT* a, const CharT* b, size_t limit)
+{
+    constexpr size_t chars_per_word = sizeof(uint64_t) / sizeof(CharT);
+
+    size_t i = 0;
+#if defined(RAPIDFUZZ_SIMD)
+    {
+        /* the first differing byte is in the first differing character, independent of byte order */
+        using vec = cmp_simd::native_simd<uint8_t>;
+        constexpr size_t chars_per_vec = vec::size / sizeof(CharT);
+        for (; i + chars_per_vec <= limit; i += chars_per_vec) {
+            auto different = ~cmp_simd::lane_bits(vec(a + i) == vec(b + i));
+            if (different.any()) return i + different.first_set() / sizeof(CharT);
+        }
+    }
+#endif
+    for (; i + chars_per_word <= limit; i += chars_per_word) {
+        uint64_t x, y;
+        std::memcpy(&x, a + i, sizeof(x));
+        std::memcpy(&y, b + i, sizeof(y));
+        uint64_t diff = x ^ y;
+        if (diff != 0) return i + leading_equal_chars<CharT>(diff);
+    }
+
+    while (i < limit && a[i] == b[i])
+        ++i;
+    return i;
+}
+
+template <typename CharT,
+          typename = rapidfuzz::rf_enable_if_t<std::is_integral<CharT>::value && sizeof(CharT) <= 8>>
+inline size_t common_prefix_length(const CharT* a, const CharT* b, size_t limit)
+{
+    constexpr size_t chars_per_word = sizeof(uint64_t) / sizeof(CharT);
+
+    if (limit >= chars_per_word) {
+        uint64_t x, y;
+        std::memcpy(&x, a, sizeof(x));
+        std::memcpy(&y, b, sizeof(y));
+        uint64_t diff = x ^ y;
+        if (diff != 0) return leading_equal_chars<CharT>(diff);
+        return chars_per_word +
+               common_prefix_length_long(a + chars_per_word, b + chars_per_word, limit - chars_per_word);
+    }
+
+    size_t i = 0;
+    while (i < limit && a[i] == b[i])
+        ++i;
+    return i;
+}
+
+template <typename CharT>
+RAPIDFUZZ_NOINLINE size_t common_suffix_length_long(const CharT* a_end, const CharT* b_end, size_t limit)
+{
+    constexpr size_t chars_per_word = sizeof(uint64_t) / sizeof(CharT);
+
+    size_t i = 0;
+#if defined(RAPIDFUZZ_SIMD)
+    {
+        using vec = cmp_simd::native_simd<uint8_t>;
+        constexpr size_t chars_per_vec = vec::size / sizeof(CharT);
+        for (; i + chars_per_vec <= limit; i += chars_per_vec) {
+            auto different =
+                ~cmp_simd::lane_bits(vec(a_end - i - chars_per_vec) == vec(b_end - i - chars_per_vec));
+            if (different.any()) return i + (vec::size - 1 - different.last_set()) / sizeof(CharT);
+        }
+    }
+#endif
+    for (; i + chars_per_word <= limit; i += chars_per_word) {
+        uint64_t x, y;
+        std::memcpy(&x, a_end - i - chars_per_word, sizeof(x));
+        std::memcpy(&y, b_end - i - chars_per_word, sizeof(y));
+        uint64_t diff = x ^ y;
+        if (diff != 0) return i + trailing_equal_chars<CharT>(diff);
+    }
+
+    while (i < limit && a_end[-static_cast<ptrdiff_t>(i) - 1] == b_end[-static_cast<ptrdiff_t>(i) - 1])
+        ++i;
+    return i;
+}
+
+template <typename CharT,
+          typename = rapidfuzz::rf_enable_if_t<std::is_integral<CharT>::value && sizeof(CharT) <= 8>>
+inline size_t common_suffix_length(const CharT* a_end, const CharT* b_end, size_t limit)
+{
+    constexpr size_t chars_per_word = sizeof(uint64_t) / sizeof(CharT);
+
+    if (limit >= chars_per_word) {
+        uint64_t x, y;
+        std::memcpy(&x, a_end - chars_per_word, sizeof(x));
+        std::memcpy(&y, b_end - chars_per_word, sizeof(y));
+        uint64_t diff = x ^ y;
+        if (diff != 0) return trailing_equal_chars<CharT>(diff);
+        return chars_per_word + common_suffix_length_long(a_end - chars_per_word, b_end - chars_per_word,
+                                                          limit - chars_per_word);
+    }
+
+    size_t i = 0;
+    while (i < limit && a_end[-static_cast<ptrdiff_t>(i) - 1] == b_end[-static_cast<ptrdiff_t>(i) - 1])
+        ++i;
+    return i;
+}
+
+/* the word based comparison can be used for pointers to the same integral type of at most 8 bytes */
+template <typename InputIt1, typename InputIt2, typename = void>
+struct use_word_compare : std::false_type {};
+
+template <typename CharT1, typename CharT2>
+struct use_word_compare<CharT1*, CharT2*,
+                        rapidfuzz::rf_enable_if_t<std::is_integral<CharT1>::value && sizeof(CharT1) <= 8 &&
+                                                  std::is_same<typename std::remove_cv<CharT1>::type,
+                                                               typename std::remove_cv<CharT2>::type>::value>>
+    : std::true_type {};
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<!use_word_compare<InputIt1, InputIt2>::value, size_t>
+common_prefix_range(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+{
+    return static_cast<size_t>(std::distance(first1, rf_mismatch(first1, last1, first2, last2).first));
+}
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<use_word_compare<InputIt1, InputIt2>::value, size_t>
+common_prefix_range(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+{
+    size_t limit = static_cast<size_t>(std::min(last1 - first1, last2 - first2));
+    return common_prefix_length(static_cast<const iter_value_t<InputIt1>*>(first1),
+                                static_cast<const iter_value_t<InputIt1>*>(first2), limit);
+}
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<!use_word_compare<InputIt1, InputIt2>::value, size_t>
+common_suffix_range(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+{
+    std::reverse_iterator<InputIt1> rfirst1(last1);
+    return static_cast<size_t>(std::distance(
+        rfirst1, rf_mismatch(rfirst1, std::reverse_iterator<InputIt1>(first1),
+                             std::reverse_iterator<InputIt2>(last2), std::reverse_iterator<InputIt2>(first2))
+                     .first));
+}
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<use_word_compare<InputIt1, InputIt2>::value, size_t>
+common_suffix_range(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+{
+    size_t limit = static_cast<size_t>(std::min(last1 - first1, last2 - first2));
+    return common_suffix_length(static_cast<const iter_value_t<InputIt1>*>(last1),
+                                static_cast<const iter_value_t<InputIt1>*>(last2), limit);
+}
+
+/**
+ * Removes common prefix of two string views
+ */
+template <typename InputIt1, typename InputIt2>
+size_t remove_common_prefix(Range<InputIt1>& s1, Range<InputIt2>& s2)
+{
+    size_t prefix = common_prefix_range(std::begin(s1), std::end(s1), std::begin(s2), std::end(s2));
+    s1.remove_prefix(prefix);
+    s2.remove_prefix(prefix);
+    return prefix;
+}
+
+/**
+ * Removes common suffix of two string views
+ */
+template <typename InputIt1, typename InputIt2>
+size_t remove_common_suffix(Range<InputIt1>& s1, Range<InputIt2>& s2)
+{
+    size_t suffix = common_suffix_range(std::begin(s1), std::end(s1), std::begin(s2), std::end(s2));
+    s1.remove_suffix(suffix);
+    s2.remove_suffix(suffix);
+    return suffix;
+}
+
+/**
+ * Removes common affix of two string views
+ */
+template <typename InputIt1, typename InputIt2>
+StringAffix remove_common_affix(Range<InputIt1>& s1, Range<InputIt2>& s2)
+{
+    return StringAffix{remove_common_prefix(s1, s2), remove_common_suffix(s1, s2)};
+}
+
+template <typename, typename = void>
+struct is_space_dispatch_tag : std::integral_constant<int, 0> {};
+
+template <typename CharT>
+struct is_space_dispatch_tag<CharT, typename std::enable_if<sizeof(CharT) == 1>::type>
+    : std::integral_constant<int, 1> {};
+
+/*
+ * Implementation of is_space for char types that are at least 2 Byte in size
+ */
+template <typename CharT>
+bool is_space_impl(const CharT ch, std::integral_constant<int, 0>)
+{
+    switch (ch) {
+    case 0x0009:
+    case 0x000A:
+    case 0x000B:
+    case 0x000C:
+    case 0x000D:
+    case 0x001C:
+    case 0x001D:
+    case 0x001E:
+    case 0x001F:
+    case 0x0020:
+    case 0x0085:
+    case 0x00A0:
+    case 0x1680:
+    case 0x2000:
+    case 0x2001:
+    case 0x2002:
+    case 0x2003:
+    case 0x2004:
+    case 0x2005:
+    case 0x2006:
+    case 0x2007:
+    case 0x2008:
+    case 0x2009:
+    case 0x200A:
+    case 0x2028:
+    case 0x2029:
+    case 0x202F:
+    case 0x205F:
+    case 0x3000: return true;
+    }
+    return false;
+}
+
+/*
+ * Implementation of is_space for char types that are 1 Byte in size
+ */
+template <typename CharT>
+bool is_space_impl(const CharT ch, std::integral_constant<int, 1>)
+{
+    switch (ch) {
+    case 0x0009:
+    case 0x000A:
+    case 0x000B:
+    case 0x000C:
+    case 0x000D:
+    case 0x001C:
+    case 0x001D:
+    case 0x001E:
+    case 0x001F:
+    case 0x0020: return true;
+    }
+    return false;
+}
+
+/*
+ * checks whether unicode characters have the bidirectional
+ * type 'WS', 'B' or 'S' or the category 'Zs'
+ */
+template <typename CharT>
+bool is_space(const CharT ch)
+{
+    return is_space_impl(ch, is_space_dispatch_tag<CharT>{});
+}
+
+template <typename InputIt, typename CharT>
+SplittedSentenceView<InputIt> sorted_split(InputIt first, InputIt last)
+{
+    RangeVec<InputIt> splitted;
+    auto second = first;
+
+    for (; first != last; first = second + 1) {
+        second = std::find_if(first, last, is_space<CharT>);
+
+        if (first != second) {
+            splitted.emplace_back(first, second);
+        }
+
+        if (second == last) break;
+    }
+
+    std::sort(splitted.begin(), splitted.end());
+
+    return SplittedSentenceView<InputIt>(splitted);
+}
+
+} // namespace detail
+} // namespace rapidfuzz
+
+#include <cmath>
 #include <type_traits>
 
 namespace rapidfuzz {
@@ -5864,6 +6279,7 @@ private:
 } // namespace detail
 } // namespace rapidfuzz
 
+#include <cstring>
 #include <limits>
 
 #include <algorithm>
@@ -6240,6 +6656,180 @@ size_t longest_common_subsequence(const Range<InputIt1>& s1, const Range<InputIt
     return longest_common_subsequence(BlockPatternMatchVector(s1), s1, s2, score_cutoff);
 }
 
+/**
+ * @brief one round of the O(ND) algorithm: extends all paths with d - 1 edits by one edit
+ *
+ * V[k] is the furthest x on diagonal k = x - y. The strings are accessed through a and b, so the same
+ * function can be used for the reverse search on the reversed strings.
+ *
+ * @param touched
+ *   true once a point reached the last row or column. As long as this did not happen no neighbour can be
+ *   outside of the matrix, so the bounds checks can be skipped.
+ * @return the furthest x of this round
+ */
+template <typename InputIt1, typename InputIt2>
+ptrdiff_t lcs_myers_round(ptrdiff_t* V, ptrdiff_t d, ptrdiff_t len1, ptrdiff_t len2, ptrdiff_t k_lo,
+                          ptrdiff_t k_hi, InputIt1 a, InputIt2 b, bool& touched)
+{
+    constexpr ptrdiff_t invalid = std::numeric_limits<ptrdiff_t>::min() / 4;
+    ptrdiff_t max_x = 0;
+    (void)d;
+
+    if (!touched) {
+        bool reached_end = false;
+        for (ptrdiff_t k = k_lo; k <= k_hi; k += 2) {
+            /* move down (from k + 1) or right (from k - 1). The neighbours outside of the explored
+             * diagonals are invalid, so they are never chosen */
+            ptrdiff_t x = std::max<ptrdiff_t>(V[k - 1] + 1, V[k + 1]);
+            /* the end of the diagonal depends on k only */
+            size_t limit = static_cast<size_t>(std::min<ptrdiff_t>(len1, len2 + k) - x);
+            size_t snake = common_prefix_length(a + x, b + (x - k), limit);
+            reached_end |= (snake == limit);
+            x += static_cast<ptrdiff_t>(snake);
+            V[k] = x;
+            max_x = std::max(max_x, x);
+        }
+        touched = reached_end;
+    }
+    else {
+        for (ptrdiff_t k = k_lo; k <= k_hi; k += 2) {
+            ptrdiff_t x = std::max<ptrdiff_t>(V[k - 1] + 1, V[k + 1]);
+            ptrdiff_t y = x - k;
+            if (x < 0 || x > len1 || y < 0 || y > len2) {
+                V[k] = invalid;
+                continue;
+            }
+
+            size_t limit = static_cast<size_t>(std::min<ptrdiff_t>(len1 - x, len2 - y));
+            x += static_cast<ptrdiff_t>(common_prefix_length(a + x, b + y, limit));
+            V[k] = x;
+            max_x = std::max(max_x, x);
+        }
+    }
+
+    return max_x;
+}
+
+/**
+ * @brief Indel distance using the bidirectional variant of the O(ND) algorithm of Myers (1986).
+ *
+ * For every edit distance d the furthest point reached on each diagonal is stored. Matching characters
+ * are followed for free, so the runtime is O(N + D^2) when the differences are spread out and O(N * D) in
+ * the worst case. This beats the bit-parallel algorithms when D << N, but is much slower when D is large.
+ *
+ * A forward search from the start and a reverse search from the end are advanced alternately until they
+ * overlap. Each of them only needs to find about D / 2 edits, which halves the number of diagonals
+ * (D^2 / 4 instead of D^2 / 2).
+ */
+template <typename InputIt1, typename InputIt2>
+size_t lcs_seq_myers_bidirectional(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max)
+{
+    using Char1 = iter_value_t<InputIt1>;
+    using Char2 = iter_value_t<InputIt2>;
+
+    if (abs_diff(s1.size(), s2.size()) > max) return max + 1;
+    max = std::min(max, s1.size() + s2.size());
+
+    const ptrdiff_t len1 = static_cast<ptrdiff_t>(s1.size());
+    const ptrdiff_t len2 = static_cast<ptrdiff_t>(s2.size());
+    const ptrdiff_t delta = len1 - len2;
+    const bool delta_odd = (delta & 1) != 0;
+    constexpr ptrdiff_t invalid = std::numeric_limits<ptrdiff_t>::min() / 4;
+
+    /* the reverse search is a forward search on the reversed strings */
+    std::vector<Char1> rev1(s1.size());
+    std::vector<Char2> rev2(s2.size());
+    std::reverse_copy(s1.begin(), s1.end(), rev1.begin());
+    std::reverse_copy(s2.begin(), s2.end(), rev2.begin());
+    const Char1* const rev1_first = rev1.data();
+    const Char2* const rev2_first = rev2.data();
+
+    /* every search only needs to find about half of the edits */
+    const ptrdiff_t max_rounds = static_cast<ptrdiff_t>(max / 2) + 1;
+    const ptrdiff_t half = max_rounds + 1;
+    std::vector<ptrdiff_t> storage_f(static_cast<size_t>(2 * half + 3), invalid);
+    std::vector<ptrdiff_t> storage_r(static_cast<size_t>(2 * half + 3), invalid);
+    ptrdiff_t* const Vf = storage_f.data() + half + 1;
+    ptrdiff_t* const Vr = storage_r.data() + half + 1;
+    Vf[1] = 0;
+    Vr[1] = 0;
+
+    bool touched_f = false;
+    bool touched_r = false;
+    ptrdiff_t max_f = 0;
+    ptrdiff_t max_r = 0;
+
+    /* The searches overlap, when a point of the forward search is at or behind a point of the reverse
+     * search on the same diagonal. A diagonal k of the forward search is diagonal delta - k for the reverse
+     * search */
+    auto overlap = [&](const ptrdiff_t* cur, const ptrdiff_t* other, ptrdiff_t k_lo, ptrdiff_t k_hi) {
+        ptrdiff_t lo = std::max(k_lo, delta - half);
+        const ptrdiff_t hi = std::min(k_hi, delta + half);
+        if ((lo - k_lo) & 1) ++lo;
+        for (ptrdiff_t k = lo; k <= hi; k += 2) {
+            if (cur[k] + other[delta - k] >= len1) return true;
+        }
+        return false;
+    };
+
+    for (ptrdiff_t d = 0; d <= max_rounds; ++d) {
+        /* diagonals outside of [-len2, len1] are outside of the matrix.
+         * Only diagonals with the same parity as d are reachable */
+        const ptrdiff_t k_lo = std::max<ptrdiff_t>(-d, -len2 + ((d + len2) & 1));
+        const ptrdiff_t k_hi = std::min<ptrdiff_t>(d, len1 - ((d + len1) & 1));
+
+        max_f = lcs_myers_round(Vf, d, len1, len2, k_lo, k_hi, s1.begin(), s2.begin(), touched_f);
+        /* odd delta: the search ends in a forward round, using the reverse round before it */
+        if (delta_odd && d > 0 && max_f + max_r >= len1 && overlap(Vf, Vr, k_lo, k_hi)) {
+            size_t dist = static_cast<size_t>(2 * d - 1);
+            return (dist <= max) ? dist : max + 1;
+        }
+
+        max_r = lcs_myers_round(Vr, d, len1, len2, k_lo, k_hi, rev1_first, rev2_first, touched_r);
+        /* even delta: the search ends in a reverse round, using the forward round of the same d */
+        if (!delta_odd && max_f + max_r >= len1 && overlap(Vr, Vf, k_lo, k_hi)) {
+            size_t dist = static_cast<size_t>(2 * d);
+            return (dist <= max) ? dist : max + 1;
+        }
+    }
+
+    return max + 1;
+}
+
+/**
+ * The O(ND) algorithm is only faster than the bit-parallel algorithms for few differences. So it is only
+ * used when the score cutoff limits the number of differences to a small fraction of the length, where
+ * it was measured to be faster than the banded bit-parallel algorithm. It uses direct comparisons of the
+ * characters, which are only fast for pointers to the same integral type. Wider characters make the
+ * bit-parallel algorithm slower, so more differences are allowed for them.
+ *
+ * @return true when sim was calculated
+ */
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<use_word_compare<InputIt1, InputIt2>::value, bool>
+lcs_seq_try_myers(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t score_cutoff, size_t& sim)
+{
+    constexpr size_t min_len = 256;
+    size_t len1 = s1.size();
+    size_t len2 = s2.size();
+    if (std::min(len1, len2) < min_len) return false;
+
+    size_t max_misses = len1 + len2 - 2 * score_cutoff;
+    size_t budget = std::max(len1, len2) / (sizeof(iter_value_t<InputIt1>) == 1 ? 40 : 25);
+    if (max_misses > budget) return false;
+
+    size_t dist = lcs_seq_myers_bidirectional(s1, s2, max_misses);
+    sim = (dist <= max_misses) ? (len1 + len2 - dist) / 2 : 0;
+    return true;
+}
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<!use_word_compare<InputIt1, InputIt2>::value, bool>
+lcs_seq_try_myers(const Range<InputIt1>&, const Range<InputIt2>&, size_t, size_t&)
+{
+    return false;
+}
+
 template <typename InputIt1, typename InputIt2>
 size_t lcs_seq_similarity(const BlockPatternMatchVector& block, Range<InputIt1> s1, Range<InputIt2> s2,
                           size_t score_cutoff)
@@ -6293,8 +6883,11 @@ size_t lcs_seq_similarity(Range<InputIt1> s1, Range<InputIt2> s2, size_t score_c
     size_t lcs_sim = affix.prefix_len + affix.suffix_len;
     if (s1.size() && s2.size()) {
         size_t adjusted_cutoff = score_cutoff >= lcs_sim ? score_cutoff - lcs_sim : 0;
+        size_t sim = 0;
         if (max_misses < 5)
             lcs_sim += lcs_seq_mbleven2018(s1, s2, adjusted_cutoff);
+        else if (lcs_seq_try_myers(s1, s2, adjusted_cutoff, sim))
+            lcs_sim += sim;
         else
             lcs_sim += longest_common_subsequence(s1, s2, adjusted_cutoff);
     }
@@ -6869,12 +7462,17 @@ CachedLCSseq(InputIt1 first1, InputIt1 last1) -> CachedLCSseq<iter_value_t<Input
 namespace rapidfuzz {
 namespace detail {
 
+static inline size_t cutoff_indel_dist_to_lcs_sim(size_t maximum, size_t dist)
+{
+    return (maximum >= dist) ? ceil_div(maximum - dist, 2) : 0;
+}
+
 template <typename InputIt1, typename InputIt2>
 size_t indel_distance(const BlockPatternMatchVector& block, const Range<InputIt1>& s1,
                       const Range<InputIt2>& s2, size_t score_cutoff)
 {
     size_t maximum = s1.size() + s2.size();
-    size_t lcs_cutoff = (maximum / 2 >= score_cutoff) ? maximum / 2 - score_cutoff : 0;
+    size_t lcs_cutoff = cutoff_indel_dist_to_lcs_sim(maximum, score_cutoff);
     size_t lcs_sim = lcs_seq_similarity(block, s1, s2, lcs_cutoff);
     size_t dist = maximum - 2 * lcs_sim;
     return (dist <= score_cutoff) ? dist : score_cutoff + 1;
@@ -6916,8 +7514,8 @@ class Indel : public DistanceBase<Indel, size_t, 0, std::numeric_limits<int64_t>
                             size_t score_hint)
     {
         size_t maximum = Indel::maximum(s1, s2);
-        size_t lcs_cutoff = (maximum / 2 >= score_cutoff) ? maximum / 2 - score_cutoff : 0;
-        size_t lcs_hint = (maximum / 2 >= score_hint) ? maximum / 2 - score_hint : 0;
+        size_t lcs_cutoff = cutoff_indel_dist_to_lcs_sim(maximum, score_cutoff);
+        size_t lcs_hint = cutoff_indel_dist_to_lcs_sim(maximum, score_hint);
         size_t lcs_sim = LCSseq::similarity(s1, s2, lcs_cutoff, lcs_hint);
         size_t dist = maximum - 2 * lcs_sim;
         return (dist <= score_cutoff) ? dist : score_cutoff + 1;
@@ -7098,8 +7696,8 @@ private:
     size_t _distance(const detail::Range<InputIt2>& s2, size_t score_cutoff, size_t score_hint) const
     {
         size_t maximum_ = maximum(s2);
-        size_t lcs_cutoff = (maximum_ / 2 >= score_cutoff) ? maximum_ / 2 - score_cutoff : 0;
-        size_t lcs_cutoff_hint = (maximum_ / 2 >= score_hint) ? maximum_ / 2 - score_hint : 0;
+        size_t lcs_cutoff = detail::cutoff_indel_dist_to_lcs_sim(maximum_, score_cutoff);
+        size_t lcs_cutoff_hint = detail::cutoff_indel_dist_to_lcs_sim(maximum_, score_hint);
         size_t lcs_sim = scorer.similarity(s2, lcs_cutoff, lcs_cutoff_hint);
         size_t dist = maximum_ - 2 * lcs_sim;
         return (dist <= score_cutoff) ? dist : score_cutoff + 1;
@@ -8632,33 +9230,27 @@ LevenshteinResult<false, true>& getBitRowRef(LevenshteinResult<RecordMatrix, Rec
 #endif
 }
 
-template <typename InputIt1, typename InputIt2>
-size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
-                                              LevenshteinWeightTable weights, size_t max)
+/*
+ * When replace_cost >= insert_cost + delete_cost a substitution can always be replaced by a
+ * deletion + insertion, so the distance only depends on the length of the LCS:
+ *   dist = delete_cost * (len1 - lcs) + insert_cost * (len2 - lcs)
+ */
+static inline size_t levenshtein_no_replace_lcs_cutoff(size_t len1, size_t len2,
+                                                       LevenshteinWeightTable weights, size_t score_cutoff)
 {
-    size_t cache_size = s1.size() + 1;
-    std::vector<size_t> cache(cache_size);
-    assume(cache_size != 0);
+    size_t max_dist = len1 * weights.delete_cost + len2 * weights.insert_cost;
+    /* dist = max_dist - lcs * (insert_cost + delete_cost) <= score_cutoff */
+    return (max_dist > score_cutoff)
+               ? ceil_div(max_dist - score_cutoff, weights.insert_cost + weights.delete_cost)
+               : 0;
+}
 
-    for (size_t i = 0; i < cache_size; ++i)
-        cache[i] = i * weights.delete_cost;
-
-    for (const auto& ch2 : s2) {
-        auto cache_iter = cache.begin();
-        size_t temp = *cache_iter;
-        *cache_iter += weights.insert_cost;
-
-        for (const auto& ch1 : s1) {
-            if (ch1 != ch2)
-                temp = std::min({*cache_iter + weights.delete_cost, *(cache_iter + 1) + weights.insert_cost,
-                                 temp + weights.replace_cost});
-            ++cache_iter;
-            std::swap(*cache_iter, temp);
-        }
-    }
-
-    size_t dist = cache.back();
-    return (dist <= max) ? dist : max + 1;
+static inline size_t levenshtein_no_replace_dist(size_t len1, size_t len2, size_t lcs_sim,
+                                                 LevenshteinWeightTable weights, size_t score_cutoff)
+{
+    size_t dist = len1 * weights.delete_cost + len2 * weights.insert_cost -
+                  lcs_sim * (weights.insert_cost + weights.delete_cost);
+    return (dist <= score_cutoff) ? dist : score_cutoff + 1;
 }
 
 /**
@@ -8689,6 +9281,86 @@ size_t levenshtein_min_distance(const Range<InputIt1>& s1, const Range<InputIt2>
         return (s1.size() - s2.size()) * weights.delete_cost;
     else
         return (s2.size() - s1.size()) * weights.insert_cost;
+}
+
+/**
+ * Wagner-Fischer restricted to the diagonals (i - j) that can still lead to a distance <= max.
+ * Reaching diagonal +t requires >= t deletions and t - (n - m) insertions, diagonal -t requires
+ * >= t insertions and t + (n - m) deletions, which bounds the band depending on max.
+ */
+template <typename InputIt1, typename InputIt2>
+size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                              LevenshteinWeightTable weights, size_t max)
+{
+    const size_t len1 = s1.size();
+    const size_t len2 = s2.size();
+    const size_t ins = weights.insert_cost;
+    const size_t del = weights.delete_cost;
+    const size_t rep = weights.replace_cost;
+
+    /* the distance can never exceed the maximum, which keeps the calculations below from overflowing */
+    max = std::min(max, levenshtein_maximum(len1, len2, weights));
+    if (levenshtein_min_distance(s1, s2, weights) > max) return max + 1;
+
+    /* maximum number of diagonals above/below the main diagonal that are relevant */
+    size_t band_up = len1;
+    size_t band_down = len2;
+    if (ins + del != 0) {
+        size_t up;
+        size_t down;
+        if (len1 >= len2) {
+            up = (max + (len1 - len2) * ins) / (ins + del);
+            down = (max - (len1 - len2) * del) / (ins + del);
+        }
+        else {
+            up = (max - (len2 - len1) * ins) / (ins + del);
+            down = (max + (len2 - len1) * del) / (ins + del);
+        }
+        band_up = std::min(band_up, up);
+        band_down = std::min(band_down, down);
+    }
+
+    /* cells outside of the band are treated as unreachable */
+    const size_t inf = std::numeric_limits<size_t>::max() / 4;
+    std::vector<size_t> cache(len1 + 1, inf);
+    for (size_t i = 0; i <= std::min(len1, band_up); ++i)
+        cache[i] = i * del;
+
+    size_t row = 0;
+    for (const auto& ch2 : s2) {
+        ++row;
+        size_t lo = (row > band_down) ? row - band_down : 0;
+        size_t hi = std::min(len1, row + band_up);
+
+        size_t diag;
+        size_t left;
+        size_t i = lo;
+        if (lo == 0) {
+            diag = cache[0];
+            cache[0] += ins;
+            left = cache[0];
+            i = 1;
+        }
+        else {
+            diag = cache[lo - 1];
+            left = inf;
+        }
+
+        if (i > hi) continue;
+        auto it1 = s1.begin();
+        std::advance(it1, static_cast<ptrdiff_t>(i - 1));
+        for (; i <= hi; ++i, ++it1) {
+            size_t up = cache[i];
+            size_t cur = diag;
+            if (*it1 != ch2) cur = std::min({left + del, up + ins, diag + rep});
+            diag = up;
+            cache[i] = cur;
+            left = cur;
+        }
+    }
+
+    size_t dist = cache.back();
+    return (dist <= max) ? dist : max + 1;
 }
 
 template <typename InputIt1, typename InputIt2>
@@ -9409,6 +10081,186 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
     return res;
 }
 
+/**
+ * @brief one round of the diagonal transition algorithm: extends all paths with d - 1 edits by one edit
+ *
+ * prev and cur hold the furthest x on every diagonal k = x - y. The strings are accessed through a and b,
+ * so the same function is used for the reverse search on the reversed strings.
+ *
+ * @param touched
+ *   true once a point reached the last row or column. As long as this did not happen no neighbour can be
+ *   outside of the matrix, so the bounds checks can be skipped.
+ * @return the furthest x of this round
+ */
+template <typename InputIt1, typename InputIt2>
+ptrdiff_t levenshtein_lv_round(const ptrdiff_t* prev, ptrdiff_t* cur, ptrdiff_t k_lo, ptrdiff_t k_hi,
+                               ptrdiff_t len1, ptrdiff_t len2, InputIt1 a, InputIt2 b, bool& touched)
+{
+    constexpr ptrdiff_t invalid = std::numeric_limits<ptrdiff_t>::min() / 4;
+    ptrdiff_t max_x = 0;
+
+    if (!touched) {
+        bool reached_end = false;
+        for (ptrdiff_t k = k_lo; k <= k_hi; ++k) {
+            /* substitution, deletion (x + 1) and insertion (y + 1) */
+            ptrdiff_t x = std::max(std::max(prev[k] + 1, prev[k - 1] + 1), prev[k + 1]);
+            /* the end of the diagonal depends on k only */
+            size_t limit = static_cast<size_t>(std::min(len1, len2 + k) - x);
+            size_t snake = common_prefix_length(a + x, b + (x - k), limit);
+            reached_end |= (snake == limit);
+            x += static_cast<ptrdiff_t>(snake);
+            cur[k] = x;
+            max_x = std::max(max_x, x);
+        }
+        touched = reached_end;
+    }
+    else {
+        for (ptrdiff_t k = k_lo; k <= k_hi; ++k) {
+            ptrdiff_t x = std::max(std::max(prev[k] + 1, prev[k - 1] + 1), prev[k + 1]);
+            if (x < 0) {
+                cur[k] = invalid;
+                continue;
+            }
+
+            /* stay inside of the matrix */
+            x = std::min(std::min(x, len1), len2 + k);
+            size_t limit = static_cast<size_t>(std::min(len1, len2 + k) - x);
+            x += static_cast<ptrdiff_t>(common_prefix_length(a + x, b + (x - k), limit));
+            cur[k] = x;
+            max_x = std::max(max_x, x);
+        }
+    }
+
+    return max_x;
+}
+
+/**
+ * @brief uniform Levenshtein distance using the bidirectional variant of the diagonal transition algorithm.
+ *
+ * A forward and a reverse search are advanced alternately (f0, r0, f1, r1, ...) until their wavefronts
+ * cross on a diagonal. A crossing after d_f and d_r edits is a path with at most d_f + d_r edits, and
+ * for an optimal path with D edits the wavefronts have to cross at the balanced split
+ * (ceil(D / 2), floor(D / 2)). So the first crossing is the distance. Each search only needs about D / 2
+ * edits, which halves the number of diagonals compared to the unidirectional version (D^2 / 4 instead of
+ * D^2 / 2).
+ */
+template <typename InputIt1, typename InputIt2>
+size_t levenshtein_landau_vishkin_bidirectional(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                                size_t max)
+{
+    using Char1 = iter_value_t<InputIt1>;
+    using Char2 = iter_value_t<InputIt2>;
+
+    if (abs_diff(s1.size(), s2.size()) > max) return max + 1;
+    max = std::min(max, std::max(s1.size(), s2.size()));
+
+    const ptrdiff_t len1 = static_cast<ptrdiff_t>(s1.size());
+    const ptrdiff_t len2 = static_cast<ptrdiff_t>(s2.size());
+    const ptrdiff_t delta = len1 - len2;
+    constexpr ptrdiff_t invalid = std::numeric_limits<ptrdiff_t>::min() / 4;
+
+    /* the reverse search is a forward search on the reversed strings */
+    std::vector<Char1> rev1(s1.size());
+    std::vector<Char2> rev2(s2.size());
+    std::reverse_copy(s1.begin(), s1.end(), rev1.begin());
+    std::reverse_copy(s2.begin(), s2.end(), rev2.begin());
+
+    /* every search only needs to find about half of the edits */
+    const ptrdiff_t max_rounds = static_cast<ptrdiff_t>(max / 2) + 1;
+    const ptrdiff_t half = max_rounds + 2;
+    const size_t width = static_cast<size_t>(2 * half + 3);
+    std::vector<ptrdiff_t> buffer(4 * width, invalid);
+    /* prev holds the latest wavefront after a round, since the buffers are swapped at its end */
+    ptrdiff_t* prev_f = buffer.data() + half + 1;
+    ptrdiff_t* cur_f = prev_f + width;
+    ptrdiff_t* prev_r = cur_f + width;
+    ptrdiff_t* cur_r = prev_r + width;
+    /* the substitution of the virtual cell before the first one reaches (0, 0) */
+    prev_f[0] = -1;
+    prev_r[0] = -1;
+
+    bool touched_f = false;
+    bool touched_r = false;
+    ptrdiff_t max_f = 0;
+    ptrdiff_t max_r = 0;
+    ptrdiff_t klo_f = 0, khi_f = 0, klo_r = 0, khi_r = 0;
+
+    /* the wavefronts cross, when a point of the forward search is at or behind a point of the reverse
+     * search on the same diagonal. A diagonal k of the forward search is diagonal delta - k for the
+     * reverse search */
+    auto cross = [&]() {
+        ptrdiff_t lo = std::max(klo_f, delta - khi_r);
+        ptrdiff_t hi = std::min(khi_f, delta - klo_r);
+        for (ptrdiff_t k = lo; k <= hi; ++k) {
+            if (prev_f[k] + prev_r[delta - k] >= len1) return true;
+        }
+        return false;
+    };
+
+    for (ptrdiff_t d = 0; d <= max_rounds; ++d) {
+        /* diagonals outside of [-len2, len1] are outside of the matrix */
+        const ptrdiff_t k_lo = std::max(-d, -len2);
+        const ptrdiff_t k_hi = std::min(d, len1);
+
+        klo_f = k_lo;
+        khi_f = k_hi;
+        max_f =
+            levenshtein_lv_round(prev_f, cur_f, k_lo, k_hi, len1, len2, s1.begin(), s2.begin(), touched_f);
+        std::swap(prev_f, cur_f);
+        /* forward d edits against reverse d - 1 edits */
+        if (d > 0 && max_f + max_r >= len1 && cross()) {
+            size_t dist = static_cast<size_t>(2 * d - 1);
+            return (dist <= max) ? dist : max + 1;
+        }
+
+        klo_r = k_lo;
+        khi_r = k_hi;
+        max_r =
+            levenshtein_lv_round(prev_r, cur_r, k_lo, k_hi, len1, len2, rev1.data(), rev2.data(), touched_r);
+        std::swap(prev_r, cur_r);
+        /* forward d edits against reverse d edits */
+        if (max_f + max_r >= len1 && cross()) {
+            size_t dist = static_cast<size_t>(2 * d);
+            return (dist <= max) ? dist : max + 1;
+        }
+    }
+
+    return max + 1;
+}
+
+/**
+ * The diagonal transition algorithm is only faster than the bit-parallel algorithms for few differences.
+ * So it is only used when the score cutoff limits the number of differences to a small fraction of the
+ * length, where it was measured to be faster than the banded bit-parallel algorithm even when the
+ * distance is above the cutoff. It uses direct comparisons of the characters, which are only fast for
+ * pointers to the same integral type. Wider characters make the bit-parallel algorithm slower, so more
+ * differences are allowed for them.
+ *
+ * @return true when dist was calculated
+ */
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<use_word_compare<InputIt1, InputIt2>::value, bool>
+levenshtein_try_landau_vishkin(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t score_cutoff,
+                               size_t& dist)
+{
+    constexpr size_t min_len = 256;
+    if (std::min(s1.size(), s2.size()) < min_len) return false;
+
+    size_t budget = std::max(s1.size(), s2.size()) / (sizeof(iter_value_t<InputIt1>) == 1 ? 150 : 80);
+    if (score_cutoff > budget) return false;
+
+    /* a distance above score_cutoff is returned as score_cutoff + 1 */
+    dist = levenshtein_landau_vishkin_bidirectional(s1, s2, score_cutoff);
+    return true;
+}
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<!use_word_compare<InputIt1, InputIt2>::value, bool>
+levenshtein_try_landau_vishkin(const Range<InputIt1>&, const Range<InputIt2>&, size_t, size_t&)
+{
+    return false;
+}
+
 template <typename InputIt1, typename InputIt2>
 size_t uniform_levenshtein_distance(const BlockPatternMatchVector& block, Range<InputIt1> s1,
                                     Range<InputIt2> s2, size_t score_cutoff, size_t score_hint)
@@ -9500,6 +10352,9 @@ size_t uniform_levenshtein_distance(Range<InputIt1> s1, Range<InputIt2> s2, size
     else if (full_band <= 64)
         return levenshtein_hyrroe2003_small_band<false>(s1, s2, score_cutoff).dist;
     else {
+        size_t lv_dist = 0;
+        if (levenshtein_try_landau_vishkin(s1, s2, score_cutoff, lv_dist)) return lv_dist;
+
         BlockPatternMatchVector PM(s1);
         while (score_hint < score_cutoff) {
             // todo use small band implementation if possible
@@ -9635,17 +10490,17 @@ size_t levenshtein_distance(const Range<InputIt1>& s1, const Range<InputIt2>& s2
             distance *= weights.insert_cost;
             return (distance <= score_cutoff) ? distance : score_cutoff + 1;
         }
-        /*
-         * when replace_cost >= insert_cost + delete_cost no substitutions are performed
-         * therefore this can be implemented as InDel distance multiplied with the common factor
-         */
-        else if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
-            // score_cutoff can make use of the common divisor of the three weights
-            size_t new_score_cutoff = ceil_div(score_cutoff, weights.insert_cost);
-            size_t distance = rapidfuzz::indel_distance(s1, s2, new_score_cutoff);
-            distance *= weights.insert_cost;
-            return (distance <= score_cutoff) ? distance : score_cutoff + 1;
-        }
+    }
+
+    /*
+     * when replace_cost >= insert_cost + delete_cost no substitutions are performed
+     * (a substitution can always be replaced by a deletion + insertion),
+     * so the distance only depends on the length of the LCS
+     */
+    if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
+        size_t lcs_cutoff = levenshtein_no_replace_lcs_cutoff(s1.size(), s2.size(), weights, score_cutoff);
+        size_t lcs_sim = lcs_seq_similarity(s1, s2, lcs_cutoff);
+        return levenshtein_no_replace_dist(s1.size(), s2.size(), lcs_sim, weights, score_cutoff);
     }
 
     return generalized_levenshtein_distance(s1, s2, weights, score_cutoff);
@@ -10160,8 +11015,10 @@ public:
         : input_count(count), PM(find_block_count(count) * 64), weights(aWeights)
     {
         str_lens.resize(result_count());
-        if (weights.delete_cost != 1 || weights.insert_cost != 1 || weights.replace_cost > 2)
-            throw std::invalid_argument("unsupported weights");
+        bool uniform =
+            weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
+        bool no_replace = weights.replace_cost >= weights.insert_cost + weights.delete_cost;
+        if (!uniform && !no_replace) throw std::invalid_argument("unsupported weights");
     }
 
     /**
@@ -10213,14 +11070,47 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::make_range(scores, scores + score_count);
+
+        /* no substitutions are performed -> only the LCS is relevant */
+        if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
+            RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
+                detail::lcs_simd<uint8_t>(scores_, PM, s2, 0);
+            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
+                detail::lcs_simd<uint16_t>(scores_, PM, s2, 0);
+            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
+                detail::lcs_simd<uint32_t>(scores_, PM, s2, 0);
+            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
+                detail::lcs_simd<uint64_t>(scores_, PM, s2, 0);
+
+            for (size_t i = 0; i < score_count; ++i)
+                scores[i] = detail::levenshtein_no_replace_dist(str_lens[i], s2.size(), scores[i], weights,
+                                                                score_cutoff);
+            return;
+        }
+
+        /* uniform Levenshtein multiplied with the common factor */
+        if (weights.insert_cost == 0) {
+            for (size_t i = 0; i < score_count; ++i)
+                scores[i] = 0;
+            return;
+        }
+
+        size_t new_score_cutoff = detail::ceil_div(score_cutoff, weights.insert_cost);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, PM, str_lens, s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, PM, str_lens, s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, PM, str_lens, s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, PM, str_lens, s2, new_score_cutoff);
+
+        if (weights.insert_cost != 1) {
+            for (size_t i = 0; i < score_count; ++i) {
+                size_t dist = scores[i] * weights.insert_cost;
+                scores[i] = (dist <= score_cutoff) ? dist : score_cutoff + 1;
+            }
+        }
     }
 
     template <typename InputIt2>
@@ -10285,17 +11175,14 @@ private:
 
                 return (dist <= score_cutoff) ? dist : score_cutoff + 1;
             }
-            /*
-             * when replace_cost >= insert_cost + delete_cost no substitutions are performed
-             * therefore this can be implemented as InDel distance multiplied with the common factor
-             */
-            else if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
-                // max can make use of the common divisor of the three weights
-                size_t new_max = detail::ceil_div(score_cutoff, weights.insert_cost);
-                size_t dist = detail::indel_distance(PM, detail::make_range(s1), s2, new_max);
-                dist *= weights.insert_cost;
-                return (dist <= score_cutoff) ? dist : score_cutoff + 1;
-            }
+        }
+
+        /* no substitutions are performed -> only the LCS is relevant */
+        if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
+            size_t lcs_cutoff =
+                detail::levenshtein_no_replace_lcs_cutoff(s1.size(), s2.size(), weights, score_cutoff);
+            size_t lcs_sim = detail::lcs_seq_similarity(PM, detail::make_range(s1), s2, lcs_cutoff);
+            return detail::levenshtein_no_replace_dist(s1.size(), s2.size(), lcs_sim, weights, score_cutoff);
         }
 
         return detail::generalized_levenshtein_distance(detail::make_range(s1), s2, weights, score_cutoff);
@@ -10473,12 +11360,112 @@ void osa_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatternMatchV
 }
 #endif
 
+/**
+ * @brief Bitparallel OSA distance for bands that fit into a single word (2 * max + 1 <= 64).
+ *
+ * The band slides along the diagonal, so bit k of every vector in row i refers to the position
+ * i + k + max + 1 - 64 in s1. This requires s1 to be the shorter string with s1.size() > max.
+ * To combine values of the previous row with the current row the vectors of the previous row
+ * have to be shifted by one bit, since the band moved by one position.
+ */
+template <typename InputIt1, typename InputIt2>
+size_t osa_hyrroe2003_small_band(const BlockPatternMatchVector& PM, const Range<InputIt1>& s1,
+                                 const Range<InputIt2>& s2, size_t max)
+{
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
+    assert(2 * max + 1 <= 64);
+    assert(s1.size() > max);
+    if (max < abs_diff(s1.size(), s2.size())) return max + 1;
+
+    /* only the first max + 1 cells of the first row are part of the band */
+    uint64_t VP = ~UINT64_C(0) << (64 - max - 1);
+    uint64_t VN = 0;
+    /* D0 and PM of the previous row (in the frame of the previous row) */
+    uint64_t D0_old = 0;
+    uint64_t PM_old = 0;
+
+    const size_t words = PM.size();
+    size_t currDist = max;
+    uint64_t diagonal_mask = UINT64_C(1) << 63;
+    uint64_t horizontal_mask = UINT64_C(1) << 62;
+    ptrdiff_t start_pos = static_cast<ptrdiff_t>(max) + 1 - 64;
+
+    /* score can decrease along the horizontal, but not along the diagonal */
+    const size_t break_score = 2 * max + s2.size() - s1.size();
+    const size_t diagonal_rows = s1.size() - max;
+
+    auto iter_s2 = s2.begin();
+    for (size_t i = 0; i < s2.size(); ++i, ++iter_s2, ++start_pos) {
+        const auto& ch = *iter_s2;
+        /* Step 1: Computing D0 */
+        uint64_t PM_j = 0;
+        if (start_pos < 0) {
+            PM_j = PM.get(0, ch) << (-start_pos);
+        }
+        else {
+            size_t word = static_cast<size_t>(start_pos) / 64;
+            size_t word_pos = static_cast<size_t>(start_pos) % 64;
+
+            const uint64_t* PM_row = PM.get_row(word, ch);
+            PM_j = PM_row[0] >> word_pos;
+
+            if (word + 1 < words && word_pos != 0) {
+                bool same_row = extended_ascii_only || (word + 1) % BlockPatternMatchVector::group_size != 0;
+                PM_j |= (same_row ? PM_row[1] : PM.get(word + 1, ch)) << (64 - word_pos);
+            }
+        }
+
+        /* transposition: the previous row is shifted by one bit relative to the current one */
+        uint64_t TR = (~D0_old & (PM_j << 1)) & (PM_old >> 1);
+
+        uint64_t X = PM_j;
+        uint64_t D0 = (((X & VP) + VP) ^ VP) | X | VN | TR;
+
+        /* Step 2: Computing HP and HN */
+        uint64_t HP = VN | ~(D0 | VP);
+        uint64_t HN = D0 & VP;
+
+        /* Step 3: Computing the value D[m,j] */
+        if (i < diagonal_rows) {
+            currDist += !bool(D0 & diagonal_mask);
+        }
+        else {
+            currDist += bool(HP & horizontal_mask);
+            currDist -= bool(HN & horizontal_mask);
+            horizontal_mask >>= 1;
+        }
+
+        if (currDist > break_score) return max + 1;
+
+        /* Step 4: Computing Vp and VN */
+        VP = HN | ~((D0 >> 1) | HP);
+        VN = (D0 >> 1) & HP;
+        D0_old = D0;
+        PM_old = PM_j;
+    }
+
+    return (currDist <= max) ? currDist : max + 1;
+}
+
+/**
+ * @brief Blockwise bitparallel OSA distance restricted to the Ukkonen band.
+ *
+ * Only the blocks which can contain a cell with a score <= max are calculated. This requires s1 to be
+ * the shorter string.
+ */
 template <typename InputIt1, typename InputIt2>
 size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<InputIt1>& s1,
                             const Range<InputIt2>& s2, size_t max = std::numeric_limits<size_t>::max())
 {
     static constexpr bool extended_ascii_only =
         BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
+    if (max < abs_diff(s1.size(), s2.size())) return max + 1;
+
+    /* upper bound */
+    max = std::min(max, std::max(s1.size(), s2.size()));
 
     struct Row {
         uint64_t VP;
@@ -10490,13 +11477,26 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
         {}
     };
 
-    size_t word_size = sizeof(uint64_t) * 8;
-    size_t words = PM.size();
-    uint64_t Last = UINT64_C(1) << ((s1.size() - 1) % word_size);
+    const size_t word_size = sizeof(uint64_t) * 8;
+    const size_t words = PM.size();
+    const uint64_t Last = UINT64_C(1) << ((s1.size() - 1) % word_size);
 
-    size_t currDist = s1.size();
-    std::vector<Row> old_vecs(words + 1);
-    std::vector<Row> new_vecs(words + 1);
+    std::vector<Row> vecs(words);
+    std::vector<size_t> scores(words);
+    for (size_t i = 0; i < words - 1; ++i)
+        scores[i] = (i + 1) * word_size;
+    scores[words - 1] = s1.size();
+
+    /* first_block is the index of the first block in Ukkonen band. */
+    size_t first_block = 0;
+    /* last_block is the index of the last block in Ukkonen band. */
+    size_t last_block =
+        std::min(words, ceil_div(std::min(max, (max + s1.size() - s2.size()) / 2) + 1, word_size)) - 1;
+
+    auto get_row_num = [&](size_t word) {
+        if (word + 1 == words) return s1.size() - 1;
+        return (word + 1) * word_size - 1;
+    };
 
     /* Searching */
     auto iter_s2 = s2.begin();
@@ -10504,54 +11504,134 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
         uint64_t HP_carry = 1;
         uint64_t HN_carry = 0;
 
-        const uint64_t* PM_row = PM.get_row(0, *iter_s2);
-        for (size_t word = 0; word < words; word++) {
-            if (!extended_ascii_only && word != 0 && word % BlockPatternMatchVector::group_size == 0)
-                PM_row = PM.get_row(word, *iter_s2);
-            /* retrieve bit vectors from last iterations */
-            uint64_t VN = old_vecs[word + 1].VN;
-            uint64_t VP = old_vecs[word + 1].VP;
-            uint64_t D0 = old_vecs[word + 1].D0;
-            /* D0 last word */
-            uint64_t D0_last = old_vecs[word].D0;
-
-            /* PM of last char same word */
-            uint64_t PM_j_old = old_vecs[word + 1].PM;
-            /* PM of last word */
-            uint64_t PM_last = new_vecs[word].PM;
-
-            uint64_t PM_j = *PM_row++;
-            uint64_t X = PM_j;
-            uint64_t TR = ((((~D0) & X) << 1) | (((~D0_last) & PM_last) >> 63)) & PM_j_old;
-
-            X |= HN_carry;
-            D0 = (((X & VP) + VP) ^ VP) | X | VN | TR;
-
-            uint64_t HP = VN | ~(D0 | VP);
-            uint64_t HN = D0 & VP;
-
-            if (word == words - 1) {
-                currDist += bool(HP & Last);
-                currDist -= bool(HN & Last);
-            }
-
-            uint64_t HP_carry_temp = HP_carry;
-            HP_carry = HP >> 63;
-            HP = (HP << 1) | HP_carry_temp;
-            uint64_t HN_carry_temp = HN_carry;
-            HN_carry = HN >> 63;
-            HN = (HN << 1) | HN_carry_temp;
-
-            new_vecs[word + 1].VP = HN | ~(D0 | HP);
-            new_vecs[word + 1].VN = HP & D0;
-            new_vecs[word + 1].D0 = D0;
-            new_vecs[word + 1].PM = PM_j;
+        /* D0 of the previous row and PM of the current row for the previous word. They are required for
+         * the transposition crossing a word boundary. */
+        uint64_t D0_last = 0;
+        uint64_t PM_last = 0;
+        if (first_block > 0) {
+            D0_last = vecs[first_block - 1].D0;
+            PM_last = PM.get(first_block - 1, *iter_s2);
         }
 
-        std::swap(new_vecs, old_vecs);
+        auto advance_block = [&](size_t word, uint64_t PM_j) {
+            Row& cur = vecs[word];
+            uint64_t VN = cur.VN;
+            uint64_t VP = cur.VP;
+            uint64_t D0 = cur.D0;
+            uint64_t PM_j_old = cur.PM;
+
+            /* Step 1: Computing D0 */
+            uint64_t TR = ((((~D0) & PM_j) << 1) | (((~D0_last) & PM_last) >> 63)) & PM_j_old;
+            uint64_t X = PM_j | HN_carry;
+            uint64_t D0_new = (((X & VP) + VP) ^ VP) | X | VN | TR;
+
+            /* Step 2: Computing HP and HN */
+            uint64_t HP = VN | ~(D0_new | VP);
+            uint64_t HN = D0_new & VP;
+
+            uint64_t HP_carry_temp = HP_carry;
+            uint64_t HN_carry_temp = HN_carry;
+            if (word < words - 1) {
+                HP_carry = HP >> 63;
+                HN_carry = HN >> 63;
+            }
+            else {
+                HP_carry = bool(HP & Last);
+                HN_carry = bool(HN & Last);
+            }
+
+            /* Step 3: Computing Vp and VN */
+            HP = (HP << 1) | HP_carry_temp;
+            HN = (HN << 1) | HN_carry_temp;
+
+            cur.VP = HN | ~(D0_new | HP);
+            cur.VN = HP & D0_new;
+            cur.D0 = D0_new;
+            cur.PM = PM_j;
+
+            D0_last = D0;
+            PM_last = PM_j;
+
+            return static_cast<int64_t>(HP_carry) - static_cast<int64_t>(HN_carry);
+        };
+
+        /* 1 byte characters fetch the row once, others reload it at the start of each group */
+        const uint64_t* PM_row = extended_ascii_only ? PM.get_row(0, *iter_s2) + first_block : nullptr;
+        for (size_t word = first_block; word <= last_block; word++) {
+            if (!extended_ascii_only &&
+                (word == first_block || word % BlockPatternMatchVector::group_size == 0))
+                PM_row = PM.get_row(word, *iter_s2);
+            scores[word] =
+                static_cast<size_t>(static_cast<ptrdiff_t>(scores[word]) + advance_block(word, *PM_row++));
+        }
+
+        max = static_cast<size_t>(
+            std::min(static_cast<ptrdiff_t>(max),
+                     static_cast<ptrdiff_t>(scores[last_block]) +
+                         std::max(static_cast<ptrdiff_t>(s2.size()) - static_cast<ptrdiff_t>(row) - 1,
+                                  static_cast<ptrdiff_t>(s1.size()) -
+                                      (static_cast<ptrdiff_t>((1 + last_block) * word_size - 1) - 1))));
+
+        /*---------- Adjust number of blocks according to Ukkonen ----------*/
+
+        /* Band adjustment: last_block
+         * If block is not beneath band, calculate next block. Only next because others are certainly
+         * beneath band. */
+        if (last_block + 1 < words) {
+            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + s1.size()) -
+                             static_cast<ptrdiff_t>(scores[last_block] + 2 + s2.size());
+            if (static_cast<ptrdiff_t>(get_row_num(last_block)) < cond) {
+                last_block++;
+                vecs[last_block] = Row();
+
+                size_t chars_in_block = (last_block + 1 == words) ? ((s1.size() - 1) % word_size + 1) : 64;
+                scores[last_block] = scores[last_block - 1] + chars_in_block -
+                                     opt_static_cast<size_t>(HP_carry) + opt_static_cast<size_t>(HN_carry);
+                scores[last_block] =
+                    static_cast<size_t>(static_cast<ptrdiff_t>(scores[last_block]) +
+                                        advance_block(last_block, PM.get(last_block, *iter_s2)));
+            }
+        }
+
+        for (;;) {
+            /* in band if score <= k where score >= score_last - word_size + 1 */
+            bool in_band_cond1 = scores[last_block] < max + word_size;
+
+            /* in band if row <= max - score - len2 + len1 + i
+             * if the condition is met for the first cell in the block, it
+             * is met for all other cells in the blocks as well
+             */
+            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + s1.size() + 1) -
+                             static_cast<ptrdiff_t>(scores[last_block] + 2 + s2.size());
+            bool in_band_cond2 = static_cast<ptrdiff_t>(get_row_num(last_block)) <= cond;
+
+            if (in_band_cond1 && in_band_cond2) break;
+
+            /* distance is larger than max, so band stops to exist */
+            if (last_block == first_block) return max + 1;
+            --last_block;
+        }
+
+        /* Band adjustment: first_block */
+        for (; first_block < last_block; ++first_block) {
+            bool in_band_cond1 = scores[first_block] < max + word_size;
+
+            /* in band if row >= score - max - len2 + len1 + i
+             * if this condition is met for the last cell in the block, it
+             * is met for all other cells in the blocks as well
+             */
+            ptrdiff_t cond = static_cast<ptrdiff_t>(scores[first_block] + s1.size() + row) -
+                             static_cast<ptrdiff_t>(max + s2.size());
+            bool in_band_cond2 = static_cast<ptrdiff_t>(get_row_num(first_block)) >= cond;
+
+            if (in_band_cond1 && in_band_cond2) break;
+        }
     }
 
-    return (currDist <= max) ? currDist : max + 1;
+    if (last_block + 1 != words) return max + 1;
+
+    size_t dist = scores[words - 1];
+    return (dist <= max) ? dist : max + 1;
 }
 
 class OSA : public DistanceBase<OSA, size_t, 0, std::numeric_limits<int64_t>::max()> {
@@ -10574,6 +11654,13 @@ class OSA : public DistanceBase<OSA, size_t, 0, std::numeric_limits<int64_t>::ma
             return (s2.size() <= score_cutoff) ? s2.size() : score_cutoff + 1;
         else if (s1.size() < 64)
             return osa_hyrroe2003(PatternMatchVector(s1), s1, s2, score_cutoff);
+
+        /* upper bound */
+        score_cutoff = std::min(score_cutoff, s2.size());
+        if (score_cutoff < s2.size() - s1.size()) return score_cutoff + 1;
+
+        if (2 * score_cutoff + 1 <= 64)
+            return osa_hyrroe2003_small_band(BlockPatternMatchVector(s1), s1, s2, score_cutoff);
         else
             return osa_hyrroe2003_block(BlockPatternMatchVector(s1), s1, s2, score_cutoff);
     }
