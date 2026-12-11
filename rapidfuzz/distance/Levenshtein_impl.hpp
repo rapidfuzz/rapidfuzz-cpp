@@ -714,8 +714,8 @@ auto levenshtein_hyrroe2003_small_band(const Range<InputIt1>& s1, const Range<In
  * @param stop_row specifies the row to record when using RecordBitRow
  */
 template <bool RecordMatrix, bool RecordBitRow, typename InputIt2>
-auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1,
-                                  const Range<InputIt2>& s2, size_t max = std::numeric_limits<size_t>::max(),
+auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1, const Range<InputIt2>& s2,
+                                  size_t max = std::numeric_limits<size_t>::max(),
                                   size_t stop_row = std::numeric_limits<size_t>::max())
     -> LevenshteinResult<RecordMatrix, RecordBitRow>
 {
@@ -1320,7 +1320,8 @@ template <typename InputIt1, typename InputIt2>
 LevenshteinResult<false, true> levenshtein_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
                                                size_t max, size_t stop_row)
 {
-    return levenshtein_hyrroe2003_block<false, true>(BlockPatternMatchVector(s1), s1.size(), s2, max, stop_row);
+    return levenshtein_hyrroe2003_block<false, true>(BlockPatternMatchVector(s1), s1.size(), s2, max,
+                                                     stop_row);
 }
 
 template <typename InputIt1, typename InputIt2>

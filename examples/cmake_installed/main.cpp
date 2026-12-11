@@ -1,6 +1,6 @@
+#include <iostream>
 #include <rapidfuzz/fuzz.hpp>
 #include <string>
-#include <iostream>
 
 int main()
 {

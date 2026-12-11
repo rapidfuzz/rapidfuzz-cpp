@@ -34,8 +34,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         if (s1.size() > 1 && s2.size() > 1) {
             /* the exact bound and bounds that are larger than required */
             for (size_t max : {score, score + 17, s1.size() + s2.size()}) {
-                auto hpos = rapidfuzz::detail::find_lcs_hirschberg_pos(rapidfuzz::detail::make_range(s1),
-                                                                      rapidfuzz::detail::make_range(s2), max);
+                auto hpos = rapidfuzz::detail::find_lcs_hirschberg_pos(
+                    rapidfuzz::detail::make_range(s1), rapidfuzz::detail::make_range(s2), max);
                 size_t dist = s1.size() + s2.size() - 2 * (hpos.left_sim + hpos.right_sim);
                 if (dist != score) throw std::logic_error("find_lcs_hirschberg_pos failed");
             }

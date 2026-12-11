@@ -5,9 +5,9 @@
 #    include <catch2/matchers/catch_matchers_floating_point.hpp>
 #endif
 
+#include <random>
 #include <rapidfuzz/details/Range.hpp>
 #include <rapidfuzz/details/types.hpp>
-#include <random>
 #include <string>
 
 #include <rapidfuzz/distance.hpp>
@@ -23,10 +23,9 @@ size_t damerau_levenshtein_distance(const Sentence1& s1, const Sentence2& s2,
                                     size_t max = std::numeric_limits<size_t>::max())
 {
     size_t res1 = rapidfuzz::damerau_levenshtein_distance(s1, s2, max);
-    size_t res2 = rapidfuzz::damerau_levenshtein_distance(s1.begin(), s1.end(), s2.begin(),
-                                                                        s2.end(), max);
-    size_t res3 = rapidfuzz::damerau_levenshtein_distance(
-        make_bidir(s1.begin()), make_bidir(s1.end()), make_bidir(s2.begin()), make_bidir(s2.end()), max);
+    size_t res2 = rapidfuzz::damerau_levenshtein_distance(s1.begin(), s1.end(), s2.begin(), s2.end(), max);
+    size_t res3 = rapidfuzz::damerau_levenshtein_distance(make_bidir(s1.begin()), make_bidir(s1.end()),
+                                                          make_bidir(s2.begin()), make_bidir(s2.end()), max);
     rapidfuzz::CachedDamerauLevenshtein<rapidfuzz::char_type<Sentence1>> scorer(s1);
     size_t res4 = scorer.distance(s2, max);
     size_t res5 = scorer.distance(s2.begin(), s2.end(), max);
@@ -41,8 +40,7 @@ template <typename Sentence1, typename Sentence2>
 size_t damerau_levenshtein_similarity(const Sentence1& s1, const Sentence2& s2, size_t max = 0)
 {
     size_t res1 = rapidfuzz::damerau_levenshtein_similarity(s1, s2, max);
-    size_t res2 = rapidfuzz::damerau_levenshtein_similarity(s1.begin(), s1.end(), s2.begin(),
-                                                                          s2.end(), max);
+    size_t res2 = rapidfuzz::damerau_levenshtein_similarity(s1.begin(), s1.end(), s2.begin(), s2.end(), max);
     size_t res3 = rapidfuzz::damerau_levenshtein_similarity(
         make_bidir(s1.begin()), make_bidir(s1.end()), make_bidir(s2.begin()), make_bidir(s2.end()), max);
     rapidfuzz::CachedDamerauLevenshtein<rapidfuzz::char_type<Sentence1>> scorer(s1);
@@ -60,8 +58,8 @@ double damerau_levenshtein_normalized_distance(const Sentence1& s1, const Senten
                                                double score_cutoff = 1.0)
 {
     double res1 = rapidfuzz::damerau_levenshtein_normalized_distance(s1, s2, score_cutoff);
-    double res2 = rapidfuzz::damerau_levenshtein_normalized_distance(
-        s1.begin(), s1.end(), s2.begin(), s2.end(), score_cutoff);
+    double res2 = rapidfuzz::damerau_levenshtein_normalized_distance(s1.begin(), s1.end(), s2.begin(),
+                                                                     s2.end(), score_cutoff);
     double res3 = rapidfuzz::damerau_levenshtein_normalized_distance(
         make_bidir(s1.begin()), make_bidir(s1.end()), make_bidir(s2.begin()), make_bidir(s2.end()),
         score_cutoff);
@@ -80,8 +78,8 @@ double damerau_levenshtein_normalized_similarity(const Sentence1& s1, const Sent
                                                  double score_cutoff = 0.0)
 {
     double res1 = rapidfuzz::damerau_levenshtein_normalized_similarity(s1, s2, score_cutoff);
-    double res2 = rapidfuzz::damerau_levenshtein_normalized_similarity(
-        s1.begin(), s1.end(), s2.begin(), s2.end(), score_cutoff);
+    double res2 = rapidfuzz::damerau_levenshtein_normalized_similarity(s1.begin(), s1.end(), s2.begin(),
+                                                                       s2.end(), score_cutoff);
     double res3 = rapidfuzz::damerau_levenshtein_normalized_similarity(
         make_bidir(s1.begin()), make_bidir(s1.end()), make_bidir(s2.begin()), make_bidir(s2.end()),
         score_cutoff);
@@ -277,7 +275,8 @@ TEST_CASE("DamerauLevenshtein banded transpositions")
             }
             size_t reference = rapidfuzz_reference::damerau_levenshtein_distance(s1, s2);
             for (size_t cutoff : {size_t(0), size_t(1), size_t(3), size_t(8), reference - 1, reference,
-                                  reference + 1, size_t(100), size_t(1000)}) {
+                                  reference + 1, size_t(100), size_t(1000)})
+            {
                 size_t expected = reference <= cutoff ? reference : cutoff + 1;
                 REQUIRE(rapidfuzz::damerau_levenshtein_distance(s1, s2, cutoff) == expected);
             }
@@ -324,8 +323,7 @@ TEST_CASE("DamerauLevenshtein editops")
 
     SECTION("transposition is returned")
     {
-        auto ops = rapidfuzz::damerau_levenshtein_editops(std::string("abcd"),
-                                                                        std::string("acbd"));
+        auto ops = rapidfuzz::damerau_levenshtein_editops(std::string("abcd"), std::string("acbd"));
         REQUIRE(ops.size() == 1);
         REQUIRE(ops[0].type == rapidfuzz::EditType::Transpose);
         REQUIRE(ops[0].src_pos == 1);

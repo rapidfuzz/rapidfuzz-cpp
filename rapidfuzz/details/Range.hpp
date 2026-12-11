@@ -57,9 +57,10 @@ using remove_cvref_t = typename std::remove_cv<typename std::remove_reference<T>
  */
 template <typename T>
 auto has_contiguous_data_test(int) -> std::integral_constant<
-    bool, std::is_pointer<decltype(std::declval<T&>().data())>::value &&
-              std::is_same<remove_cvref_t<typename std::remove_pointer<decltype(std::declval<T&>().data())>::type>,
-                           remove_cvref_t<typename T::value_type>>::value>;
+    bool,
+    std::is_pointer<decltype(std::declval<T&>().data())>::value &&
+        std::is_same<remove_cvref_t<typename std::remove_pointer<decltype(std::declval<T&>().data())>::type>,
+                     remove_cvref_t<typename T::value_type>>::value>;
 
 template <typename T>
 auto has_contiguous_data_test(long) -> std::false_type;

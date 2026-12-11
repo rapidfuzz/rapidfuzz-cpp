@@ -168,8 +168,8 @@ void osa_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPattern
  * have to be shifted by one bit, since the band moved by one position.
  */
 template <typename InputIt2>
-size_t osa_hyrroe2003_small_band(const BlockPatternMatchVector& PM, size_t len1,
-                                 const Range<InputIt2>& s2, size_t max)
+size_t osa_hyrroe2003_small_band(const BlockPatternMatchVector& PM, size_t len1, const Range<InputIt2>& s2,
+                                 size_t max)
 {
     static constexpr bool extended_ascii_only =
         BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
@@ -255,8 +255,8 @@ size_t osa_hyrroe2003_small_band(const BlockPatternMatchVector& PM, size_t len1,
  * the shorter string.
  */
 template <typename InputIt2>
-size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1,
-                            const Range<InputIt2>& s2, size_t max = std::numeric_limits<size_t>::max())
+size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1, const Range<InputIt2>& s2,
+                            size_t max = std::numeric_limits<size_t>::max())
 {
     static constexpr bool extended_ascii_only =
         BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();

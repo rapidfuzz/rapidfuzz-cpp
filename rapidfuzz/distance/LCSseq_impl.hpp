@@ -272,8 +272,8 @@ auto lcs_unroll(const PMV& block, const Range<InputIt2>& s2, size_t score_cutoff
  * The paper refers to s1 as m and s2 as n
  */
 template <bool RecordMatrix, typename PMV, typename InputIt2>
-auto lcs_blockwise(const PMV& PM, size_t len1, const Range<InputIt2>& s2,
-                   size_t score_cutoff = 0) -> LCSseqResult<RecordMatrix>
+auto lcs_blockwise(const PMV& PM, size_t len1, const Range<InputIt2>& s2, size_t score_cutoff = 0)
+    -> LCSseqResult<RecordMatrix>
 {
     assert(score_cutoff <= len1);
     assert(score_cutoff <= s2.size());
@@ -330,8 +330,7 @@ auto lcs_blockwise(const PMV& PM, size_t len1, const Range<InputIt2>& s2,
 
         if (row > band_width_right) first_block = (row - band_width_right) / word_size;
 
-        if (row + 2 + band_width_left <= len1)
-            last_block = ceil_div(row + 2 + band_width_left, word_size);
+        if (row + 2 + band_width_left <= len1) last_block = ceil_div(row + 2 + band_width_left, word_size);
 
         iter_s2++;
     }
@@ -346,8 +345,7 @@ auto lcs_blockwise(const PMV& PM, size_t len1, const Range<InputIt2>& s2,
 }
 
 template <typename PMV, typename InputIt2>
-size_t longest_common_subsequence(const PMV& PM, size_t len1, const Range<InputIt2>& s2,
-                                  size_t score_cutoff)
+size_t longest_common_subsequence(const PMV& PM, size_t len1, const Range<InputIt2>& s2, size_t score_cutoff)
 {
     assert(score_cutoff <= len1);
     assert(score_cutoff <= s2.size());
@@ -380,7 +378,8 @@ template <typename InputIt1, typename InputIt2>
 size_t longest_common_subsequence(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t score_cutoff)
 {
     if (s1.empty()) return 0;
-    if (s1.size() <= 64) return longest_common_subsequence(PatternMatchVector(s1), s1.size(), s2, score_cutoff);
+    if (s1.size() <= 64)
+        return longest_common_subsequence(PatternMatchVector(s1), s1.size(), s2, score_cutoff);
 
     return longest_common_subsequence(BlockPatternMatchVector(s1), s1.size(), s2, score_cutoff);
 }

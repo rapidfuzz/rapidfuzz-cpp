@@ -840,8 +840,9 @@ jaro_similarity_simd_short_s2(MutableRange<double> scores, const detail::BlockPa
 }
 
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
-static inline void jaro_similarity_simd(MutableRange<double> scores, const detail::BlockPatternMatchVector& block,
-                                        VecType* s1_lengths, size_t s1_lengths_size, const Range<InputIt>& s2,
+static inline void jaro_similarity_simd(MutableRange<double> scores,
+                                        const detail::BlockPatternMatchVector& block, VecType* s1_lengths,
+                                        size_t s1_lengths_size, const Range<InputIt>& s2,
                                         double score_cutoff) noexcept
 {
     if (score_cutoff > 1.0) {

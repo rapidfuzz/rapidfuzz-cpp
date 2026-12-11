@@ -39,8 +39,8 @@ static void validate_long_pair(const std::vector<uint8_t>& narrow1, const std::v
 
     for (size_t cutoff : interesting_cutoffs(reference_dist, s1.size(), s2.size())) {
         size_t expected = reference_dist <= cutoff ? reference_dist : cutoff + 1;
-        size_t dist =
-            rapidfuzz::indel_distance(s1.data(), s1.data() + s1.size(), s2.data(), s2.data() + s2.size(), cutoff);
+        size_t dist = rapidfuzz::indel_distance(s1.data(), s1.data() + s1.size(), s2.data(),
+                                                s2.data() + s2.size(), cutoff);
         if (dist != expected) {
             print_seq("s1: ", s1);
             print_seq("s2: ", s2);

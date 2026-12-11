@@ -66,7 +66,6 @@ void validate_distance(size_t reference_dist, const std::vector<uint8_t>& s1, co
                                std::to_string(reference_dist) + std::string(", score = ") +
                                std::to_string(dist) + ")");
     }
-
 }
 
 /* validates a pair for the boundary cutoffs and a dense range of small cutoffs, in both directions */
@@ -113,7 +112,8 @@ static void validate_long_pair(const std::vector<uint8_t>& narrow1, const std::v
     /* iterators of a deque are never converted to pointers, so they use the bit-parallel algorithms */
     std::deque<CharT> ref1(s1.begin(), s1.end());
     std::deque<CharT> ref2(s2.begin(), s2.end());
-    size_t reference_dist = rapidfuzz::levenshtein_distance(ref1.begin(), ref1.end(), ref2.begin(), ref2.end());
+    size_t reference_dist =
+        rapidfuzz::levenshtein_distance(ref1.begin(), ref1.end(), ref2.begin(), ref2.end());
 
     for (size_t cutoff : interesting_cutoffs(reference_dist, s1.size(), s2.size())) {
         size_t expected = reference_dist <= cutoff ? reference_dist : cutoff + 1;

@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-11 23:02:47.900810
+//  Generated: 2026-12-11 23:12:32.748535
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -2039,8 +2039,9 @@ size_t remove_common_prefix(Range<InputIt1>& s1, Range<InputIt2>& s2);
 template <typename InputIt1, typename InputIt2>
 size_t remove_common_suffix(Range<InputIt1>& s1, Range<InputIt2>& s2);
 
+/* raw pointers are always returned as pointers to const (see canonical_iterator) */
 template <typename InputIt, typename CharT = iter_value_t<InputIt>>
-SplittedSentenceView<InputIt> sorted_split(InputIt first, InputIt last);
+SplittedSentenceView<canonical_iterator_t<InputIt>> sorted_split(InputIt first, InputIt last);
 
 static inline void* rf_aligned_alloc(size_t alignment, size_t size)
 {
@@ -4580,9 +4581,12 @@ bool is_space(const CharT ch)
 }
 
 template <typename InputIt, typename CharT>
-SplittedSentenceView<InputIt> sorted_split(InputIt first, InputIt last)
+SplittedSentenceView<canonical_iterator_t<InputIt>> sorted_split(InputIt first_, InputIt last_)
 {
-    RangeVec<InputIt> splitted;
+    using Iter = canonical_iterator_t<InputIt>;
+    Iter first = first_;
+    Iter last = last_;
+    RangeVec<Iter> splitted;
     auto second = first;
 
     for (; first != last; first = second + 1) {
@@ -4597,7 +4601,7 @@ SplittedSentenceView<InputIt> sorted_split(InputIt first, InputIt last)
 
     std::sort(splitted.begin(), splitted.end());
 
-    return SplittedSentenceView<InputIt>(splitted);
+    return SplittedSentenceView<Iter>(splitted);
 }
 
 } // namespace detail
@@ -12960,7 +12964,7 @@ template <typename CharT1>
 struct CachedTokenSetRatio {
     template <typename InputIt1>
     CachedTokenSetRatio(InputIt1 first1, InputIt1 last1)
-        : s1(first1, last1), tokens_s1(detail::sorted_split(std::begin(s1), std::end(s1)))
+        : s1(first1, last1), tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size()))
     {}
 
     template <typename Sentence1>
@@ -12977,7 +12981,7 @@ struct CachedTokenSetRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<typename std::vector<CharT1>::iterator> tokens_s1;
+    detail::SplittedSentenceView<const CharT1*> tokens_s1;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -13019,7 +13023,7 @@ template <typename CharT1>
 struct CachedPartialTokenSetRatio {
     template <typename InputIt1>
     CachedPartialTokenSetRatio(InputIt1 first1, InputIt1 last1)
-        : s1(first1, last1), tokens_s1(detail::sorted_split(std::begin(s1), std::end(s1)))
+        : s1(first1, last1), tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size()))
     {}
 
     template <typename Sentence1>
@@ -13036,7 +13040,7 @@ struct CachedPartialTokenSetRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<typename std::vector<CharT1>::iterator> tokens_s1;
+    detail::SplittedSentenceView<const CharT1*> tokens_s1;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -13078,7 +13082,7 @@ struct CachedTokenRatio {
     template <typename InputIt1>
     CachedTokenRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1),
-          s1_tokens(detail::sorted_split(std::begin(s1), std::end(s1))),
+          s1_tokens(detail::sorted_split(s1.data(), s1.data() + s1.size())),
           s1_sorted(s1_tokens.join()),
           cached_ratio_s1_sorted(s1_sorted)
     {}
@@ -13097,7 +13101,7 @@ struct CachedTokenRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<typename std::vector<CharT1>::iterator> s1_tokens;
+    detail::SplittedSentenceView<const CharT1*> s1_tokens;
     std::vector<CharT1> s1_sorted;
     CachedRatio<CharT1> cached_ratio_s1_sorted;
 };
@@ -13142,7 +13146,7 @@ struct CachedPartialTokenRatio {
     template <typename InputIt1>
     CachedPartialTokenRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1),
-          tokens_s1(detail::sorted_split(std::begin(s1), std::end(s1))),
+          tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size())),
           s1_sorted(tokens_s1.join())
     {}
 
@@ -13160,7 +13164,7 @@ struct CachedPartialTokenRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<typename std::vector<CharT1>::iterator> tokens_s1;
+    detail::SplittedSentenceView<const CharT1*> tokens_s1;
     std::vector<CharT1> s1_sorted;
 };
 
@@ -13220,7 +13224,7 @@ private:
     // multiple times
     std::vector<CharT1> s1;
     CachedPartialRatio<CharT1> cached_partial_ratio;
-    detail::SplittedSentenceView<typename std::vector<CharT1>::iterator> tokens_s1;
+    detail::SplittedSentenceView<const CharT1*> tokens_s1;
     std::vector<CharT1> s1_sorted;
     rapidfuzz::detail::BlockPatternMatchVector blockmap_s1_sorted;
 };
@@ -14970,7 +14974,7 @@ template <typename InputIt1>
 CachedWRatio<Sentence1>::CachedWRatio(InputIt1 first1, InputIt1 last1)
     : s1(first1, last1),
       cached_partial_ratio(first1, last1),
-      tokens_s1(detail::sorted_split(std::begin(s1), std::end(s1))),
+      tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size())),
       s1_sorted(tokens_s1.join()),
       blockmap_s1_sorted(detail::make_range(s1_sorted))
 {}

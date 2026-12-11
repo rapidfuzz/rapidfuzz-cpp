@@ -4,10 +4,10 @@
 #pragma once
 #include "common.hpp"
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <array>
 #include <unordered_map>
 #include <vector>
 

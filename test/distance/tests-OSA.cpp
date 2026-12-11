@@ -5,10 +5,10 @@
 #    include <catch2/matchers/catch_matchers_floating_point.hpp>
 #endif
 
-#include <rapidfuzz/details/types.hpp>
-#include <rapidfuzz/distance/OSA.hpp>
 #include <algorithm>
 #include <random>
+#include <rapidfuzz/details/types.hpp>
+#include <rapidfuzz/distance/OSA.hpp>
 #include <string>
 #include <vector>
 

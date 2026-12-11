@@ -81,7 +81,8 @@ size_t levenshtein_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, In
         for (size_t pos2 = 0; pos2 < len2; ++pos2) {
             size_t cost = (first1[pos1] == first2[pos2]) ? 0 : weights.replace_cost;
             size_t up = row[pos2 + 1]; /* matrix(pos1, pos2 + 1) */
-            row[pos2 + 1] = std::min({up + weights.delete_cost, row[pos2] + weights.insert_cost, diag + cost});
+            row[pos2 + 1] =
+                std::min({up + weights.delete_cost, row[pos2] + weights.insert_cost, diag + cost});
             diag = up;
         }
     }

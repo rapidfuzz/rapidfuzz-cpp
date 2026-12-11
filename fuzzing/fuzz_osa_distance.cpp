@@ -75,9 +75,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         if (s1_.size() > 1500 || s2_.size() > 1500) break;
 
         size_t reference_dist = rapidfuzz_reference::osa_distance(s1_, s2_);
-        for (size_t cutoff : {reference_dist, reference_dist + 1, reference_dist ? reference_dist - 1 : 0,
-                              size_t(16), size_t(31), size_t(32), size_t(64),
-                              std::numeric_limits<size_t>::max()}) {
+        for (size_t cutoff :
+             {reference_dist, reference_dist + 1, reference_dist ? reference_dist - 1 : 0, size_t(16),
+              size_t(31), size_t(32), size_t(64), std::numeric_limits<size_t>::max()})
+        {
             validate_distance(reference_dist, s1_, s2_, cutoff);
             validate_distance(reference_dist, s2_, s1_, cutoff);
         }

@@ -36,7 +36,8 @@ template <typename Charset>
 static void BM_DamerauLevenshtein_Long(benchmark::State& state)
 {
     size_t len = static_cast<size_t>(state.range(0));
-    size_t cutoff = state.range(1) == 0 ? std::numeric_limits<size_t>::max() : static_cast<size_t>(state.range(1));
+    size_t cutoff =
+        state.range(1) == 0 ? std::numeric_limits<size_t>::max() : static_cast<size_t>(state.range(1));
     std::mt19937 engine = make_engine();
     std::vector<Str<Charset>> seq1;
     std::vector<Str<Charset>> seq2;
@@ -48,8 +49,7 @@ static void BM_DamerauLevenshtein_Long(benchmark::State& state)
     size_t num = 0;
     for (auto _ : state) {
         for (size_t i = 0; i < seq1.size(); ++i)
-            benchmark::DoNotOptimize(
-                rapidfuzz::damerau_levenshtein_distance(seq1[i], seq2[i], cutoff));
+            benchmark::DoNotOptimize(rapidfuzz::damerau_levenshtein_distance(seq1[i], seq2[i], cutoff));
         num += seq1.size();
     }
 
@@ -75,8 +75,7 @@ static void BM_DamerauLevenshtein_Reject(benchmark::State& state)
     size_t num = 0;
     for (auto _ : state) {
         for (size_t i = 0; i < seq1.size(); ++i)
-            benchmark::DoNotOptimize(
-                rapidfuzz::damerau_levenshtein_distance(seq1[i], seq2[i], cutoff));
+            benchmark::DoNotOptimize(rapidfuzz::damerau_levenshtein_distance(seq1[i], seq2[i], cutoff));
         num += seq1.size();
     }
 
@@ -90,8 +89,14 @@ BENCHMARK_CHARSETS(BM_DamerauLevenshtein, 32);
 BENCHMARK_CHARSETS(BM_DamerauLevenshtein, 64);
 
 #define DL_LONG_ARGS                                                                                         \
-    ->Args({250, 0})->Args({250, 16})->Args({1000, 0})->Args({1000, 16})->Args({1000, 64})->Args({3000, 0})  \
-        ->Args({3000, 16})->Args({3000, 64})
+    ->Args({250, 0})                                                                                         \
+        ->Args({250, 16})                                                                                    \
+        ->Args({1000, 0})                                                                                    \
+        ->Args({1000, 16})                                                                                   \
+        ->Args({1000, 64})                                                                                   \
+        ->Args({3000, 0})                                                                                    \
+        ->Args({3000, 16})                                                                                   \
+        ->Args({3000, 64})
 BENCHMARK_TEMPLATE(BM_DamerauLevenshtein_Long, Char) DL_LONG_ARGS;
 BENCHMARK_TEMPLATE(BM_DamerauLevenshtein_Long, U16Wide) DL_LONG_ARGS;
 

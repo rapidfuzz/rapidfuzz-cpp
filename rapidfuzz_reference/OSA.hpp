@@ -18,7 +18,6 @@ Matrix<size_t> osa_matrix(InputIt1 first1, InputIt1 last1, InputIt2 first2, Inpu
     auto at1 = [&](size_t i) { return first1[static_cast<std::ptrdiff_t>(i)]; };
     auto at2 = [&](size_t i) { return first2[static_cast<std::ptrdiff_t>(i)]; };
 
-
     Matrix<size_t> matrix(static_cast<size_t>(len1) + 1, static_cast<size_t>(len2) + 1);
 
     for (size_t i = 0; i <= len1; ++i)
@@ -54,7 +53,6 @@ size_t osa_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 l
     size_t len2 = static_cast<size_t>(std::distance(first2, last2));
     auto at1 = [&](size_t i) { return first1[static_cast<std::ptrdiff_t>(i)]; };
     auto at2 = [&](size_t i) { return first2[static_cast<std::ptrdiff_t>(i)]; };
-
 
     std::vector<size_t> prev2(len2 + 1);
     std::vector<size_t> prev(len2 + 1);

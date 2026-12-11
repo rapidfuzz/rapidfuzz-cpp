@@ -11,8 +11,7 @@ void validate_editops(const std::vector<uint8_t>& s1, const std::vector<uint8_t>
                       size_t score_hint = std::numeric_limits<size_t>::max())
 {
     rapidfuzz::Editops ops = rapidfuzz::levenshtein_editops(s1, s2, score_hint);
-    if (ops.size() != score)
-        throw std::logic_error("levenshtein_editops returned wrong number of edits");
+    if (ops.size() != score) throw std::logic_error("levenshtein_editops returned wrong number of edits");
 
     if (s2 != rapidfuzz::editops_apply_vec<uint8_t>(ops, s1, s2))
         throw std::logic_error("levenshtein_editops failed");

@@ -145,9 +145,9 @@ static inline std::vector<size_t> interesting_cutoffs(size_t reference, size_t l
 {
     size_t diff = len1 > len2 ? len1 - len2 : len2 - len1;
     size_t maxlen = std::max(len1, len2);
-    std::vector<size_t> cutoffs = {reference, reference + 1, diff,        diff + 1,
-                                   maxlen,    maxlen + 1,    len1 / 2,    len2 / 2,
-                                   std::numeric_limits<size_t>::max()};
+    std::vector<size_t> cutoffs = {reference, reference + 1, diff,
+                                   diff + 1,  maxlen,        maxlen + 1,
+                                   len1 / 2,  len2 / 2,      std::numeric_limits<size_t>::max()};
     if (reference > 0) cutoffs.push_back(reference - 1);
     if (reference > 1) cutoffs.push_back(reference - 2);
     if (diff > 0) cutoffs.push_back(diff - 1);

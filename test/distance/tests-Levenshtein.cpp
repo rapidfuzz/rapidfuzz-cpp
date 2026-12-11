@@ -5,10 +5,10 @@
 #    include <catch2/matchers/catch_matchers_floating_point.hpp>
 #endif
 
+#include <deque>
 #include <rapidfuzz/details/Range.hpp>
 #include <rapidfuzz/details/types.hpp>
 #include <rapidfuzz/distance/Levenshtein.hpp>
-#include <deque>
 #include <string>
 
 #include "examples/ocr.hpp"
@@ -586,8 +586,8 @@ static void check_levenshtein_pointers()
         const std::deque<CharT> ref1(s1.begin(), s1.end());
         const std::deque<CharT> ref2(s2.begin(), s2.end());
         auto dist_ref = [&](size_t cutoff) {
-            return rapidfuzz::levenshtein_distance(ref1.begin(), ref1.end(), ref2.begin(), ref2.end(), {1, 1, 1},
-                                                   cutoff);
+            return rapidfuzz::levenshtein_distance(ref1.begin(), ref1.end(), ref2.begin(), ref2.end(),
+                                                   {1, 1, 1}, cutoff);
         };
         auto dist_ptr = [&](size_t cutoff) {
             return rapidfuzz::levenshtein_distance(s1.data(), s1.data() + s1.size(), s2.data(),

@@ -137,7 +137,8 @@ Alignment random_alignment(std::mt19937& engine)
 
     for (size_t segments = 1 + engine() % 6; segments > 0; --segments) {
         switch (engine() % 6) {
-        case 0: {
+        case 0:
+        {
             char c = rc();
             res.s1 += c;
             res.s2 += c;
@@ -158,7 +159,8 @@ Alignment random_alignment(std::mt19937& engine)
             res.s2 += rc();
             res.ops.emplace_back(EditType::Insert, si, di++);
             break;
-        case 4: {
+        case 4:
+        {
             /* transposition with deleted characters between */
             size_t gap = engine() % 3;
             char a = rc();
@@ -176,7 +178,8 @@ Alignment random_alignment(std::mt19937& engine)
             di += 2;
             break;
         }
-        default: {
+        default:
+        {
             /* transposition with inserted characters between */
             size_t count = 1 + engine() % 3;
             char a = rc();
@@ -342,8 +345,9 @@ TEST_CASE("make_range converts contiguous containers to (const) pointers")
     static_assert(std::is_same<decltype(make_range(cvec)), Range<const uint32_t*>>::value, "const vector");
     static_assert(std::is_same<decltype(make_range(arr)), Range<const char*>>::value, "array");
     /* raw pointers are always const, so T* and const T* share one instantiation of the algorithms */
-    static_assert(std::is_same<decltype(make_range(vec.data(), vec.data() + 3)), Range<const uint16_t*>>::value,
-                  "pointers");
+    static_assert(
+        std::is_same<decltype(make_range(vec.data(), vec.data() + 3)), Range<const uint16_t*>>::value,
+        "pointers");
     {
         /* a Range of a mutable pointer must not exist (static_assert in Range) */
         Range<const uint16_t*> const_range(vec.data(), vec.data() + 3);
@@ -378,9 +382,9 @@ TEST_CASE("make_range converts contiguous containers to (const) pointers")
                   "vector iterators");
     static_assert(std::is_same<decltype(make_range(cstr.begin(), cstr.end())), Range<const char*>>::value,
                   "string iterators");
-    static_assert(std::is_same<decltype(make_range(deq.begin(), deq.end())),
-                               Range<std::deque<char>::iterator>>::value,
-                  "deque iterators");
+    static_assert(
+        std::is_same<decltype(make_range(deq.begin(), deq.end())), Range<std::deque<char>::iterator>>::value,
+        "deque iterators");
     REQUIRE(make_range(vec.begin(), vec.end()).begin() == vec.data());
     REQUIRE(make_range(vec.end(), vec.end()).empty());
 #endif
