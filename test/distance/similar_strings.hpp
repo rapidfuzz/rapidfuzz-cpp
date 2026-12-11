@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <random>
+#include <type_traits>
 #include <vector>
 
 /*
@@ -13,11 +14,30 @@
  * bit-parallel algorithms.
  */
 
+/* base value of the generated characters; avoids truncating constant casts for narrow types */
+template <typename CharT>
+CharT string_base(std::true_type /* single byte */)
+{
+    return static_cast<CharT>('a');
+}
+
+template <typename CharT>
+CharT string_base(std::false_type)
+{
+    return static_cast<CharT>(0x1000);
+}
+
+template <typename CharT>
+CharT string_base()
+{
+    return string_base<CharT>(std::integral_constant<bool, sizeof(CharT) == 1>());
+}
+
 template <typename CharT>
 std::vector<CharT> random_string(size_t len, size_t alphabet, std::mt19937_64& gen)
 {
     /* spread the characters, so wide types do not only contain small values */
-    const CharT base = sizeof(CharT) == 1 ? CharT('a') : CharT(0x1000);
+    const CharT base = string_base<CharT>();
     std::vector<CharT> res(len);
     for (auto& ch : res)
         ch = static_cast<CharT>(base + gen() % alphabet);
@@ -38,7 +58,7 @@ std::vector<CharT> periodic_string(size_t len, size_t period, size_t alphabet, s
 template <typename CharT>
 std::vector<CharT> mutate_string(std::vector<CharT> s, size_t edits, size_t alphabet, std::mt19937_64& gen)
 {
-    const CharT base = sizeof(CharT) == 1 ? CharT('a') : CharT(0x1000);
+    const CharT base = string_base<CharT>();
     for (size_t i = 0; i < edits; ++i) {
         size_t pos = gen() % (s.empty() ? 1 : s.size());
         CharT ch = static_cast<CharT>(base + gen() % alphabet);
