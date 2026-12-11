@@ -141,7 +141,10 @@ private:
                 for (; prefix < max_prefix; ++prefix)
                     if (static_cast<uint64_t>(s2[prefix]) != prefixes[i][prefix]) break;
 
-                scores[i] += static_cast<double>(prefix) * prefix_weight * (1.0 - scores[i]);
+                // avoid fma
+                double prefix_sim = static_cast<double>(prefix) * prefix_weight;
+                double bonus = prefix_sim * (1.0 - scores[i]);
+                scores[i] += bonus;
                 scores[i] = std::min(scores[i], 1.0);
             }
 
