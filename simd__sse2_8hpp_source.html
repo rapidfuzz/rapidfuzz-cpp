@@ -874,7 +874,7 @@ $(function(){initNavTree('simd__sse2_8hpp_source.html','',''); });
 <div class="line"><a id="l00781" name="l00781"></a><span class="lineno">  781</span> </div>
 <div class="line"><a id="l00782" name="l00782"></a><span class="lineno">  782</span>    lane_bits operator~() const noexcept</div>
 <div class="line"><a id="l00783" name="l00783"></a><span class="lineno">  783</span>    {</div>
-<div class="line"><a id="l00784" name="l00784"></a><span class="lineno">  784</span>        <span class="keywordflow">return</span> lane_bits(~bits);</div>
+<div class="line"><a id="l00784" name="l00784"></a><span class="lineno">  784</span>        <span class="keywordflow">return</span> lane_bits(<span class="keyword">static_cast&lt;</span>uint16_t<span class="keyword">&gt;</span>(~bits));</div>
 <div class="line"><a id="l00785" name="l00785"></a><span class="lineno">  785</span>    }</div>
 <div class="line"><a id="l00786" name="l00786"></a><span class="lineno">  786</span> </div>
 <div class="line"><a id="l00787" name="l00787"></a><span class="lineno">  787</span>    <span class="keywordtype">bool</span> any() const noexcept</div>
