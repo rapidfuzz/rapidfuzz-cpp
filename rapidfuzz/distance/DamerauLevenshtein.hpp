@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright © 2022-present Max Bachmann */
 
+#pragma once
 #include <algorithm>
 #include <rapidfuzz/distance/DamerauLevenshtein_impl.hpp>
 
@@ -11,8 +12,6 @@ namespace rapidfuzz {
  * @{
  */
 
-/* the API will require a change when adding custom weights */
-namespace experimental {
 /**
  * @brief Calculates the Damerau Levenshtein distance between two strings.
  *
@@ -34,6 +33,23 @@ namespace experimental {
  *
  * @return Damerau Levenshtein distance between s1 and s2
  */
+/**
+ * @brief Calculates the edit operations required to turn s1 into s2 with the minimal number of
+ *        insertions, deletions, substitutions and transpositions of adjacent characters.
+ */
+template <typename InputIt1, typename InputIt2>
+Editops damerau_levenshtein_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+{
+    return detail::damerau_levenshtein_editops(detail::make_range(first1, last1),
+                                               detail::make_range(first2, last2));
+}
+
+template <typename Sentence1, typename Sentence2>
+Editops damerau_levenshtein_editops(const Sentence1& s1, const Sentence2& s2)
+{
+    return detail::damerau_levenshtein_editops(detail::make_range(s1), detail::make_range(s2));
+}
+
 template <typename InputIt1, typename InputIt2>
 size_t damerau_levenshtein_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                     size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -141,7 +157,7 @@ private:
     template <typename InputIt2>
     size_t _distance(const detail::Range<InputIt2>& s2, size_t score_cutoff, size_t) const
     {
-        return rapidfuzz::experimental::damerau_levenshtein_distance(s1, s2, score_cutoff);
+        return rapidfuzz::damerau_levenshtein_distance(s1, s2, score_cutoff);
     }
 
     std::vector<CharT1> s1;
@@ -154,8 +170,6 @@ explicit CachedDamerauLevenshtein(const Sentence1& s1_) -> CachedDamerauLevensht
 template <typename InputIt1>
 CachedDamerauLevenshtein(InputIt1 first1, InputIt1 last1) -> CachedDamerauLevenshtein<iter_value_t<InputIt1>>;
 #endif
-
-} // namespace experimental
 
 /** @} */
 

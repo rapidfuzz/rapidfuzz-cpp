@@ -18,6 +18,7 @@ create_fuzzer(indel_editops)
 create_fuzzer(osa_distance)
 
 create_fuzzer(damerau_levenshtein_distance)
+create_fuzzer(damerau_levenshtein_editops)
 
 create_fuzzer(jaro_similarity)
 

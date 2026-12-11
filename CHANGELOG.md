@@ -3,6 +3,7 @@
 ## [3.5.0] -
 ### Changed
 - add Transpositions to Editops and Opcodes
+- add `damerau_levenshtein_editops`, which returns an optimal alignment including transpositions in linear space (based on LS_TRACE2 from Zhao and Sahni)
 
 ### Fixed
 - fix results exactly at `score_cutoff` being dropped due to rounding when converting the cutoff between scales

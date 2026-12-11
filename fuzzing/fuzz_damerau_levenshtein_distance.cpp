@@ -13,7 +13,7 @@ static void validate_distance(size_t reference_dist, const std::vector<uint8_t>&
 {
     if (reference_dist > score_cutoff) reference_dist = score_cutoff + 1;
 
-    auto dist = rapidfuzz::experimental::damerau_levenshtein_distance(s1, s2, score_cutoff);
+    auto dist = rapidfuzz::damerau_levenshtein_distance(s1, s2, score_cutoff);
     if (dist != reference_dist) {
         print_seq("s1", s1);
         print_seq("s2", s2);

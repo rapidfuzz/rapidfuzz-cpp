@@ -21,7 +21,7 @@ static void BM_DamerauLevenshtein(benchmark::State& state)
     for (auto _ : state) {
         for (size_t j = 0; j < seq2.size(); ++j)
             for (size_t i = 0; i < seq1.size(); ++i)
-                benchmark::DoNotOptimize(rapidfuzz::experimental::damerau_levenshtein_distance(seq1[i], seq2[j]));
+                benchmark::DoNotOptimize(rapidfuzz::damerau_levenshtein_distance(seq1[i], seq2[j]));
 
         num += seq1.size() * seq2.size();
     }
@@ -49,7 +49,7 @@ static void BM_DamerauLevenshtein_Long(benchmark::State& state)
     for (auto _ : state) {
         for (size_t i = 0; i < seq1.size(); ++i)
             benchmark::DoNotOptimize(
-                rapidfuzz::experimental::damerau_levenshtein_distance(seq1[i], seq2[i], cutoff));
+                rapidfuzz::damerau_levenshtein_distance(seq1[i], seq2[i], cutoff));
         num += seq1.size();
     }
 
@@ -76,7 +76,7 @@ static void BM_DamerauLevenshtein_Reject(benchmark::State& state)
     for (auto _ : state) {
         for (size_t i = 0; i < seq1.size(); ++i)
             benchmark::DoNotOptimize(
-                rapidfuzz::experimental::damerau_levenshtein_distance(seq1[i], seq2[i], cutoff));
+                rapidfuzz::damerau_levenshtein_distance(seq1[i], seq2[i], cutoff));
         num += seq1.size();
     }
 
