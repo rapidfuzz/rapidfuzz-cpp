@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['ratio_0',['ratio',['../group__Fuzz.html#ga306278c79c5f49d696dff2e0dff7f819',1,'rapidfuzz::fuzz']]]
+  ['qratio_0',['QRatio',['../group__Fuzz.html#ga54d01a1f46d05d9eaa99708e66a1c502',1,'rapidfuzz::fuzz']]]
 ];

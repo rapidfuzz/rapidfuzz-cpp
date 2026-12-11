@@ -1,5 +1,7 @@
 var group__Distance =
 [
+    [ "rapidfuzz::damerau_levenshtein_editops", "group__Distance.html#gaa965b05d80b52dca9424737864bfd127", null ],
+    [ "rapidfuzz::damerau_levenshtein_normalized_similarity", "group__Distance.html#ga03c3b66cba33f2ea736205927f93a19f", null ],
     [ "rapidfuzz::hamming_distance", "group__Distance.html#gad645c6459125b6419b484cde6e7a7e31", null ],
     [ "rapidfuzz::hamming_normalized_similarity", "group__Distance.html#gacd0fd514246c8db03d55414b9d34876e", null ],
     [ "rapidfuzz::levenshtein_distance", "group__Distance.html#ga32c98dc4371143e475eb2f18937e2638", null ],

@@ -97,6 +97,12 @@ $(function(){initNavTree('group__Distance.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
+<tr class="memitem:gaa965b05d80b52dca9424737864bfd127" id="r_gaa965b05d80b52dca9424737864bfd127"><td class="memTemplParams" colspan="2">template&lt;typename InputIt1, typename InputIt2&gt; </td></tr>
+<tr class="memitem:gaa965b05d80b52dca9424737864bfd127 template"><td class="memItemLeft" align="right" valign="top">Editops&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gaa965b05d80b52dca9424737864bfd127">rapidfuzz::damerau_levenshtein_editops</a> (InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)</td></tr>
+<tr class="memdesc:gaa965b05d80b52dca9424737864bfd127"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calculates the Damerau Levenshtein distance between two strings.  <br /></td></tr>
+<tr class="memitem:ga03c3b66cba33f2ea736205927f93a19f" id="r_ga03c3b66cba33f2ea736205927f93a19f"><td class="memTemplParams" colspan="2">template&lt;typename InputIt1, typename InputIt2&gt; </td></tr>
+<tr class="memitem:ga03c3b66cba33f2ea736205927f93a19f template"><td class="memItemLeft" align="right" valign="top">double&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga03c3b66cba33f2ea736205927f93a19f">rapidfuzz::damerau_levenshtein_normalized_similarity</a> (InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff=0.0)</td></tr>
+<tr class="memdesc:ga03c3b66cba33f2ea736205927f93a19f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calculates a normalized Damerau Levenshtein similarity.  <br /></td></tr>
 <tr class="memitem:gad645c6459125b6419b484cde6e7a7e31" id="r_gad645c6459125b6419b484cde6e7a7e31"><td class="memTemplParams" colspan="2">template&lt;typename InputIt1, typename InputIt2&gt; </td></tr>
 <tr class="memitem:gad645c6459125b6419b484cde6e7a7e31 template"><td class="memItemLeft" align="right" valign="top">size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gad645c6459125b6419b484cde6e7a7e31">rapidfuzz::hamming_distance</a> (InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, bool pad_=true, size_t score_cutoff=std::numeric_limits&lt; size_t &gt;::max())</td></tr>
 <tr class="memdesc:gad645c6459125b6419b484cde6e7a7e31"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calculates the Hamming distance between two strings.  <br /></td></tr>
@@ -122,6 +128,119 @@ Functions</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <p>String distance and similarity measurements. </p>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="gaa965b05d80b52dca9424737864bfd127" name="gaa965b05d80b52dca9424737864bfd127"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gaa965b05d80b52dca9424737864bfd127">&#9670;&#160;</a></span>damerau_levenshtein_editops()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename InputIt1, typename InputIt2&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">Editops rapidfuzz::damerau_levenshtein_editops </td>
+          <td>(</td>
+          <td class="paramtype">InputIt1</td>          <td class="paramname"><span class="paramname"><em>first1</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt1</td>          <td class="paramname"><span class="paramname"><em>last1</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt2</td>          <td class="paramname"><span class="paramname"><em>first2</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt2</td>          <td class="paramname"><span class="paramname"><em>last2</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p><code>#include &lt;DamerauLevenshtein.hpp&gt;</code></p>
+
+<p>Calculates the Damerau Levenshtein distance between two strings. </p>
+<dl class="tparams"><dt>Template Parameters</dt><dd>
+  <table class="tparams">
+    <tr><td class="paramname">Sentence1</td><td>This is a string that can be converted to basic_string_view&lt;char_type&gt; </td></tr>
+    <tr><td class="paramname">Sentence2</td><td>This is a string that can be converted to basic_string_view&lt;char_type&gt;</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">s1</td><td>string to compare with s2 (for type info check Template parameters above) </td></tr>
+    <tr><td class="paramname">s2</td><td>string to compare with s1 (for type info check Template parameters above) </td></tr>
+    <tr><td class="paramname">max</td><td>Maximum Damerau Levenshtein distance between s1 and s2, that is considered as a result. If the distance is bigger than max, max + 1 is returned instead. Default is std::numeric_limits&lt;size_t&gt;::max(), which deactivates this behaviour.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Damerau Levenshtein distance between s1 and s2</dd></dl>
+<p>Calculates the edit operations required to turn s1 into s2 with the minimal number of insertions, deletions, substitutions and transpositions of adjacent characters. </p>
+
+</div>
+</div>
+<a id="ga03c3b66cba33f2ea736205927f93a19f" name="ga03c3b66cba33f2ea736205927f93a19f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga03c3b66cba33f2ea736205927f93a19f">&#9670;&#160;</a></span>damerau_levenshtein_normalized_similarity()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename InputIt1, typename InputIt2&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">double rapidfuzz::damerau_levenshtein_normalized_similarity </td>
+          <td>(</td>
+          <td class="paramtype">InputIt1</td>          <td class="paramname"><span class="paramname"><em>first1</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt1</td>          <td class="paramname"><span class="paramname"><em>last1</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt2</td>          <td class="paramname"><span class="paramname"><em>first2</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt2</td>          <td class="paramname"><span class="paramname"><em>last2</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>score_cutoff</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0.0</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p><code>#include &lt;DamerauLevenshtein.hpp&gt;</code></p>
+
+<p>Calculates a normalized Damerau Levenshtein similarity. </p>
+<p>Both string require a similar length</p>
+<dl class="tparams"><dt>Template Parameters</dt><dd>
+  <table class="tparams">
+    <tr><td class="paramname">Sentence1</td><td>This is a string that can be converted to basic_string_view&lt;char_type&gt; </td></tr>
+    <tr><td class="paramname">Sentence2</td><td>This is a string that can be converted to basic_string_view&lt;char_type&gt;</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">s1</td><td>string to compare with s2 (for type info check Template parameters above) </td></tr>
+    <tr><td class="paramname">s2</td><td>string to compare with s1 (for type info check Template parameters above) </td></tr>
+    <tr><td class="paramname">score_cutoff</td><td>Optional argument for a score threshold as a float between 0 and 1.0. For ratio &lt; score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Normalized Damerau Levenshtein distance between s1 and s2 as a float between 0 and 1.0 </dd></dl>
+
+</div>
+</div>
 <a id="gad645c6459125b6419b484cde6e7a7e31" name="gad645c6459125b6419b484cde6e7a7e31"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#gad645c6459125b6419b484cde6e7a7e31">&#9670;&#160;</a></span>hamming_distance()</h2>
 
