@@ -19,6 +19,11 @@
 - `Levenshtein` with weights where a replacement is at least as expensive as an insertion plus a deletion
   (e.g. `(1, 2, 3)`) is now calculated using the LCS even when the insertion and deletion weights differ.
 - add simd optimized prefix/suffix removal
+- use the O(ND) algorithm of Myers for `Indel` / `LCSseq` and the diagonal transition algorithm of Landau and
+  Vishkin for the uniform `Levenshtein` distance (both bidirectional), when `score_cutoff` is small compared to
+  the length of long strings. This is significantly faster for long strings that are similar
+- `Indel` calculated the LCS using a `score_cutoff` that was twice as loose as required,
+  which doubled the width of the calculated band
 
 ## [3.4.0] - 2026-12-09
 ### Fixed

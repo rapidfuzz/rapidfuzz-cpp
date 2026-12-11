@@ -7,12 +7,17 @@
 #    include <catch2/catch_test_macros.hpp>
 #endif
 
+#include <array>
 #include <cstdint>
+#include <deque>
+#include <list>
 #include <random>
 #include <rapidfuzz/details/common.hpp>
 #include <rapidfuzz/distance.hpp>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
+#include <vector>
 
 TEST_CASE("remove affix")
 {
@@ -313,4 +318,56 @@ TEST_CASE("transpose editops")
             }
         }
     }
+}
+
+/* containers with contiguous storage are converted to pointers, so algorithms can compare multiple
+ * characters at once */
+TEST_CASE("make_range converts contiguous containers to pointers")
+{
+    using rapidfuzz::detail::make_range;
+    using rapidfuzz::detail::Range;
+
+    std::string str = "abc";
+    const std::string cstr = "abc";
+    std::vector<uint16_t> vec = {1, 2, 3};
+    const std::vector<uint32_t> cvec = {1, 2, 3};
+    std::array<char, 3> arr = {{'a', 'b', 'c'}};
+    std::vector<bool> vbool = {true, false};
+    std::deque<char> deq = {'a', 'b'};
+    std::list<char> lst = {'a', 'b'};
+
+    static_assert(std::is_pointer<decltype(make_range(str).begin())>::value, "string");
+    static_assert(std::is_same<decltype(make_range(cstr)), Range<const char*>>::value, "const string");
+    static_assert(std::is_same<decltype(make_range(vec)), Range<uint16_t*>>::value, "vector");
+    static_assert(std::is_same<decltype(make_range(cvec)), Range<const uint32_t*>>::value, "const vector");
+    static_assert(std::is_same<decltype(make_range(arr)), Range<char*>>::value, "array");
+    /* no contiguous storage */
+    static_assert(std::is_same<decltype(make_range(vbool)), Range<std::vector<bool>::iterator>>::value,
+                  "vector<bool>");
+    static_assert(std::is_same<decltype(make_range(deq)), Range<std::deque<char>::iterator>>::value, "deque");
+    static_assert(std::is_same<decltype(make_range(lst)), Range<std::list<char>::iterator>>::value, "list");
+
+    auto range = make_range(str);
+    REQUIRE(range.size() == 3);
+    REQUIRE(range.begin() == str.data());
+    REQUIRE(range.end() == str.data() + 3);
+
+    /* empty containers */
+    std::vector<char> empty;
+    REQUIRE(make_range(empty).empty());
+    std::string empty_str;
+    REQUIRE(make_range(empty_str).empty());
+
+#if defined(__cpp_lib_concepts) && defined(__cpp_concepts)
+    /* C++20 can convert iterators of contiguous containers */
+    static_assert(std::is_same<decltype(make_range(vec.begin(), vec.end())), Range<uint16_t*>>::value,
+                  "vector iterators");
+    static_assert(std::is_same<decltype(make_range(cstr.begin(), cstr.end())), Range<const char*>>::value,
+                  "string iterators");
+    static_assert(std::is_same<decltype(make_range(deq.begin(), deq.end())),
+                               Range<std::deque<char>::iterator>>::value,
+                  "deque iterators");
+    REQUIRE(make_range(vec.begin(), vec.end()).begin() == vec.data());
+    REQUIRE(make_range(vec.end(), vec.end()).empty());
+#endif
 }

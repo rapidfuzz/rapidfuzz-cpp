@@ -178,8 +178,8 @@ private:
     size_t _distance(const detail::Range<InputIt2>& s2, size_t score_cutoff, size_t score_hint) const
     {
         size_t maximum_ = maximum(s2);
-        size_t lcs_cutoff = (maximum_ / 2 >= score_cutoff) ? maximum_ / 2 - score_cutoff : 0;
-        size_t lcs_cutoff_hint = (maximum_ / 2 >= score_hint) ? maximum_ / 2 - score_hint : 0;
+        size_t lcs_cutoff = detail::cutoff_indel_dist_to_lcs_sim(maximum_, score_cutoff);
+        size_t lcs_cutoff_hint = detail::cutoff_indel_dist_to_lcs_sim(maximum_, score_hint);
         size_t lcs_sim = scorer.similarity(s2, lcs_cutoff, lcs_cutoff_hint);
         size_t dist = maximum_ - 2 * lcs_sim;
         return (dist <= score_cutoff) ? dist : score_cutoff + 1;

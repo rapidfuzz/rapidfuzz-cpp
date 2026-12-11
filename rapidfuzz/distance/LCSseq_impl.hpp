@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright © 2022-present Max Bachmann */
 
+#include <cstring>
 #include <limits>
 #include <rapidfuzz/details/Matrix.hpp>
 #include <rapidfuzz/details/PatternMatchVector.hpp>
@@ -384,6 +385,180 @@ size_t longest_common_subsequence(const Range<InputIt1>& s1, const Range<InputIt
     return longest_common_subsequence(BlockPatternMatchVector(s1), s1, s2, score_cutoff);
 }
 
+/**
+ * @brief one round of the O(ND) algorithm: extends all paths with d - 1 edits by one edit
+ *
+ * V[k] is the furthest x on diagonal k = x - y. The strings are accessed through a and b, so the same
+ * function can be used for the reverse search on the reversed strings.
+ *
+ * @param touched
+ *   true once a point reached the last row or column. As long as this did not happen no neighbour can be
+ *   outside of the matrix, so the bounds checks can be skipped.
+ * @return the furthest x of this round
+ */
+template <typename InputIt1, typename InputIt2>
+ptrdiff_t lcs_myers_round(ptrdiff_t* V, ptrdiff_t d, ptrdiff_t len1, ptrdiff_t len2, ptrdiff_t k_lo,
+                          ptrdiff_t k_hi, InputIt1 a, InputIt2 b, bool& touched)
+{
+    constexpr ptrdiff_t invalid = std::numeric_limits<ptrdiff_t>::min() / 4;
+    ptrdiff_t max_x = 0;
+    (void)d;
+
+    if (!touched) {
+        bool reached_end = false;
+        for (ptrdiff_t k = k_lo; k <= k_hi; k += 2) {
+            /* move down (from k + 1) or right (from k - 1). The neighbours outside of the explored
+             * diagonals are invalid, so they are never chosen */
+            ptrdiff_t x = std::max<ptrdiff_t>(V[k - 1] + 1, V[k + 1]);
+            /* the end of the diagonal depends on k only */
+            size_t limit = static_cast<size_t>(std::min<ptrdiff_t>(len1, len2 + k) - x);
+            size_t snake = common_prefix_length(a + x, b + (x - k), limit);
+            reached_end |= (snake == limit);
+            x += static_cast<ptrdiff_t>(snake);
+            V[k] = x;
+            max_x = std::max(max_x, x);
+        }
+        touched = reached_end;
+    }
+    else {
+        for (ptrdiff_t k = k_lo; k <= k_hi; k += 2) {
+            ptrdiff_t x = std::max<ptrdiff_t>(V[k - 1] + 1, V[k + 1]);
+            ptrdiff_t y = x - k;
+            if (x < 0 || x > len1 || y < 0 || y > len2) {
+                V[k] = invalid;
+                continue;
+            }
+
+            size_t limit = static_cast<size_t>(std::min<ptrdiff_t>(len1 - x, len2 - y));
+            x += static_cast<ptrdiff_t>(common_prefix_length(a + x, b + y, limit));
+            V[k] = x;
+            max_x = std::max(max_x, x);
+        }
+    }
+
+    return max_x;
+}
+
+/**
+ * @brief Indel distance using the bidirectional variant of the O(ND) algorithm of Myers (1986).
+ *
+ * For every edit distance d the furthest point reached on each diagonal is stored. Matching characters
+ * are followed for free, so the runtime is O(N + D^2) when the differences are spread out and O(N * D) in
+ * the worst case. This beats the bit-parallel algorithms when D << N, but is much slower when D is large.
+ *
+ * A forward search from the start and a reverse search from the end are advanced alternately until they
+ * overlap. Each of them only needs to find about D / 2 edits, which halves the number of diagonals
+ * (D^2 / 4 instead of D^2 / 2).
+ */
+template <typename InputIt1, typename InputIt2>
+size_t lcs_seq_myers_bidirectional(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max)
+{
+    using Char1 = iter_value_t<InputIt1>;
+    using Char2 = iter_value_t<InputIt2>;
+
+    if (abs_diff(s1.size(), s2.size()) > max) return max + 1;
+    max = std::min(max, s1.size() + s2.size());
+
+    const ptrdiff_t len1 = static_cast<ptrdiff_t>(s1.size());
+    const ptrdiff_t len2 = static_cast<ptrdiff_t>(s2.size());
+    const ptrdiff_t delta = len1 - len2;
+    const bool delta_odd = (delta & 1) != 0;
+    constexpr ptrdiff_t invalid = std::numeric_limits<ptrdiff_t>::min() / 4;
+
+    /* the reverse search is a forward search on the reversed strings */
+    std::vector<Char1> rev1(s1.size());
+    std::vector<Char2> rev2(s2.size());
+    std::reverse_copy(s1.begin(), s1.end(), rev1.begin());
+    std::reverse_copy(s2.begin(), s2.end(), rev2.begin());
+    const Char1* const rev1_first = rev1.data();
+    const Char2* const rev2_first = rev2.data();
+
+    /* every search only needs to find about half of the edits */
+    const ptrdiff_t max_rounds = static_cast<ptrdiff_t>(max / 2) + 1;
+    const ptrdiff_t half = max_rounds + 1;
+    std::vector<ptrdiff_t> storage_f(static_cast<size_t>(2 * half + 3), invalid);
+    std::vector<ptrdiff_t> storage_r(static_cast<size_t>(2 * half + 3), invalid);
+    ptrdiff_t* const Vf = storage_f.data() + half + 1;
+    ptrdiff_t* const Vr = storage_r.data() + half + 1;
+    Vf[1] = 0;
+    Vr[1] = 0;
+
+    bool touched_f = false;
+    bool touched_r = false;
+    ptrdiff_t max_f = 0;
+    ptrdiff_t max_r = 0;
+
+    /* The searches overlap, when a point of the forward search is at or behind a point of the reverse
+     * search on the same diagonal. A diagonal k of the forward search is diagonal delta - k for the reverse
+     * search */
+    auto overlap = [&](const ptrdiff_t* cur, const ptrdiff_t* other, ptrdiff_t k_lo, ptrdiff_t k_hi) {
+        ptrdiff_t lo = std::max(k_lo, delta - half);
+        const ptrdiff_t hi = std::min(k_hi, delta + half);
+        if ((lo - k_lo) & 1) ++lo;
+        for (ptrdiff_t k = lo; k <= hi; k += 2) {
+            if (cur[k] + other[delta - k] >= len1) return true;
+        }
+        return false;
+    };
+
+    for (ptrdiff_t d = 0; d <= max_rounds; ++d) {
+        /* diagonals outside of [-len2, len1] are outside of the matrix.
+         * Only diagonals with the same parity as d are reachable */
+        const ptrdiff_t k_lo = std::max<ptrdiff_t>(-d, -len2 + ((d + len2) & 1));
+        const ptrdiff_t k_hi = std::min<ptrdiff_t>(d, len1 - ((d + len1) & 1));
+
+        max_f = lcs_myers_round(Vf, d, len1, len2, k_lo, k_hi, s1.begin(), s2.begin(), touched_f);
+        /* odd delta: the search ends in a forward round, using the reverse round before it */
+        if (delta_odd && d > 0 && max_f + max_r >= len1 && overlap(Vf, Vr, k_lo, k_hi)) {
+            size_t dist = static_cast<size_t>(2 * d - 1);
+            return (dist <= max) ? dist : max + 1;
+        }
+
+        max_r = lcs_myers_round(Vr, d, len1, len2, k_lo, k_hi, rev1_first, rev2_first, touched_r);
+        /* even delta: the search ends in a reverse round, using the forward round of the same d */
+        if (!delta_odd && max_f + max_r >= len1 && overlap(Vr, Vf, k_lo, k_hi)) {
+            size_t dist = static_cast<size_t>(2 * d);
+            return (dist <= max) ? dist : max + 1;
+        }
+    }
+
+    return max + 1;
+}
+
+/**
+ * The O(ND) algorithm is only faster than the bit-parallel algorithms for few differences. So it is only
+ * used when the score cutoff limits the number of differences to a small fraction of the length, where
+ * it was measured to be faster than the banded bit-parallel algorithm. It uses direct comparisons of the
+ * characters, which are only fast for pointers to the same integral type. Wider characters make the
+ * bit-parallel algorithm slower, so more differences are allowed for them.
+ *
+ * @return true when sim was calculated
+ */
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<use_word_compare<InputIt1, InputIt2>::value, bool>
+lcs_seq_try_myers(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t score_cutoff, size_t& sim)
+{
+    constexpr size_t min_len = 256;
+    size_t len1 = s1.size();
+    size_t len2 = s2.size();
+    if (std::min(len1, len2) < min_len) return false;
+
+    size_t max_misses = len1 + len2 - 2 * score_cutoff;
+    size_t budget = std::max(len1, len2) / (sizeof(iter_value_t<InputIt1>) == 1 ? 40 : 25);
+    if (max_misses > budget) return false;
+
+    size_t dist = lcs_seq_myers_bidirectional(s1, s2, max_misses);
+    sim = (dist <= max_misses) ? (len1 + len2 - dist) / 2 : 0;
+    return true;
+}
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<!use_word_compare<InputIt1, InputIt2>::value, bool>
+lcs_seq_try_myers(const Range<InputIt1>&, const Range<InputIt2>&, size_t, size_t&)
+{
+    return false;
+}
+
 template <typename InputIt1, typename InputIt2>
 size_t lcs_seq_similarity(const BlockPatternMatchVector& block, Range<InputIt1> s1, Range<InputIt2> s2,
                           size_t score_cutoff)
@@ -437,8 +612,11 @@ size_t lcs_seq_similarity(Range<InputIt1> s1, Range<InputIt2> s2, size_t score_c
     size_t lcs_sim = affix.prefix_len + affix.suffix_len;
     if (s1.size() && s2.size()) {
         size_t adjusted_cutoff = score_cutoff >= lcs_sim ? score_cutoff - lcs_sim : 0;
+        size_t sim = 0;
         if (max_misses < 5)
             lcs_sim += lcs_seq_mbleven2018(s1, s2, adjusted_cutoff);
+        else if (lcs_seq_try_myers(s1, s2, adjusted_cutoff, sim))
+            lcs_sim += sim;
         else
             lcs_sim += longest_common_subsequence(s1, s2, adjusted_cutoff);
     }

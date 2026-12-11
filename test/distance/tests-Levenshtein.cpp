@@ -8,6 +8,7 @@
 #include <rapidfuzz/details/Range.hpp>
 #include <rapidfuzz/details/types.hpp>
 #include <rapidfuzz/distance/Levenshtein.hpp>
+#include <deque>
 #include <string>
 
 #include "examples/ocr.hpp"
@@ -15,6 +16,7 @@
 #include <rapidfuzz/distance.hpp>
 
 #include "../common.hpp"
+#include "similar_strings.hpp"
 
 using Catch::Matchers::WithinAbs;
 
@@ -571,5 +573,72 @@ TEST_CASE("Levenshtein cached with score_hint smaller than the length difference
                     REQUIRE(scorer.distance(s2, std::numeric_limits<size_t>::max(), score_hint) == expected);
             }
         }
+    }
+}
+
+/* pointers to the same type use the diagonal transition algorithm for strings with few differences */
+template <typename CharT>
+static void check_levenshtein_pointers()
+{
+    for_each_similar_pair<CharT>([](const std::vector<CharT>& s1, const std::vector<CharT>& s2) {
+        /* iterators of a deque are no pointers (and no contiguous iterators), so they always use the
+         * bit-parallel algorithms */
+        const std::deque<CharT> ref1(s1.begin(), s1.end());
+        const std::deque<CharT> ref2(s2.begin(), s2.end());
+        auto dist_ref = [&](size_t cutoff) {
+            return rapidfuzz::levenshtein_distance(ref1.begin(), ref1.end(), ref2.begin(), ref2.end(), {1, 1, 1},
+                                                   cutoff);
+        };
+        auto dist_ptr = [&](size_t cutoff) {
+            return rapidfuzz::levenshtein_distance(s1.data(), s1.data() + s1.size(), s2.data(),
+                                                   s2.data() + s2.size(), {1, 1, 1}, cutoff);
+        };
+
+        size_t dist = dist_ref(SIZE_MAX);
+        for (size_t cutoff : cutoffs_around(dist)) {
+            size_t expected = dist <= cutoff ? dist : cutoff + 1;
+            REQUIRE(dist_ref(cutoff) == expected);
+            REQUIRE(dist_ptr(cutoff) == expected);
+        }
+    });
+}
+
+TEST_CASE("Levenshtein pointers with few differences")
+{
+    SECTION("uint8_t")
+    {
+        check_levenshtein_pointers<uint8_t>();
+    }
+    SECTION("uint16_t")
+    {
+        check_levenshtein_pointers<uint16_t>();
+    }
+    SECTION("uint32_t")
+    {
+        check_levenshtein_pointers<uint32_t>();
+    }
+    SECTION("char")
+    {
+        check_levenshtein_pointers<char>();
+    }
+}
+
+TEST_CASE("Landau-Vishkin bidirectional Levenshtein distance")
+{
+    std::mt19937_64 gen(42);
+    for (int i = 0; i < 20000; ++i) {
+        size_t alphabet = 1 + gen() % 4;
+        auto s1 = random_string<char>(gen() % 80, alphabet, gen);
+        auto s2 = (i % 2) ? mutate_string(s1, gen() % 10, alphabet, gen)
+                          : random_string<char>(gen() % 80, alphabet, gen);
+        size_t dist = rapidfuzz::levenshtein_distance(s1.begin(), s1.end(), s2.begin(), s2.end());
+        auto r1 = rapidfuzz::detail::make_range(s1.data(), s1.data() + s1.size());
+        auto r2 = rapidfuzz::detail::make_range(s2.data(), s2.data() + s2.size());
+
+        REQUIRE(rapidfuzz::detail::levenshtein_landau_vishkin_bidirectional(
+                    r1, r2, std::max(s1.size(), s2.size())) == dist);
+        size_t cutoff = gen() % 25;
+        REQUIRE(rapidfuzz::detail::levenshtein_landau_vishkin_bidirectional(r1, r2, cutoff) ==
+                (dist <= cutoff ? dist : cutoff + 1));
     }
 }

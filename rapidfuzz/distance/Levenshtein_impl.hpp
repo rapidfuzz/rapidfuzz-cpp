@@ -932,6 +932,186 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
     return res;
 }
 
+/**
+ * @brief one round of the diagonal transition algorithm: extends all paths with d - 1 edits by one edit
+ *
+ * prev and cur hold the furthest x on every diagonal k = x - y. The strings are accessed through a and b,
+ * so the same function is used for the reverse search on the reversed strings.
+ *
+ * @param touched
+ *   true once a point reached the last row or column. As long as this did not happen no neighbour can be
+ *   outside of the matrix, so the bounds checks can be skipped.
+ * @return the furthest x of this round
+ */
+template <typename InputIt1, typename InputIt2>
+ptrdiff_t levenshtein_lv_round(const ptrdiff_t* prev, ptrdiff_t* cur, ptrdiff_t k_lo, ptrdiff_t k_hi,
+                               ptrdiff_t len1, ptrdiff_t len2, InputIt1 a, InputIt2 b, bool& touched)
+{
+    constexpr ptrdiff_t invalid = std::numeric_limits<ptrdiff_t>::min() / 4;
+    ptrdiff_t max_x = 0;
+
+    if (!touched) {
+        bool reached_end = false;
+        for (ptrdiff_t k = k_lo; k <= k_hi; ++k) {
+            /* substitution, deletion (x + 1) and insertion (y + 1) */
+            ptrdiff_t x = std::max(std::max(prev[k] + 1, prev[k - 1] + 1), prev[k + 1]);
+            /* the end of the diagonal depends on k only */
+            size_t limit = static_cast<size_t>(std::min(len1, len2 + k) - x);
+            size_t snake = common_prefix_length(a + x, b + (x - k), limit);
+            reached_end |= (snake == limit);
+            x += static_cast<ptrdiff_t>(snake);
+            cur[k] = x;
+            max_x = std::max(max_x, x);
+        }
+        touched = reached_end;
+    }
+    else {
+        for (ptrdiff_t k = k_lo; k <= k_hi; ++k) {
+            ptrdiff_t x = std::max(std::max(prev[k] + 1, prev[k - 1] + 1), prev[k + 1]);
+            if (x < 0) {
+                cur[k] = invalid;
+                continue;
+            }
+
+            /* stay inside of the matrix */
+            x = std::min(std::min(x, len1), len2 + k);
+            size_t limit = static_cast<size_t>(std::min(len1, len2 + k) - x);
+            x += static_cast<ptrdiff_t>(common_prefix_length(a + x, b + (x - k), limit));
+            cur[k] = x;
+            max_x = std::max(max_x, x);
+        }
+    }
+
+    return max_x;
+}
+
+/**
+ * @brief uniform Levenshtein distance using the bidirectional variant of the diagonal transition algorithm.
+ *
+ * A forward and a reverse search are advanced alternately (f0, r0, f1, r1, ...) until their wavefronts
+ * cross on a diagonal. A crossing after d_f and d_r edits is a path with at most d_f + d_r edits, and
+ * for an optimal path with D edits the wavefronts have to cross at the balanced split
+ * (ceil(D / 2), floor(D / 2)). So the first crossing is the distance. Each search only needs about D / 2
+ * edits, which halves the number of diagonals compared to the unidirectional version (D^2 / 4 instead of
+ * D^2 / 2).
+ */
+template <typename InputIt1, typename InputIt2>
+size_t levenshtein_landau_vishkin_bidirectional(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                                size_t max)
+{
+    using Char1 = iter_value_t<InputIt1>;
+    using Char2 = iter_value_t<InputIt2>;
+
+    if (abs_diff(s1.size(), s2.size()) > max) return max + 1;
+    max = std::min(max, std::max(s1.size(), s2.size()));
+
+    const ptrdiff_t len1 = static_cast<ptrdiff_t>(s1.size());
+    const ptrdiff_t len2 = static_cast<ptrdiff_t>(s2.size());
+    const ptrdiff_t delta = len1 - len2;
+    constexpr ptrdiff_t invalid = std::numeric_limits<ptrdiff_t>::min() / 4;
+
+    /* the reverse search is a forward search on the reversed strings */
+    std::vector<Char1> rev1(s1.size());
+    std::vector<Char2> rev2(s2.size());
+    std::reverse_copy(s1.begin(), s1.end(), rev1.begin());
+    std::reverse_copy(s2.begin(), s2.end(), rev2.begin());
+
+    /* every search only needs to find about half of the edits */
+    const ptrdiff_t max_rounds = static_cast<ptrdiff_t>(max / 2) + 1;
+    const ptrdiff_t half = max_rounds + 2;
+    const size_t width = static_cast<size_t>(2 * half + 3);
+    std::vector<ptrdiff_t> buffer(4 * width, invalid);
+    /* prev holds the latest wavefront after a round, since the buffers are swapped at its end */
+    ptrdiff_t* prev_f = buffer.data() + half + 1;
+    ptrdiff_t* cur_f = prev_f + width;
+    ptrdiff_t* prev_r = cur_f + width;
+    ptrdiff_t* cur_r = prev_r + width;
+    /* the substitution of the virtual cell before the first one reaches (0, 0) */
+    prev_f[0] = -1;
+    prev_r[0] = -1;
+
+    bool touched_f = false;
+    bool touched_r = false;
+    ptrdiff_t max_f = 0;
+    ptrdiff_t max_r = 0;
+    ptrdiff_t klo_f = 0, khi_f = 0, klo_r = 0, khi_r = 0;
+
+    /* the wavefronts cross, when a point of the forward search is at or behind a point of the reverse
+     * search on the same diagonal. A diagonal k of the forward search is diagonal delta - k for the
+     * reverse search */
+    auto cross = [&]() {
+        ptrdiff_t lo = std::max(klo_f, delta - khi_r);
+        ptrdiff_t hi = std::min(khi_f, delta - klo_r);
+        for (ptrdiff_t k = lo; k <= hi; ++k) {
+            if (prev_f[k] + prev_r[delta - k] >= len1) return true;
+        }
+        return false;
+    };
+
+    for (ptrdiff_t d = 0; d <= max_rounds; ++d) {
+        /* diagonals outside of [-len2, len1] are outside of the matrix */
+        const ptrdiff_t k_lo = std::max(-d, -len2);
+        const ptrdiff_t k_hi = std::min(d, len1);
+
+        klo_f = k_lo;
+        khi_f = k_hi;
+        max_f =
+            levenshtein_lv_round(prev_f, cur_f, k_lo, k_hi, len1, len2, s1.begin(), s2.begin(), touched_f);
+        std::swap(prev_f, cur_f);
+        /* forward d edits against reverse d - 1 edits */
+        if (d > 0 && max_f + max_r >= len1 && cross()) {
+            size_t dist = static_cast<size_t>(2 * d - 1);
+            return (dist <= max) ? dist : max + 1;
+        }
+
+        klo_r = k_lo;
+        khi_r = k_hi;
+        max_r =
+            levenshtein_lv_round(prev_r, cur_r, k_lo, k_hi, len1, len2, rev1.data(), rev2.data(), touched_r);
+        std::swap(prev_r, cur_r);
+        /* forward d edits against reverse d edits */
+        if (max_f + max_r >= len1 && cross()) {
+            size_t dist = static_cast<size_t>(2 * d);
+            return (dist <= max) ? dist : max + 1;
+        }
+    }
+
+    return max + 1;
+}
+
+/**
+ * The diagonal transition algorithm is only faster than the bit-parallel algorithms for few differences.
+ * So it is only used when the score cutoff limits the number of differences to a small fraction of the
+ * length, where it was measured to be faster than the banded bit-parallel algorithm even when the
+ * distance is above the cutoff. It uses direct comparisons of the characters, which are only fast for
+ * pointers to the same integral type. Wider characters make the bit-parallel algorithm slower, so more
+ * differences are allowed for them.
+ *
+ * @return true when dist was calculated
+ */
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<use_word_compare<InputIt1, InputIt2>::value, bool>
+levenshtein_try_landau_vishkin(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t score_cutoff,
+                               size_t& dist)
+{
+    constexpr size_t min_len = 256;
+    if (std::min(s1.size(), s2.size()) < min_len) return false;
+
+    size_t budget = std::max(s1.size(), s2.size()) / (sizeof(iter_value_t<InputIt1>) == 1 ? 150 : 80);
+    if (score_cutoff > budget) return false;
+
+    /* a distance above score_cutoff is returned as score_cutoff + 1 */
+    dist = levenshtein_landau_vishkin_bidirectional(s1, s2, score_cutoff);
+    return true;
+}
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<!use_word_compare<InputIt1, InputIt2>::value, bool>
+levenshtein_try_landau_vishkin(const Range<InputIt1>&, const Range<InputIt2>&, size_t, size_t&)
+{
+    return false;
+}
+
 template <typename InputIt1, typename InputIt2>
 size_t uniform_levenshtein_distance(const BlockPatternMatchVector& block, Range<InputIt1> s1,
                                     Range<InputIt2> s2, size_t score_cutoff, size_t score_hint)
@@ -1023,6 +1203,9 @@ size_t uniform_levenshtein_distance(Range<InputIt1> s1, Range<InputIt2> s2, size
     else if (full_band <= 64)
         return levenshtein_hyrroe2003_small_band<false>(s1, s2, score_cutoff).dist;
     else {
+        size_t lv_dist = 0;
+        if (levenshtein_try_landau_vishkin(s1, s2, score_cutoff, lv_dist)) return lv_dist;
+
         BlockPatternMatchVector PM(s1);
         while (score_hint < score_cutoff) {
             // todo use small band implementation if possible

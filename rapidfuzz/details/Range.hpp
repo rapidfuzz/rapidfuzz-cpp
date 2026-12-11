@@ -8,12 +8,19 @@
 #include <cstddef>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <ostream>
 #include <stdexcept>
 #include <stdint.h>
 #include <sys/types.h>
+#include <type_traits>
 #include <utility>
 #include <vector>
+#if defined(__has_include)
+#    if __has_include(<version>)
+#        include <version>
+#    endif
+#endif
 
 #include <rapidfuzz/details/type_traits.hpp>
 
@@ -31,6 +38,35 @@ static inline void assume(bool b)
 #endif
 }
 
+/* backport of std::void_t from C++17 */
+template <typename...>
+struct make_void {
+    using type = void;
+};
+
+template <typename T>
+using remove_cvref_t = typename std::remove_cv<typename std::remove_reference<T>::type>::type;
+
+template <typename T>
+using container_data_t = decltype(std::declval<T&>().data());
+
+template <typename T, typename = void>
+struct has_contiguous_data : std::false_type {};
+
+/*
+ * Containers with contiguous storage (std::string, std::vector, std::array, std::string_view, ...) are
+ * converted to pointers, since algorithms can compare multiple characters at once for pointers.
+ */
+template <typename T>
+using is_pointer_to_value_t = std::integral_constant<
+    bool, std::is_pointer<container_data_t<T>>::value &&
+              std::is_same<remove_cvref_t<typename std::remove_pointer<container_data_t<T>>::type>,
+                           remove_cvref_t<typename T::value_type>>::value>;
+
+template <typename T>
+struct has_contiguous_data<T, typename make_void<container_data_t<T>, decltype(std::declval<T&>().size()),
+                                                 typename T::value_type>::type> : is_pointer_to_value_t<T> {};
+
 namespace to_begin_detail {
 using std::begin;
 
@@ -41,9 +77,14 @@ CharT* to_begin(CharT* s)
 }
 
 template <typename T>
-auto to_begin(T& x) -> decltype(begin(x))
+auto to_begin(T& x) -> rapidfuzz::rf_enable_if_t<has_contiguous_data<T>::value, decltype(x.data())>
 {
+    return x.data();
+}
 
+template <typename T>
+auto to_begin(T& x) -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value, decltype(begin(x))>
+{
     return begin(x);
 }
 } // namespace to_begin_detail
@@ -64,7 +105,13 @@ CharT* to_end(CharT* s)
 }
 
 template <typename T>
-auto to_end(T& x) -> decltype(end(x))
+auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<has_contiguous_data<T>::value, decltype(x.data())>
+{
+    return x.data() + static_cast<ptrdiff_t>(x.size());
+}
+
+template <typename T>
+auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value, decltype(end(x))>
 {
     return end(x);
 }
@@ -192,6 +239,17 @@ auto make_range(Iter first, Iter last) -> Range<Iter>
 {
     return Range<Iter>(first, last);
 }
+
+#if defined(__cpp_lib_concepts) && defined(__cpp_concepts)
+/* iterators into contiguous storage (e.g. of std::vector or std::string) are converted to pointers */
+template <std::contiguous_iterator Iter>
+    requires(!std::is_pointer_v<Iter>)
+auto make_range(Iter first, Iter last)
+{
+    auto first_ptr = std::to_address(first);
+    return Range<decltype(first_ptr)>(first_ptr, first_ptr + (last - first));
+}
+#endif
 
 template <typename T>
 auto make_range(T& x) -> Range<decltype(to_begin(x))>

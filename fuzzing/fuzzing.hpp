@@ -1,8 +1,10 @@
 #pragma once
 #include <algorithm>
+#include <deque>
 #include <iostream>
 #include <limits>
 #include <rapidfuzz/distance/Levenshtein.hpp>
+#include <utility>
 #include <vector>
 
 static inline bool extract_strings(const uint8_t* data, size_t size, std::vector<uint8_t>& s1,
@@ -152,4 +154,53 @@ static inline std::vector<size_t> interesting_cutoffs(size_t reference, size_t l
     for (size_t i = 0; i < 12; ++i)
         cutoffs.push_back(i);
     return cutoffs;
+}
+
+/*
+ * Extends s with pseudo random characters until it has at least len characters. The characters are derived
+ * from s itself, so inputs stay reproducible for the fuzzer.
+ */
+static inline std::vector<uint8_t> extend_string(std::vector<uint8_t> s, size_t len)
+{
+    uint64_t state = 0x9E3779B97F4A7C15ull;
+    for (uint8_t ch : s)
+        state = (state ^ ch) * 0x100000001B3ull;
+
+    while (s.size() < len) {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        s.push_back(static_cast<uint8_t>(state >> 24));
+    }
+    return s;
+}
+
+/* converts the characters to a wider type. Equal characters stay equal, so distances do not change */
+template <typename CharT>
+static inline std::vector<CharT> widen(const std::vector<uint8_t>& s)
+{
+    std::vector<CharT> out;
+    out.reserve(s.size());
+    for (uint8_t ch : s)
+        out.push_back(static_cast<CharT>(ch * 16843009ull));
+    return out;
+}
+
+/*
+ * Long strings with few differences. The algorithms for few differences (O(ND)) are only used for strings
+ * with at least 256 characters, a small score_cutoff and pointers to the same character type, which the
+ * other generators never produce, since the fuzzer inputs are short and passed as iterators. The strings
+ * use a small alphabet, so they contain a lot of matching characters, and are derived using both edit
+ * script variants.
+ */
+static inline std::vector<std::pair<std::vector<uint8_t>, std::vector<uint8_t>>>
+long_similar_pairs(const std::vector<uint8_t>& s1, const std::vector<uint8_t>& script)
+{
+    std::vector<std::pair<std::vector<uint8_t>, std::vector<uint8_t>>> pairs;
+    for (uint8_t alphabet : {2, 4, 26}) {
+        std::vector<uint8_t> base = reduce_alphabet(extend_string(s1, 2048), alphabet);
+        pairs.emplace_back(base, apply_few_edits(base, script));
+        pairs.emplace_back(base, apply_edits(base, script));
+    }
+    return pairs;
 }
