@@ -421,7 +421,7 @@ template <typename CharT1>
 struct CachedTokenSetRatio {
     template <typename InputIt1>
     CachedTokenSetRatio(InputIt1 first1, InputIt1 last1)
-        : s1(first1, last1), tokens_s1(detail::sorted_split(std::begin(s1), std::end(s1)))
+        : s1(first1, last1), tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size()))
     {}
 
     template <typename Sentence1>
@@ -438,7 +438,7 @@ struct CachedTokenSetRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<typename std::vector<CharT1>::iterator> tokens_s1;
+    detail::SplittedSentenceView<const CharT1*> tokens_s1;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -480,7 +480,7 @@ template <typename CharT1>
 struct CachedPartialTokenSetRatio {
     template <typename InputIt1>
     CachedPartialTokenSetRatio(InputIt1 first1, InputIt1 last1)
-        : s1(first1, last1), tokens_s1(detail::sorted_split(std::begin(s1), std::end(s1)))
+        : s1(first1, last1), tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size()))
     {}
 
     template <typename Sentence1>
@@ -497,7 +497,7 @@ struct CachedPartialTokenSetRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<typename std::vector<CharT1>::iterator> tokens_s1;
+    detail::SplittedSentenceView<const CharT1*> tokens_s1;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -539,7 +539,7 @@ struct CachedTokenRatio {
     template <typename InputIt1>
     CachedTokenRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1),
-          s1_tokens(detail::sorted_split(std::begin(s1), std::end(s1))),
+          s1_tokens(detail::sorted_split(s1.data(), s1.data() + s1.size())),
           s1_sorted(s1_tokens.join()),
           cached_ratio_s1_sorted(s1_sorted)
     {}
@@ -558,7 +558,7 @@ struct CachedTokenRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<typename std::vector<CharT1>::iterator> s1_tokens;
+    detail::SplittedSentenceView<const CharT1*> s1_tokens;
     std::vector<CharT1> s1_sorted;
     CachedRatio<CharT1> cached_ratio_s1_sorted;
 };
@@ -603,7 +603,7 @@ struct CachedPartialTokenRatio {
     template <typename InputIt1>
     CachedPartialTokenRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1),
-          tokens_s1(detail::sorted_split(std::begin(s1), std::end(s1))),
+          tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size())),
           s1_sorted(tokens_s1.join())
     {}
 
@@ -621,7 +621,7 @@ struct CachedPartialTokenRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<typename std::vector<CharT1>::iterator> tokens_s1;
+    detail::SplittedSentenceView<const CharT1*> tokens_s1;
     std::vector<CharT1> s1_sorted;
 };
 
@@ -681,7 +681,7 @@ private:
     // multiple times
     std::vector<CharT1> s1;
     CachedPartialRatio<CharT1> cached_partial_ratio;
-    detail::SplittedSentenceView<typename std::vector<CharT1>::iterator> tokens_s1;
+    detail::SplittedSentenceView<const CharT1*> tokens_s1;
     std::vector<CharT1> s1_sorted;
     rapidfuzz::detail::BlockPatternMatchVector blockmap_s1_sorted;
 };

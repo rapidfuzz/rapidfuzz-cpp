@@ -1001,7 +1001,7 @@ template <typename InputIt1>
 CachedWRatio<Sentence1>::CachedWRatio(InputIt1 first1, InputIt1 last1)
     : s1(first1, last1),
       cached_partial_ratio(first1, last1),
-      tokens_s1(detail::sorted_split(std::begin(s1), std::end(s1))),
+      tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size())),
       s1_sorted(tokens_s1.join()),
       blockmap_s1_sorted(detail::make_range(s1_sorted))
 {}

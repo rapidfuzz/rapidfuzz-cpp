@@ -131,8 +131,9 @@ size_t remove_common_prefix(Range<InputIt1>& s1, Range<InputIt2>& s2);
 template <typename InputIt1, typename InputIt2>
 size_t remove_common_suffix(Range<InputIt1>& s1, Range<InputIt2>& s2);
 
+/* raw pointers are always returned as pointers to const (see canonical_iterator) */
 template <typename InputIt, typename CharT = iter_value_t<InputIt>>
-SplittedSentenceView<InputIt> sorted_split(InputIt first, InputIt last);
+SplittedSentenceView<canonical_iterator_t<InputIt>> sorted_split(InputIt first, InputIt last);
 
 static inline void* rf_aligned_alloc(size_t alignment, size_t size)
 {

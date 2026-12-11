@@ -353,9 +353,12 @@ bool is_space(const CharT ch)
 }
 
 template <typename InputIt, typename CharT>
-SplittedSentenceView<InputIt> sorted_split(InputIt first, InputIt last)
+SplittedSentenceView<canonical_iterator_t<InputIt>> sorted_split(InputIt first_, InputIt last_)
 {
-    RangeVec<InputIt> splitted;
+    using Iter = canonical_iterator_t<InputIt>;
+    Iter first = first_;
+    Iter last = last_;
+    RangeVec<Iter> splitted;
     auto second = first;
 
     for (; first != last; first = second + 1) {
@@ -370,7 +373,7 @@ SplittedSentenceView<InputIt> sorted_split(InputIt first, InputIt last)
 
     std::sort(splitted.begin(), splitted.end());
 
-    return SplittedSentenceView<InputIt>(splitted);
+    return SplittedSentenceView<Iter>(splitted);
 }
 
 } // namespace detail
