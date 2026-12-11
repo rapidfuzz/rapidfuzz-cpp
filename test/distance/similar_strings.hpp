@@ -40,7 +40,7 @@ std::vector<CharT> random_string(size_t len, size_t alphabet, std::mt19937_64& g
     const CharT base = string_base<CharT>();
     std::vector<CharT> res(len);
     for (auto& ch : res)
-        ch = static_cast<CharT>(base + gen() % alphabet);
+        ch = static_cast<CharT>(static_cast<int64_t>(base) + static_cast<int64_t>(gen() % alphabet));
     return res;
 }
 
@@ -61,7 +61,7 @@ std::vector<CharT> mutate_string(std::vector<CharT> s, size_t edits, size_t alph
     const CharT base = string_base<CharT>();
     for (size_t i = 0; i < edits; ++i) {
         size_t pos = gen() % (s.empty() ? 1 : s.size());
-        CharT ch = static_cast<CharT>(base + gen() % alphabet);
+        CharT ch = static_cast<CharT>(static_cast<int64_t>(base) + static_cast<int64_t>(gen() % alphabet));
         switch (gen() % 3) {
         case 0: s.insert(s.begin() + static_cast<std::ptrdiff_t>(pos), ch); break;
         case 1:
