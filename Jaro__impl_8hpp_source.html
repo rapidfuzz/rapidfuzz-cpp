@@ -678,7 +678,7 @@ $(function(){initNavTree('Jaro__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00602" name="l00602"></a><span class="lineno">  602</span> </div>
 <div class="line"><a id="l00603" name="l00603"></a><span class="lineno">  603</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> VecType, <span class="keyword">typename</span> InputIt, <span class="keywordtype">int</span> _lto_hack = RAPIDFUZZ_LTO_HACK&gt;</div>
 <div class="line"><a id="l00604" name="l00604"></a><span class="lineno">  604</span><span class="keyword">static</span> <span class="keyword">inline</span> <span class="keywordtype">void</span></div>
-<div class="line"><a id="l00605" name="l00605"></a><span class="lineno">  605</span>jaro_similarity_simd_long_s2(Range&lt;double*&gt; scores, <span class="keyword">const</span> detail::BlockPatternMatchVector&amp; block,</div>
+<div class="line"><a id="l00605" name="l00605"></a><span class="lineno">  605</span>jaro_similarity_simd_long_s2(MutableRange&lt;double&gt; scores, <span class="keyword">const</span> detail::BlockPatternMatchVector&amp; block,</div>
 <div class="line"><a id="l00606" name="l00606"></a><span class="lineno">  606</span>                             VecType* s1_lengths, Range&lt;InputIt&gt; s2, <span class="keywordtype">double</span> score_cutoff) <span class="keyword">noexcept</span></div>
 <div class="line"><a id="l00607" name="l00607"></a><span class="lineno">  607</span>{</div>
 <div class="line"><a id="l00608" name="l00608"></a><span class="lineno">  608</span><span class="preprocessor">#    ifdef RAPIDFUZZ_AVX2</span></div>
@@ -817,7 +817,7 @@ $(function(){initNavTree('Jaro__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00741" name="l00741"></a><span class="lineno">  741</span> </div>
 <div class="line"><a id="l00742" name="l00742"></a><span class="lineno">  742</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> VecType, <span class="keyword">typename</span> InputIt, <span class="keywordtype">int</span> _lto_hack = RAPIDFUZZ_LTO_HACK&gt;</div>
 <div class="line"><a id="l00743" name="l00743"></a><span class="lineno">  743</span><span class="keyword">static</span> <span class="keyword">inline</span> <span class="keywordtype">void</span></div>
-<div class="line"><a id="l00744" name="l00744"></a><span class="lineno">  744</span>jaro_similarity_simd_short_s2(Range&lt;double*&gt; scores, <span class="keyword">const</span> detail::BlockPatternMatchVector&amp; block,</div>
+<div class="line"><a id="l00744" name="l00744"></a><span class="lineno">  744</span>jaro_similarity_simd_short_s2(MutableRange&lt;double&gt; scores, <span class="keyword">const</span> detail::BlockPatternMatchVector&amp; block,</div>
 <div class="line"><a id="l00745" name="l00745"></a><span class="lineno">  745</span>                              VecType* s1_lengths, Range&lt;InputIt&gt; s2, <span class="keywordtype">double</span> score_cutoff) <span class="keyword">noexcept</span></div>
 <div class="line"><a id="l00746" name="l00746"></a><span class="lineno">  746</span>{</div>
 <div class="line"><a id="l00747" name="l00747"></a><span class="lineno">  747</span><span class="preprocessor">#    ifdef RAPIDFUZZ_AVX2</span></div>
@@ -916,7 +916,7 @@ $(function(){initNavTree('Jaro__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00840" name="l00840"></a><span class="lineno">  840</span>}</div>
 <div class="line"><a id="l00841" name="l00841"></a><span class="lineno">  841</span> </div>
 <div class="line"><a id="l00842" name="l00842"></a><span class="lineno">  842</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> VecType, <span class="keyword">typename</span> InputIt, <span class="keywordtype">int</span> _lto_hack = RAPIDFUZZ_LTO_HACK&gt;</div>
-<div class="line"><a id="l00843" name="l00843"></a><span class="lineno">  843</span><span class="keyword">static</span> <span class="keyword">inline</span> <span class="keywordtype">void</span> jaro_similarity_simd(Range&lt;double*&gt; scores, <span class="keyword">const</span> detail::BlockPatternMatchVector&amp; block,</div>
+<div class="line"><a id="l00843" name="l00843"></a><span class="lineno">  843</span><span class="keyword">static</span> <span class="keyword">inline</span> <span class="keywordtype">void</span> jaro_similarity_simd(MutableRange&lt;double&gt; scores, <span class="keyword">const</span> detail::BlockPatternMatchVector&amp; block,</div>
 <div class="line"><a id="l00844" name="l00844"></a><span class="lineno">  844</span>                                        VecType* s1_lengths, <span class="keywordtype">size_t</span> s1_lengths_size, <span class="keyword">const</span> Range&lt;InputIt&gt;&amp; s2,</div>
 <div class="line"><a id="l00845" name="l00845"></a><span class="lineno">  845</span>                                        <span class="keywordtype">double</span> score_cutoff) <span class="keyword">noexcept</span></div>
 <div class="line"><a id="l00846" name="l00846"></a><span class="lineno">  846</span>{</div>

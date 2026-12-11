@@ -459,7 +459,7 @@ $(function(){initNavTree('Levenshtein__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00397" name="l00397"></a><span class="lineno">  397</span> </div>
 <div class="line"><a id="l00398" name="l00398"></a><span class="lineno">  398</span><span class="preprocessor">#ifdef RAPIDFUZZ_SIMD</span></div>
 <div class="line"><a id="l00399" name="l00399"></a><span class="lineno">  399</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> VecType, <span class="keyword">typename</span> InputIt, <span class="keywordtype">int</span> _lto_hack = RAPIDFUZZ_LTO_HACK&gt;</div>
-<div class="line"><a id="l00400" name="l00400"></a><span class="lineno">  400</span><span class="keywordtype">void</span> levenshtein_hyrroe2003_simd(Range&lt;size_t*&gt; scores, <span class="keyword">const</span> detail::BlockPatternMatchVector&amp; block,</div>
+<div class="line"><a id="l00400" name="l00400"></a><span class="lineno">  400</span><span class="keywordtype">void</span> levenshtein_hyrroe2003_simd(MutableRange&lt;size_t&gt; scores, <span class="keyword">const</span> detail::BlockPatternMatchVector&amp; block,</div>
 <div class="line"><a id="l00401" name="l00401"></a><span class="lineno">  401</span>                                 <span class="keyword">const</span> std::vector&lt;size_t&gt;&amp; s1_lengths, <span class="keyword">const</span> Range&lt;InputIt&gt;&amp; s2,</div>
 <div class="line"><a id="l00402" name="l00402"></a><span class="lineno">  402</span>                                 <span class="keywordtype">size_t</span> score_cutoff) <span class="keyword">noexcept</span></div>
 <div class="line"><a id="l00403" name="l00403"></a><span class="lineno">  403</span>{</div>

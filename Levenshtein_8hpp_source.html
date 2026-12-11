@@ -279,7 +279,7 @@ $(function(){initNavTree('Levenshtein_8hpp_source.html','',''); });
 <div class="line"><a id="l00396" name="l00396"></a><span class="lineno">  396</span>        <span class="keywordflow">if</span> (score_count &lt; result_count())</div>
 <div class="line"><a id="l00397" name="l00397"></a><span class="lineno">  397</span>            <span class="keywordflow">throw</span> std::invalid_argument(<span class="stringliteral">&quot;scores has to have &gt;= result_count() elements&quot;</span>);</div>
 <div class="line"><a id="l00398" name="l00398"></a><span class="lineno">  398</span> </div>
-<div class="line"><a id="l00399" name="l00399"></a><span class="lineno">  399</span>        <span class="keyword">auto</span> scores_ = detail::make_range(scores, scores + score_count);</div>
+<div class="line"><a id="l00399" name="l00399"></a><span class="lineno">  399</span>        <span class="keyword">auto</span> scores_ = detail::MutableRange&lt;size_t&gt;(scores, score_count);</div>
 <div class="line"><a id="l00400" name="l00400"></a><span class="lineno">  400</span> </div>
 <div class="line"><a id="l00401" name="l00401"></a><span class="lineno">  401</span>        <span class="comment">/* no substitutions are performed -&gt; only the LCS is relevant */</span></div>
 <div class="line"><a id="l00402" name="l00402"></a><span class="lineno">  402</span>        <span class="keywordflow">if</span> (weights.replace_cost &gt;= weights.insert_cost + weights.delete_cost) {</div>

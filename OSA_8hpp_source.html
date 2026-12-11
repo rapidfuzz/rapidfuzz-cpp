@@ -242,7 +242,7 @@ $(function(){initNavTree('OSA_8hpp_source.html','',''); });
 <div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span>        <span class="keywordflow">if</span> (score_count &lt; result_count())</div>
 <div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span>            <span class="keywordflow">throw</span> std::invalid_argument(<span class="stringliteral">&quot;scores has to have &gt;= result_count() elements&quot;</span>);</div>
 <div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span> </div>
-<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>        <span class="keyword">auto</span> scores_ = detail::make_range(scores, scores + score_count);</div>
+<div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span>        <span class="keyword">auto</span> scores_ = detail::MutableRange&lt;size_t&gt;(scores, score_count);</div>
 <div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span>        RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)</div>
 <div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span>            detail::osa_hyrroe2003_simd&lt;uint8_t&gt;(scores_, PM, str_lens, s2, score_cutoff);</div>
 <div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span>        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)</div>

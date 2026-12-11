@@ -150,7 +150,7 @@ $(function(){initNavTree('OSA__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span> </div>
 <div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span><span class="preprocessor">#ifdef RAPIDFUZZ_SIMD</span></div>
 <div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> VecType, <span class="keyword">typename</span> InputIt, <span class="keywordtype">int</span> _lto_hack = RAPIDFUZZ_LTO_HACK&gt;</div>
-<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span><span class="keywordtype">void</span> osa_hyrroe2003_simd(Range&lt;size_t*&gt; scores, <span class="keyword">const</span> detail::BlockPatternMatchVector&amp; block,</div>
+<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span><span class="keywordtype">void</span> osa_hyrroe2003_simd(MutableRange&lt;size_t&gt; scores, <span class="keyword">const</span> detail::BlockPatternMatchVector&amp; block,</div>
 <div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>                         <span class="keyword">const</span> std::vector&lt;size_t&gt;&amp; s1_lengths, <span class="keyword">const</span> Range&lt;InputIt&gt;&amp; s2,</div>
 <div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>                         <span class="keywordtype">size_t</span> score_cutoff) <span class="keyword">noexcept</span></div>
 <div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span>{</div>
