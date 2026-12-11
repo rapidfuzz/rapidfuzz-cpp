@@ -606,7 +606,7 @@ public:
 
     lane_bits operator~() const noexcept
     {
-        return lane_bits(static_cast<uint64_t>(~bits));
+        return lane_bits(~bits);
     }
 
     bool any() const noexcept
