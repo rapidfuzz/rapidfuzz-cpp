@@ -1080,138 +1080,145 @@ $(function(){initNavTree('fuzz__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00971" name="l00971"></a><span class="lineno">  971</span> </div>
 <div class="line"><a id="l00972" name="l00972"></a><span class="lineno">  972</span>    <span class="keywordtype">double</span> end_ratio = <a class="code hl_function" href="group__Fuzz.html#ga306278c79c5f49d696dff2e0dff7f819">ratio</a>(first1, last1, first2, last2, score_cutoff);</div>
 <div class="line"><a id="l00973" name="l00973"></a><span class="lineno">  973</span> </div>
-<div class="line"><a id="l00974" name="l00974"></a><span class="lineno">  974</span>    <span class="keywordflow">if</span> (len_ratio &lt; 1.5) {</div>
-<div class="line"><a id="l00975" name="l00975"></a><span class="lineno">  975</span>        score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;</div>
-<div class="line"><a id="l00976" name="l00976"></a><span class="lineno">  976</span>        <span class="keywordflow">return</span> std::max(end_ratio, <a class="code hl_function" href="group__Fuzz.html#ga6c3d4f9ebf3a92334b97e0fb3a204cf7">token_ratio</a>(first1, last1, first2, last2, score_cutoff) * UNBASE_SCALE);</div>
-<div class="line"><a id="l00977" name="l00977"></a><span class="lineno">  977</span>    }</div>
-<div class="line"><a id="l00978" name="l00978"></a><span class="lineno">  978</span> </div>
-<div class="line"><a id="l00979" name="l00979"></a><span class="lineno">  979</span>    <span class="keyword">const</span> <span class="keywordtype">double</span> PARTIAL_SCALE = (len_ratio &lt;= 8.0) ? 0.9 : 0.6;</div>
-<div class="line"><a id="l00980" name="l00980"></a><span class="lineno">  980</span> </div>
-<div class="line"><a id="l00981" name="l00981"></a><span class="lineno">  981</span>    score_cutoff = std::max(score_cutoff, end_ratio) / PARTIAL_SCALE;</div>
-<div class="line"><a id="l00982" name="l00982"></a><span class="lineno">  982</span>    end_ratio =</div>
-<div class="line"><a id="l00983" name="l00983"></a><span class="lineno">  983</span>        std::max(end_ratio, <a class="code hl_function" href="group__Fuzz.html#gaf3233dbb354b88066dc51bf1f27dbdee">partial_ratio</a>(first1, last1, first2, last2, score_cutoff) * PARTIAL_SCALE);</div>
-<div class="line"><a id="l00984" name="l00984"></a><span class="lineno">  984</span> </div>
-<div class="line"><a id="l00985" name="l00985"></a><span class="lineno">  985</span>    score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;</div>
-<div class="line"><a id="l00986" name="l00986"></a><span class="lineno">  986</span>    <span class="keywordflow">return</span> std::max(end_ratio, <a class="code hl_function" href="group__Fuzz.html#ga7908598f2c3cc9454137063748e2dca1">partial_token_ratio</a>(first1, last1, first2, last2, score_cutoff) *</div>
-<div class="line"><a id="l00987" name="l00987"></a><span class="lineno">  987</span>                                   UNBASE_SCALE * PARTIAL_SCALE);</div>
-<div class="line"><a id="l00988" name="l00988"></a><span class="lineno">  988</span>}</div>
-<div class="line"><a id="l00989" name="l00989"></a><span class="lineno">  989</span> </div>
-<div class="line"><a id="l00990" name="l00990"></a><span class="lineno">  990</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence1, <span class="keyword">typename</span> Sentence2&gt;</div>
-<div class="foldopen" id="foldopen00991" data-start="{" data-end="}">
-<div class="line"><a id="l00991" name="l00991"></a><span class="lineno"><a class="line" href="group__Fuzz.html#ga0d510c43917869e7533d5bb1ba74aef3">  991</a></span><span class="keywordtype">double</span> <a class="code hl_function" href="group__Fuzz.html#ga0d510c43917869e7533d5bb1ba74aef3">WRatio</a>(<span class="keyword">const</span> Sentence1&amp; s1, <span class="keyword">const</span> Sentence2&amp; s2, <span class="keywordtype">double</span> score_cutoff)</div>
-<div class="line"><a id="l00992" name="l00992"></a><span class="lineno">  992</span>{</div>
-<div class="line"><a id="l00993" name="l00993"></a><span class="lineno">  993</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="group__Fuzz.html#ga0d510c43917869e7533d5bb1ba74aef3">WRatio</a>(detail::to_begin(s1), detail::to_end(s1), detail::to_begin(s2), detail::to_end(s2),</div>
-<div class="line"><a id="l00994" name="l00994"></a><span class="lineno">  994</span>                  score_cutoff);</div>
-<div class="line"><a id="l00995" name="l00995"></a><span class="lineno">  995</span>}</div>
+<div class="line"><a id="l00974" name="l00974"></a><span class="lineno">  974</span>    <span class="keyword">const</span> <span class="keywordtype">double</span> final_cutoff = score_cutoff;</div>
+<div class="line"><a id="l00975" name="l00975"></a><span class="lineno">  975</span> </div>
+<div class="line"><a id="l00976" name="l00976"></a><span class="lineno">  976</span>    <span class="keywordflow">if</span> (len_ratio &lt; 1.5) {</div>
+<div class="line"><a id="l00977" name="l00977"></a><span class="lineno">  977</span>        score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);</div>
+<div class="line"><a id="l00978" name="l00978"></a><span class="lineno">  978</span>        <span class="keywordtype">double</span> r = <a class="code hl_function" href="group__Fuzz.html#ga6c3d4f9ebf3a92334b97e0fb3a204cf7">token_ratio</a>(first1, last1, first2, last2, score_cutoff) * UNBASE_SCALE;</div>
+<div class="line"><a id="l00979" name="l00979"></a><span class="lineno">  979</span>        <span class="keywordflow">return</span> std::max(end_ratio, (r &gt;= final_cutoff) ? r : 0.0);</div>
+<div class="line"><a id="l00980" name="l00980"></a><span class="lineno">  980</span>    }</div>
+<div class="line"><a id="l00981" name="l00981"></a><span class="lineno">  981</span> </div>
+<div class="line"><a id="l00982" name="l00982"></a><span class="lineno">  982</span>    <span class="keyword">const</span> <span class="keywordtype">double</span> PARTIAL_SCALE = (len_ratio &lt;= 8.0) ? 0.9 : 0.6;</div>
+<div class="line"><a id="l00983" name="l00983"></a><span class="lineno">  983</span> </div>
+<div class="line"><a id="l00984" name="l00984"></a><span class="lineno">  984</span>    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), PARTIAL_SCALE);</div>
+<div class="line"><a id="l00985" name="l00985"></a><span class="lineno">  985</span>    <span class="keywordtype">double</span> partial = <a class="code hl_function" href="group__Fuzz.html#gaf3233dbb354b88066dc51bf1f27dbdee">partial_ratio</a>(first1, last1, first2, last2, score_cutoff) * PARTIAL_SCALE;</div>
+<div class="line"><a id="l00986" name="l00986"></a><span class="lineno">  986</span>    end_ratio = std::max(end_ratio, (partial &gt;= final_cutoff) ? partial : 0.0);</div>
+<div class="line"><a id="l00987" name="l00987"></a><span class="lineno">  987</span> </div>
+<div class="line"><a id="l00988" name="l00988"></a><span class="lineno">  988</span>    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);</div>
+<div class="line"><a id="l00989" name="l00989"></a><span class="lineno">  989</span>    <span class="keywordtype">double</span> r = <a class="code hl_function" href="group__Fuzz.html#ga7908598f2c3cc9454137063748e2dca1">partial_token_ratio</a>(first1, last1, first2, last2, score_cutoff) * UNBASE_SCALE * PARTIAL_SCALE;</div>
+<div class="line"><a id="l00990" name="l00990"></a><span class="lineno">  990</span>    <span class="keywordflow">return</span> std::max(end_ratio, (r &gt;= final_cutoff) ? r : 0.0);</div>
+<div class="line"><a id="l00991" name="l00991"></a><span class="lineno">  991</span>}</div>
+<div class="line"><a id="l00992" name="l00992"></a><span class="lineno">  992</span> </div>
+<div class="line"><a id="l00993" name="l00993"></a><span class="lineno">  993</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence1, <span class="keyword">typename</span> Sentence2&gt;</div>
+<div class="foldopen" id="foldopen00994" data-start="{" data-end="}">
+<div class="line"><a id="l00994" name="l00994"></a><span class="lineno"><a class="line" href="group__Fuzz.html#ga0d510c43917869e7533d5bb1ba74aef3">  994</a></span><span class="keywordtype">double</span> <a class="code hl_function" href="group__Fuzz.html#ga0d510c43917869e7533d5bb1ba74aef3">WRatio</a>(<span class="keyword">const</span> Sentence1&amp; s1, <span class="keyword">const</span> Sentence2&amp; s2, <span class="keywordtype">double</span> score_cutoff)</div>
+<div class="line"><a id="l00995" name="l00995"></a><span class="lineno">  995</span>{</div>
+<div class="line"><a id="l00996" name="l00996"></a><span class="lineno">  996</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="group__Fuzz.html#ga0d510c43917869e7533d5bb1ba74aef3">WRatio</a>(detail::to_begin(s1), detail::to_end(s1), detail::to_begin(s2), detail::to_end(s2),</div>
+<div class="line"><a id="l00997" name="l00997"></a><span class="lineno">  997</span>                  score_cutoff);</div>
+<div class="line"><a id="l00998" name="l00998"></a><span class="lineno">  998</span>}</div>
 </div>
-<div class="line"><a id="l00996" name="l00996"></a><span class="lineno">  996</span> </div>
-<div class="line"><a id="l00997" name="l00997"></a><span class="lineno">  997</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence1&gt;</div>
-<div class="line"><a id="l00998" name="l00998"></a><span class="lineno">  998</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1&gt;</div>
-<div class="line"><a id="l00999" name="l00999"></a><span class="lineno">  999</span>CachedWRatio&lt;Sentence1&gt;::CachedWRatio(InputIt1 first1, InputIt1 last1)</div>
-<div class="line"><a id="l01000" name="l01000"></a><span class="lineno"> 1000</span>    : s1(first1, last1),</div>
-<div class="line"><a id="l01001" name="l01001"></a><span class="lineno"> 1001</span>      cached_partial_ratio(first1, last1),</div>
-<div class="line"><a id="l01002" name="l01002"></a><span class="lineno"> 1002</span>      tokens_s1(detail::sorted_split(std::begin(s1), std::end(s1))),</div>
-<div class="line"><a id="l01003" name="l01003"></a><span class="lineno"> 1003</span>      s1_sorted(tokens_s1.join()),</div>
-<div class="line"><a id="l01004" name="l01004"></a><span class="lineno"> 1004</span>      blockmap_s1_sorted(detail::make_range(s1_sorted))</div>
-<div class="line"><a id="l01005" name="l01005"></a><span class="lineno"> 1005</span>{}</div>
-<div class="line"><a id="l01006" name="l01006"></a><span class="lineno"> 1006</span> </div>
-<div class="line"><a id="l01007" name="l01007"></a><span class="lineno"> 1007</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> CharT1&gt;</div>
-<div class="line"><a id="l01008" name="l01008"></a><span class="lineno"> 1008</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l01009" name="l01009"></a><span class="lineno"> 1009</span><span class="keywordtype">double</span> CachedWRatio&lt;CharT1&gt;::similarity(InputIt2 first2, InputIt2 last2, <span class="keywordtype">double</span> score_cutoff, <span class="keywordtype">double</span>)<span class="keyword"> const</span></div>
-<div class="line"><a id="l01010" name="l01010"></a><span class="lineno"> 1010</span><span class="keyword"></span>{</div>
-<div class="line"><a id="l01011" name="l01011"></a><span class="lineno"> 1011</span>    <span class="keywordflow">if</span> (score_cutoff &gt; 100) <span class="keywordflow">return</span> 0;</div>
-<div class="line"><a id="l01012" name="l01012"></a><span class="lineno"> 1012</span> </div>
-<div class="line"><a id="l01013" name="l01013"></a><span class="lineno"> 1013</span>    <span class="keyword">constexpr</span> <span class="keywordtype">double</span> UNBASE_SCALE = 0.95;</div>
-<div class="line"><a id="l01014" name="l01014"></a><span class="lineno"> 1014</span> </div>
-<div class="line"><a id="l01015" name="l01015"></a><span class="lineno"> 1015</span>    <span class="keywordtype">size_t</span> len1 = s1.size();</div>
-<div class="line"><a id="l01016" name="l01016"></a><span class="lineno"> 1016</span>    <span class="keywordtype">size_t</span> len2 = <span class="keyword">static_cast&lt;</span><span class="keywordtype">size_t</span><span class="keyword">&gt;</span>(std::distance(first2, last2));</div>
+<div class="line"><a id="l00999" name="l00999"></a><span class="lineno">  999</span> </div>
+<div class="line"><a id="l01000" name="l01000"></a><span class="lineno"> 1000</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence1&gt;</div>
+<div class="line"><a id="l01001" name="l01001"></a><span class="lineno"> 1001</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1&gt;</div>
+<div class="line"><a id="l01002" name="l01002"></a><span class="lineno"> 1002</span>CachedWRatio&lt;Sentence1&gt;::CachedWRatio(InputIt1 first1, InputIt1 last1)</div>
+<div class="line"><a id="l01003" name="l01003"></a><span class="lineno"> 1003</span>    : s1(first1, last1),</div>
+<div class="line"><a id="l01004" name="l01004"></a><span class="lineno"> 1004</span>      cached_partial_ratio(first1, last1),</div>
+<div class="line"><a id="l01005" name="l01005"></a><span class="lineno"> 1005</span>      tokens_s1(detail::sorted_split(std::begin(s1), std::end(s1))),</div>
+<div class="line"><a id="l01006" name="l01006"></a><span class="lineno"> 1006</span>      s1_sorted(tokens_s1.join()),</div>
+<div class="line"><a id="l01007" name="l01007"></a><span class="lineno"> 1007</span>      blockmap_s1_sorted(detail::make_range(s1_sorted))</div>
+<div class="line"><a id="l01008" name="l01008"></a><span class="lineno"> 1008</span>{}</div>
+<div class="line"><a id="l01009" name="l01009"></a><span class="lineno"> 1009</span> </div>
+<div class="line"><a id="l01010" name="l01010"></a><span class="lineno"> 1010</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> CharT1&gt;</div>
+<div class="line"><a id="l01011" name="l01011"></a><span class="lineno"> 1011</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l01012" name="l01012"></a><span class="lineno"> 1012</span><span class="keywordtype">double</span> CachedWRatio&lt;CharT1&gt;::similarity(InputIt2 first2, InputIt2 last2, <span class="keywordtype">double</span> score_cutoff, <span class="keywordtype">double</span>)<span class="keyword"> const</span></div>
+<div class="line"><a id="l01013" name="l01013"></a><span class="lineno"> 1013</span><span class="keyword"></span>{</div>
+<div class="line"><a id="l01014" name="l01014"></a><span class="lineno"> 1014</span>    <span class="keywordflow">if</span> (score_cutoff &gt; 100) <span class="keywordflow">return</span> 0;</div>
+<div class="line"><a id="l01015" name="l01015"></a><span class="lineno"> 1015</span> </div>
+<div class="line"><a id="l01016" name="l01016"></a><span class="lineno"> 1016</span>    <span class="keyword">constexpr</span> <span class="keywordtype">double</span> UNBASE_SCALE = 0.95;</div>
 <div class="line"><a id="l01017" name="l01017"></a><span class="lineno"> 1017</span> </div>
-<div class="line"><a id="l01018" name="l01018"></a><span class="lineno"> 1018</span>    <span class="comment">/* in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well</span></div>
-<div class="line"><a id="l01019" name="l01019"></a><span class="lineno"> 1019</span><span class="comment">     * see https://github.com/rapidfuzz/RapidFuzz/issues/110 */</span></div>
-<div class="line"><a id="l01020" name="l01020"></a><span class="lineno"> 1020</span>    <span class="keywordflow">if</span> (!len1 || !len2) <span class="keywordflow">return</span> 0;</div>
-<div class="line"><a id="l01021" name="l01021"></a><span class="lineno"> 1021</span> </div>
-<div class="line"><a id="l01022" name="l01022"></a><span class="lineno"> 1022</span>    <span class="keywordtype">double</span> len_ratio = (len1 &gt; len2) ? <span class="keyword">static_cast&lt;</span><span class="keywordtype">double</span><span class="keyword">&gt;</span>(len1) / <span class="keyword">static_cast&lt;</span><span class="keywordtype">double</span><span class="keyword">&gt;</span>(len2)</div>
-<div class="line"><a id="l01023" name="l01023"></a><span class="lineno"> 1023</span>                                     : static_cast&lt;double&gt;(len2) / static_cast&lt;double&gt;(len1);</div>
+<div class="line"><a id="l01018" name="l01018"></a><span class="lineno"> 1018</span>    <span class="keywordtype">size_t</span> len1 = s1.size();</div>
+<div class="line"><a id="l01019" name="l01019"></a><span class="lineno"> 1019</span>    <span class="keywordtype">size_t</span> len2 = <span class="keyword">static_cast&lt;</span><span class="keywordtype">size_t</span><span class="keyword">&gt;</span>(std::distance(first2, last2));</div>
+<div class="line"><a id="l01020" name="l01020"></a><span class="lineno"> 1020</span> </div>
+<div class="line"><a id="l01021" name="l01021"></a><span class="lineno"> 1021</span>    <span class="comment">/* in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well</span></div>
+<div class="line"><a id="l01022" name="l01022"></a><span class="lineno"> 1022</span><span class="comment">     * see https://github.com/rapidfuzz/RapidFuzz/issues/110 */</span></div>
+<div class="line"><a id="l01023" name="l01023"></a><span class="lineno"> 1023</span>    <span class="keywordflow">if</span> (!len1 || !len2) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><a id="l01024" name="l01024"></a><span class="lineno"> 1024</span> </div>
-<div class="line"><a id="l01025" name="l01025"></a><span class="lineno"> 1025</span>    <span class="keywordtype">double</span> end_ratio = cached_partial_ratio.cached_ratio.similarity(first2, last2, score_cutoff);</div>
-<div class="line"><a id="l01026" name="l01026"></a><span class="lineno"> 1026</span> </div>
-<div class="line"><a id="l01027" name="l01027"></a><span class="lineno"> 1027</span>    <span class="keywordflow">if</span> (len_ratio &lt; 1.5) {</div>
-<div class="line"><a id="l01028" name="l01028"></a><span class="lineno"> 1028</span>        score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;</div>
-<div class="line"><a id="l01029" name="l01029"></a><span class="lineno"> 1029</span>        <span class="comment">// use pre calculated values</span></div>
-<div class="line"><a id="l01030" name="l01030"></a><span class="lineno"> 1030</span>        <span class="keyword">auto</span> r =</div>
-<div class="line"><a id="l01031" name="l01031"></a><span class="lineno"> 1031</span>            fuzz_detail::token_ratio(s1_sorted, tokens_s1, blockmap_s1_sorted, first2, last2, score_cutoff);</div>
-<div class="line"><a id="l01032" name="l01032"></a><span class="lineno"> 1032</span>        <span class="keywordflow">return</span> std::max(end_ratio, r * UNBASE_SCALE);</div>
-<div class="line"><a id="l01033" name="l01033"></a><span class="lineno"> 1033</span>    }</div>
-<div class="line"><a id="l01034" name="l01034"></a><span class="lineno"> 1034</span> </div>
-<div class="line"><a id="l01035" name="l01035"></a><span class="lineno"> 1035</span>    <span class="keyword">const</span> <span class="keywordtype">double</span> PARTIAL_SCALE = (len_ratio &lt;= 8.0) ? 0.9 : 0.6;</div>
-<div class="line"><a id="l01036" name="l01036"></a><span class="lineno"> 1036</span> </div>
-<div class="line"><a id="l01037" name="l01037"></a><span class="lineno"> 1037</span>    score_cutoff = std::max(score_cutoff, end_ratio) / PARTIAL_SCALE;</div>
-<div class="line"><a id="l01038" name="l01038"></a><span class="lineno"> 1038</span>    end_ratio =</div>
-<div class="line"><a id="l01039" name="l01039"></a><span class="lineno"> 1039</span>        std::max(end_ratio, cached_partial_ratio.similarity(first2, last2, score_cutoff) * PARTIAL_SCALE);</div>
+<div class="line"><a id="l01025" name="l01025"></a><span class="lineno"> 1025</span>    <span class="keywordtype">double</span> len_ratio = (len1 &gt; len2) ? <span class="keyword">static_cast&lt;</span><span class="keywordtype">double</span><span class="keyword">&gt;</span>(len1) / <span class="keyword">static_cast&lt;</span><span class="keywordtype">double</span><span class="keyword">&gt;</span>(len2)</div>
+<div class="line"><a id="l01026" name="l01026"></a><span class="lineno"> 1026</span>                                     : static_cast&lt;double&gt;(len2) / static_cast&lt;double&gt;(len1);</div>
+<div class="line"><a id="l01027" name="l01027"></a><span class="lineno"> 1027</span> </div>
+<div class="line"><a id="l01028" name="l01028"></a><span class="lineno"> 1028</span>    <span class="keywordtype">double</span> end_ratio = cached_partial_ratio.cached_ratio.similarity(first2, last2, score_cutoff);</div>
+<div class="line"><a id="l01029" name="l01029"></a><span class="lineno"> 1029</span> </div>
+<div class="line"><a id="l01030" name="l01030"></a><span class="lineno"> 1030</span>    <span class="keyword">const</span> <span class="keywordtype">double</span> final_cutoff = score_cutoff;</div>
+<div class="line"><a id="l01031" name="l01031"></a><span class="lineno"> 1031</span> </div>
+<div class="line"><a id="l01032" name="l01032"></a><span class="lineno"> 1032</span>    <span class="keywordflow">if</span> (len_ratio &lt; 1.5) {</div>
+<div class="line"><a id="l01033" name="l01033"></a><span class="lineno"> 1033</span>        score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);</div>
+<div class="line"><a id="l01034" name="l01034"></a><span class="lineno"> 1034</span>        <span class="comment">// use pre calculated values</span></div>
+<div class="line"><a id="l01035" name="l01035"></a><span class="lineno"> 1035</span>        <span class="keywordtype">double</span> r =</div>
+<div class="line"><a id="l01036" name="l01036"></a><span class="lineno"> 1036</span>            fuzz_detail::token_ratio(s1_sorted, tokens_s1, blockmap_s1_sorted, first2, last2, score_cutoff) *</div>
+<div class="line"><a id="l01037" name="l01037"></a><span class="lineno"> 1037</span>            UNBASE_SCALE;</div>
+<div class="line"><a id="l01038" name="l01038"></a><span class="lineno"> 1038</span>        <span class="keywordflow">return</span> std::max(end_ratio, (r &gt;= final_cutoff) ? r : 0.0);</div>
+<div class="line"><a id="l01039" name="l01039"></a><span class="lineno"> 1039</span>    }</div>
 <div class="line"><a id="l01040" name="l01040"></a><span class="lineno"> 1040</span> </div>
-<div class="line"><a id="l01041" name="l01041"></a><span class="lineno"> 1041</span>    score_cutoff = std::max(score_cutoff, end_ratio) / UNBASE_SCALE;</div>
-<div class="line"><a id="l01042" name="l01042"></a><span class="lineno"> 1042</span>    <span class="keyword">auto</span> r = fuzz_detail::partial_token_ratio(s1_sorted, tokens_s1, first2, last2, score_cutoff);</div>
-<div class="line"><a id="l01043" name="l01043"></a><span class="lineno"> 1043</span>    <span class="keywordflow">return</span> std::max(end_ratio, r * UNBASE_SCALE * PARTIAL_SCALE);</div>
-<div class="line"><a id="l01044" name="l01044"></a><span class="lineno"> 1044</span>}</div>
-<div class="line"><a id="l01045" name="l01045"></a><span class="lineno"> 1045</span> </div>
-<div class="line"><a id="l01046" name="l01046"></a><span class="lineno"> 1046</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> CharT1&gt;</div>
-<div class="line"><a id="l01047" name="l01047"></a><span class="lineno"> 1047</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence2&gt;</div>
-<div class="line"><a id="l01048" name="l01048"></a><span class="lineno"> 1048</span><span class="keywordtype">double</span> CachedWRatio&lt;CharT1&gt;::similarity(<span class="keyword">const</span> Sentence2&amp; s2, <span class="keywordtype">double</span> score_cutoff, <span class="keywordtype">double</span>)<span class="keyword"> const</span></div>
-<div class="line"><a id="l01049" name="l01049"></a><span class="lineno"> 1049</span><span class="keyword"></span>{</div>
-<div class="line"><a id="l01050" name="l01050"></a><span class="lineno"> 1050</span>    <span class="keywordflow">return</span> similarity(detail::to_begin(s2), detail::to_end(s2), score_cutoff);</div>
+<div class="line"><a id="l01041" name="l01041"></a><span class="lineno"> 1041</span>    <span class="keyword">const</span> <span class="keywordtype">double</span> PARTIAL_SCALE = (len_ratio &lt;= 8.0) ? 0.9 : 0.6;</div>
+<div class="line"><a id="l01042" name="l01042"></a><span class="lineno"> 1042</span> </div>
+<div class="line"><a id="l01043" name="l01043"></a><span class="lineno"> 1043</span>    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), PARTIAL_SCALE);</div>
+<div class="line"><a id="l01044" name="l01044"></a><span class="lineno"> 1044</span>    <span class="keywordtype">double</span> partial = cached_partial_ratio.similarity(first2, last2, score_cutoff) * PARTIAL_SCALE;</div>
+<div class="line"><a id="l01045" name="l01045"></a><span class="lineno"> 1045</span>    end_ratio = std::max(end_ratio, (partial &gt;= final_cutoff) ? partial : 0.0);</div>
+<div class="line"><a id="l01046" name="l01046"></a><span class="lineno"> 1046</span> </div>
+<div class="line"><a id="l01047" name="l01047"></a><span class="lineno"> 1047</span>    score_cutoff = detail::cutoff_unscale(std::max(score_cutoff, end_ratio), UNBASE_SCALE);</div>
+<div class="line"><a id="l01048" name="l01048"></a><span class="lineno"> 1048</span>    <span class="keywordtype">double</span> r = fuzz_detail::partial_token_ratio(s1_sorted, tokens_s1, first2, last2, score_cutoff) *</div>
+<div class="line"><a id="l01049" name="l01049"></a><span class="lineno"> 1049</span>               UNBASE_SCALE * PARTIAL_SCALE;</div>
+<div class="line"><a id="l01050" name="l01050"></a><span class="lineno"> 1050</span>    <span class="keywordflow">return</span> std::max(end_ratio, (r &gt;= final_cutoff) ? r : 0.0);</div>
 <div class="line"><a id="l01051" name="l01051"></a><span class="lineno"> 1051</span>}</div>
 <div class="line"><a id="l01052" name="l01052"></a><span class="lineno"> 1052</span> </div>
-<div class="line"><a id="l01053" name="l01053"></a><span class="lineno"> 1053</span><span class="comment">/**********************************************</span></div>
-<div class="line"><a id="l01054" name="l01054"></a><span class="lineno"> 1054</span><span class="comment"> *                QRatio</span></div>
-<div class="line"><a id="l01055" name="l01055"></a><span class="lineno"> 1055</span><span class="comment"> *********************************************/</span></div>
-<div class="line"><a id="l01056" name="l01056"></a><span class="lineno"> 1056</span> </div>
-<div class="line"><a id="l01057" name="l01057"></a><span class="lineno"> 1057</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l01058" name="l01058"></a><span class="lineno"> 1058</span><span class="keywordtype">double</span> <a class="code hl_function" href="group__Fuzz.html#ga54d01a1f46d05d9eaa99708e66a1c502">QRatio</a>(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, <span class="keywordtype">double</span> score_cutoff)</div>
-<div class="line"><a id="l01059" name="l01059"></a><span class="lineno"> 1059</span>{</div>
-<div class="line"><a id="l01060" name="l01060"></a><span class="lineno"> 1060</span>    ptrdiff_t len1 = std::distance(first1, last1);</div>
-<div class="line"><a id="l01061" name="l01061"></a><span class="lineno"> 1061</span>    ptrdiff_t len2 = std::distance(first2, last2);</div>
-<div class="line"><a id="l01062" name="l01062"></a><span class="lineno"> 1062</span> </div>
-<div class="line"><a id="l01063" name="l01063"></a><span class="lineno"> 1063</span>    <span class="comment">/* in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well</span></div>
-<div class="line"><a id="l01064" name="l01064"></a><span class="lineno"> 1064</span><span class="comment">     * see https://github.com/rapidfuzz/RapidFuzz/issues/110 */</span></div>
-<div class="line"><a id="l01065" name="l01065"></a><span class="lineno"> 1065</span>    <span class="keywordflow">if</span> (!len1 || !len2) <span class="keywordflow">return</span> 0;</div>
-<div class="line"><a id="l01066" name="l01066"></a><span class="lineno"> 1066</span> </div>
-<div class="line"><a id="l01067" name="l01067"></a><span class="lineno"> 1067</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="group__Fuzz.html#ga306278c79c5f49d696dff2e0dff7f819">ratio</a>(first1, last1, first2, last2, score_cutoff);</div>
-<div class="line"><a id="l01068" name="l01068"></a><span class="lineno"> 1068</span>}</div>
+<div class="line"><a id="l01053" name="l01053"></a><span class="lineno"> 1053</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> CharT1&gt;</div>
+<div class="line"><a id="l01054" name="l01054"></a><span class="lineno"> 1054</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence2&gt;</div>
+<div class="line"><a id="l01055" name="l01055"></a><span class="lineno"> 1055</span><span class="keywordtype">double</span> CachedWRatio&lt;CharT1&gt;::similarity(<span class="keyword">const</span> Sentence2&amp; s2, <span class="keywordtype">double</span> score_cutoff, <span class="keywordtype">double</span>)<span class="keyword"> const</span></div>
+<div class="line"><a id="l01056" name="l01056"></a><span class="lineno"> 1056</span><span class="keyword"></span>{</div>
+<div class="line"><a id="l01057" name="l01057"></a><span class="lineno"> 1057</span>    <span class="keywordflow">return</span> similarity(detail::to_begin(s2), detail::to_end(s2), score_cutoff);</div>
+<div class="line"><a id="l01058" name="l01058"></a><span class="lineno"> 1058</span>}</div>
+<div class="line"><a id="l01059" name="l01059"></a><span class="lineno"> 1059</span> </div>
+<div class="line"><a id="l01060" name="l01060"></a><span class="lineno"> 1060</span><span class="comment">/**********************************************</span></div>
+<div class="line"><a id="l01061" name="l01061"></a><span class="lineno"> 1061</span><span class="comment"> *                QRatio</span></div>
+<div class="line"><a id="l01062" name="l01062"></a><span class="lineno"> 1062</span><span class="comment"> *********************************************/</span></div>
+<div class="line"><a id="l01063" name="l01063"></a><span class="lineno"> 1063</span> </div>
+<div class="line"><a id="l01064" name="l01064"></a><span class="lineno"> 1064</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l01065" name="l01065"></a><span class="lineno"> 1065</span><span class="keywordtype">double</span> <a class="code hl_function" href="group__Fuzz.html#ga54d01a1f46d05d9eaa99708e66a1c502">QRatio</a>(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, <span class="keywordtype">double</span> score_cutoff)</div>
+<div class="line"><a id="l01066" name="l01066"></a><span class="lineno"> 1066</span>{</div>
+<div class="line"><a id="l01067" name="l01067"></a><span class="lineno"> 1067</span>    ptrdiff_t len1 = std::distance(first1, last1);</div>
+<div class="line"><a id="l01068" name="l01068"></a><span class="lineno"> 1068</span>    ptrdiff_t len2 = std::distance(first2, last2);</div>
 <div class="line"><a id="l01069" name="l01069"></a><span class="lineno"> 1069</span> </div>
-<div class="line"><a id="l01070" name="l01070"></a><span class="lineno"> 1070</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence1, <span class="keyword">typename</span> Sentence2&gt;</div>
-<div class="foldopen" id="foldopen01071" data-start="{" data-end="}">
-<div class="line"><a id="l01071" name="l01071"></a><span class="lineno"><a class="line" href="group__Fuzz.html#ga54d01a1f46d05d9eaa99708e66a1c502"> 1071</a></span><span class="keywordtype">double</span> <a class="code hl_function" href="group__Fuzz.html#ga54d01a1f46d05d9eaa99708e66a1c502">QRatio</a>(<span class="keyword">const</span> Sentence1&amp; s1, <span class="keyword">const</span> Sentence2&amp; s2, <span class="keywordtype">double</span> score_cutoff)</div>
-<div class="line"><a id="l01072" name="l01072"></a><span class="lineno"> 1072</span>{</div>
-<div class="line"><a id="l01073" name="l01073"></a><span class="lineno"> 1073</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="group__Fuzz.html#ga54d01a1f46d05d9eaa99708e66a1c502">QRatio</a>(detail::to_begin(s1), detail::to_end(s1), detail::to_begin(s2), detail::to_end(s2),</div>
-<div class="line"><a id="l01074" name="l01074"></a><span class="lineno"> 1074</span>                  score_cutoff);</div>
+<div class="line"><a id="l01070" name="l01070"></a><span class="lineno"> 1070</span>    <span class="comment">/* in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well</span></div>
+<div class="line"><a id="l01071" name="l01071"></a><span class="lineno"> 1071</span><span class="comment">     * see https://github.com/rapidfuzz/RapidFuzz/issues/110 */</span></div>
+<div class="line"><a id="l01072" name="l01072"></a><span class="lineno"> 1072</span>    <span class="keywordflow">if</span> (!len1 || !len2) <span class="keywordflow">return</span> 0;</div>
+<div class="line"><a id="l01073" name="l01073"></a><span class="lineno"> 1073</span> </div>
+<div class="line"><a id="l01074" name="l01074"></a><span class="lineno"> 1074</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="group__Fuzz.html#ga306278c79c5f49d696dff2e0dff7f819">ratio</a>(first1, last1, first2, last2, score_cutoff);</div>
 <div class="line"><a id="l01075" name="l01075"></a><span class="lineno"> 1075</span>}</div>
-</div>
 <div class="line"><a id="l01076" name="l01076"></a><span class="lineno"> 1076</span> </div>
-<div class="line"><a id="l01077" name="l01077"></a><span class="lineno"> 1077</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> CharT1&gt;</div>
-<div class="line"><a id="l01078" name="l01078"></a><span class="lineno"> 1078</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l01079" name="l01079"></a><span class="lineno"> 1079</span><span class="keywordtype">double</span> CachedQRatio&lt;CharT1&gt;::similarity(InputIt2 first2, InputIt2 last2, <span class="keywordtype">double</span> score_cutoff, <span class="keywordtype">double</span>)<span class="keyword"> const</span></div>
-<div class="line"><a id="l01080" name="l01080"></a><span class="lineno"> 1080</span><span class="keyword"></span>{</div>
-<div class="line"><a id="l01081" name="l01081"></a><span class="lineno"> 1081</span>    <span class="keyword">auto</span> len2 = std::distance(first2, last2);</div>
-<div class="line"><a id="l01082" name="l01082"></a><span class="lineno"> 1082</span> </div>
-<div class="line"><a id="l01083" name="l01083"></a><span class="lineno"> 1083</span>    <span class="comment">/* in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well</span></div>
-<div class="line"><a id="l01084" name="l01084"></a><span class="lineno"> 1084</span><span class="comment">     * see https://github.com/rapidfuzz/RapidFuzz/issues/110 */</span></div>
-<div class="line"><a id="l01085" name="l01085"></a><span class="lineno"> 1085</span>    <span class="keywordflow">if</span> (s1.empty() || !len2) <span class="keywordflow">return</span> 0;</div>
-<div class="line"><a id="l01086" name="l01086"></a><span class="lineno"> 1086</span> </div>
-<div class="line"><a id="l01087" name="l01087"></a><span class="lineno"> 1087</span>    <span class="keywordflow">return</span> cached_ratio.similarity(first2, last2, score_cutoff);</div>
-<div class="line"><a id="l01088" name="l01088"></a><span class="lineno"> 1088</span>}</div>
+<div class="line"><a id="l01077" name="l01077"></a><span class="lineno"> 1077</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence1, <span class="keyword">typename</span> Sentence2&gt;</div>
+<div class="foldopen" id="foldopen01078" data-start="{" data-end="}">
+<div class="line"><a id="l01078" name="l01078"></a><span class="lineno"><a class="line" href="group__Fuzz.html#ga54d01a1f46d05d9eaa99708e66a1c502"> 1078</a></span><span class="keywordtype">double</span> <a class="code hl_function" href="group__Fuzz.html#ga54d01a1f46d05d9eaa99708e66a1c502">QRatio</a>(<span class="keyword">const</span> Sentence1&amp; s1, <span class="keyword">const</span> Sentence2&amp; s2, <span class="keywordtype">double</span> score_cutoff)</div>
+<div class="line"><a id="l01079" name="l01079"></a><span class="lineno"> 1079</span>{</div>
+<div class="line"><a id="l01080" name="l01080"></a><span class="lineno"> 1080</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="group__Fuzz.html#ga54d01a1f46d05d9eaa99708e66a1c502">QRatio</a>(detail::to_begin(s1), detail::to_end(s1), detail::to_begin(s2), detail::to_end(s2),</div>
+<div class="line"><a id="l01081" name="l01081"></a><span class="lineno"> 1081</span>                  score_cutoff);</div>
+<div class="line"><a id="l01082" name="l01082"></a><span class="lineno"> 1082</span>}</div>
+</div>
+<div class="line"><a id="l01083" name="l01083"></a><span class="lineno"> 1083</span> </div>
+<div class="line"><a id="l01084" name="l01084"></a><span class="lineno"> 1084</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> CharT1&gt;</div>
+<div class="line"><a id="l01085" name="l01085"></a><span class="lineno"> 1085</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l01086" name="l01086"></a><span class="lineno"> 1086</span><span class="keywordtype">double</span> CachedQRatio&lt;CharT1&gt;::similarity(InputIt2 first2, InputIt2 last2, <span class="keywordtype">double</span> score_cutoff, <span class="keywordtype">double</span>)<span class="keyword"> const</span></div>
+<div class="line"><a id="l01087" name="l01087"></a><span class="lineno"> 1087</span><span class="keyword"></span>{</div>
+<div class="line"><a id="l01088" name="l01088"></a><span class="lineno"> 1088</span>    <span class="keyword">auto</span> len2 = std::distance(first2, last2);</div>
 <div class="line"><a id="l01089" name="l01089"></a><span class="lineno"> 1089</span> </div>
-<div class="line"><a id="l01090" name="l01090"></a><span class="lineno"> 1090</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> CharT1&gt;</div>
-<div class="line"><a id="l01091" name="l01091"></a><span class="lineno"> 1091</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence2&gt;</div>
-<div class="line"><a id="l01092" name="l01092"></a><span class="lineno"> 1092</span><span class="keywordtype">double</span> CachedQRatio&lt;CharT1&gt;::similarity(<span class="keyword">const</span> Sentence2&amp; s2, <span class="keywordtype">double</span> score_cutoff, <span class="keywordtype">double</span>)<span class="keyword"> const</span></div>
-<div class="line"><a id="l01093" name="l01093"></a><span class="lineno"> 1093</span><span class="keyword"></span>{</div>
-<div class="line"><a id="l01094" name="l01094"></a><span class="lineno"> 1094</span>    <span class="keywordflow">return</span> similarity(detail::to_begin(s2), detail::to_end(s2), score_cutoff);</div>
+<div class="line"><a id="l01090" name="l01090"></a><span class="lineno"> 1090</span>    <span class="comment">/* in FuzzyWuzzy this returns 0. For sake of compatibility return 0 here as well</span></div>
+<div class="line"><a id="l01091" name="l01091"></a><span class="lineno"> 1091</span><span class="comment">     * see https://github.com/rapidfuzz/RapidFuzz/issues/110 */</span></div>
+<div class="line"><a id="l01092" name="l01092"></a><span class="lineno"> 1092</span>    <span class="keywordflow">if</span> (s1.empty() || !len2) <span class="keywordflow">return</span> 0;</div>
+<div class="line"><a id="l01093" name="l01093"></a><span class="lineno"> 1093</span> </div>
+<div class="line"><a id="l01094" name="l01094"></a><span class="lineno"> 1094</span>    <span class="keywordflow">return</span> cached_ratio.similarity(first2, last2, score_cutoff);</div>
 <div class="line"><a id="l01095" name="l01095"></a><span class="lineno"> 1095</span>}</div>
 <div class="line"><a id="l01096" name="l01096"></a><span class="lineno"> 1096</span> </div>
-<div class="line"><a id="l01097" name="l01097"></a><span class="lineno"> 1097</span>} <span class="comment">// namespace fuzz</span></div>
-<div class="line"><a id="l01098" name="l01098"></a><span class="lineno"> 1098</span>} <span class="comment">// namespace rapidfuzz</span></div>
-<div class="ttc" id="agroup__Fuzz_html_ga0d510c43917869e7533d5bb1ba74aef3"><div class="ttname"><a href="group__Fuzz.html#ga0d510c43917869e7533d5bb1ba74aef3">rapidfuzz::fuzz::WRatio</a></div><div class="ttdeci">double WRatio(const Sentence1 &amp;s1, const Sentence2 &amp;s2, double score_cutoff=0)</div><div class="ttdoc">Calculates a weighted ratio based on the other ratio algorithms.</div><div class="ttdef"><b>Definition</b> fuzz_impl.hpp:991</div></div>
+<div class="line"><a id="l01097" name="l01097"></a><span class="lineno"> 1097</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> CharT1&gt;</div>
+<div class="line"><a id="l01098" name="l01098"></a><span class="lineno"> 1098</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> Sentence2&gt;</div>
+<div class="line"><a id="l01099" name="l01099"></a><span class="lineno"> 1099</span><span class="keywordtype">double</span> CachedQRatio&lt;CharT1&gt;::similarity(<span class="keyword">const</span> Sentence2&amp; s2, <span class="keywordtype">double</span> score_cutoff, <span class="keywordtype">double</span>)<span class="keyword"> const</span></div>
+<div class="line"><a id="l01100" name="l01100"></a><span class="lineno"> 1100</span><span class="keyword"></span>{</div>
+<div class="line"><a id="l01101" name="l01101"></a><span class="lineno"> 1101</span>    <span class="keywordflow">return</span> similarity(detail::to_begin(s2), detail::to_end(s2), score_cutoff);</div>
+<div class="line"><a id="l01102" name="l01102"></a><span class="lineno"> 1102</span>}</div>
+<div class="line"><a id="l01103" name="l01103"></a><span class="lineno"> 1103</span> </div>
+<div class="line"><a id="l01104" name="l01104"></a><span class="lineno"> 1104</span>} <span class="comment">// namespace fuzz</span></div>
+<div class="line"><a id="l01105" name="l01105"></a><span class="lineno"> 1105</span>} <span class="comment">// namespace rapidfuzz</span></div>
+<div class="ttc" id="agroup__Fuzz_html_ga0d510c43917869e7533d5bb1ba74aef3"><div class="ttname"><a href="group__Fuzz.html#ga0d510c43917869e7533d5bb1ba74aef3">rapidfuzz::fuzz::WRatio</a></div><div class="ttdeci">double WRatio(const Sentence1 &amp;s1, const Sentence2 &amp;s2, double score_cutoff=0)</div><div class="ttdoc">Calculates a weighted ratio based on the other ratio algorithms.</div><div class="ttdef"><b>Definition</b> fuzz_impl.hpp:994</div></div>
 <div class="ttc" id="agroup__Fuzz_html_ga306278c79c5f49d696dff2e0dff7f819"><div class="ttname"><a href="group__Fuzz.html#ga306278c79c5f49d696dff2e0dff7f819">rapidfuzz::fuzz::ratio</a></div><div class="ttdeci">double ratio(const Sentence1 &amp;s1, const Sentence2 &amp;s2, double score_cutoff=0)</div><div class="ttdoc">calculates a simple ratio between two strings</div><div class="ttdef"><b>Definition</b> fuzz_impl.hpp:32</div></div>
-<div class="ttc" id="agroup__Fuzz_html_ga54d01a1f46d05d9eaa99708e66a1c502"><div class="ttname"><a href="group__Fuzz.html#ga54d01a1f46d05d9eaa99708e66a1c502">rapidfuzz::fuzz::QRatio</a></div><div class="ttdeci">double QRatio(const Sentence1 &amp;s1, const Sentence2 &amp;s2, double score_cutoff=0)</div><div class="ttdoc">Calculates a quick ratio between two strings using fuzz.ratio.</div><div class="ttdef"><b>Definition</b> fuzz_impl.hpp:1071</div></div>
+<div class="ttc" id="agroup__Fuzz_html_ga54d01a1f46d05d9eaa99708e66a1c502"><div class="ttname"><a href="group__Fuzz.html#ga54d01a1f46d05d9eaa99708e66a1c502">rapidfuzz::fuzz::QRatio</a></div><div class="ttdeci">double QRatio(const Sentence1 &amp;s1, const Sentence2 &amp;s2, double score_cutoff=0)</div><div class="ttdoc">Calculates a quick ratio between two strings using fuzz.ratio.</div><div class="ttdef"><b>Definition</b> fuzz_impl.hpp:1078</div></div>
 <div class="ttc" id="agroup__Fuzz_html_ga63d57e2425a7e4c0ff43565b95fc9390"><div class="ttname"><a href="group__Fuzz.html#ga63d57e2425a7e4c0ff43565b95fc9390">rapidfuzz::fuzz::partial_token_set_ratio</a></div><div class="ttdeci">double partial_token_set_ratio(const Sentence1 &amp;s1, const Sentence2 &amp;s2, double score_cutoff=0)</div><div class="ttdoc">Compares the words in the strings based on unique and common words between them using fuzz::partial_r...</div><div class="ttdef"><b>Definition</b> fuzz_impl.hpp:656</div></div>
 <div class="ttc" id="agroup__Fuzz_html_ga6c3d4f9ebf3a92334b97e0fb3a204cf7"><div class="ttname"><a href="group__Fuzz.html#ga6c3d4f9ebf3a92334b97e0fb3a204cf7">rapidfuzz::fuzz::token_ratio</a></div><div class="ttdeci">double token_ratio(const Sentence1 &amp;s1, const Sentence2 &amp;s2, double score_cutoff=0)</div><div class="ttdoc">Helper method that returns the maximum of fuzz::token_set_ratio and fuzz::token_sort_ratio (faster th...</div><div class="ttdef"><b>Definition</b> fuzz_impl.hpp:732</div></div>
 <div class="ttc" id="agroup__Fuzz_html_ga7908598f2c3cc9454137063748e2dca1"><div class="ttname"><a href="group__Fuzz.html#ga7908598f2c3cc9454137063748e2dca1">rapidfuzz::fuzz::partial_token_ratio</a></div><div class="ttdeci">double partial_token_ratio(const Sentence1 &amp;s1, const Sentence2 &amp;s2, double score_cutoff=0)</div><div class="ttdoc">Helper method that returns the maximum of fuzz::partial_token_set_ratio and fuzz::partial_token_sort_...</div><div class="ttdef"><b>Definition</b> fuzz_impl.hpp:899</div></div>
