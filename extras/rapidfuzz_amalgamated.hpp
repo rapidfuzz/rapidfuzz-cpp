@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-11 01:31:26.788669
+//  Generated: 2026-12-11 02:32:14.037864
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -4857,6 +4857,254 @@ size_t damerau_levenshtein_distance(Range<InputIt1> s1, Range<InputIt2> s2, size
         return damerau_levenshtein_distance_zhao<int64_t>(s1, s2, max);
 }
 
+/*
+ * Optimal alignment based on the paper
+ * "Linear space string correction algorithm using the Damerau-Levenshtein distance"
+ * (LS_TRACE2) from Chunchun Zhao and Sahni. It is a Hirschberg style divide and conquer, which splits
+ * s2 in the middle and needs O(len1) memory. Transpositions crossing the middle are handled separately,
+ * since they connect a character before and a character after the split. A crossing transposition has
+ * either
+ *  - adjacent characters in s2 (so it crosses between s2[mid - 1] and s2[mid]), or
+ *  - adjacent characters in s1, the first one aligned to the first occurrence of its character in
+ *    s2[mid:], the second one to the last occurrence of its character in s2[:mid]
+ * so only the DP values stored for these two cases are required.
+ */
+struct DLTracePass {
+    /* H[i] = DL(s1[:i], s2[:n]), Hprev[i] = DL(s1[:i], s2[:n - 1]) */
+    std::vector<int64_t> H;
+    std::vector<int64_t> Hprev;
+    /* for every s1[j - 1]: FR[j] = DL(s2[:v], s1[:j - 2]) and V[j] = v, where v is the last index in s2
+     * with s2[v] == s1[j - 1]. V[j] is -1 when there is none */
+    std::vector<int64_t> FR;
+    std::vector<int64_t> V;
+};
+
+/* s2 has to contain at least one character */
+template <typename InputIt1, typename InputIt2>
+void damerau_levenshtein_trace_pass(DLTracePass& out, const Range<InputIt1>& s1, const Range<InputIt2>& s2)
+{
+    const int64_t len1 = static_cast<int64_t>(s1.size());
+    const int64_t len2 = static_cast<int64_t>(s2.size());
+    const int64_t maxVal = len1 + len2 + 2;
+    const size_t size = s1.size() + 2;
+
+    std::vector<int64_t> buffer(3 * size, maxVal);
+    int64_t* R2 = buffer.data() + 1;
+    int64_t* R1 = R2 + size;
+    int64_t* R = R1 + size;
+    std::iota(R, R + len1 + 1, int64_t(0));
+
+    std::vector<int64_t> FR_buf(size, maxVal);
+    int64_t* FR = FR_buf.data() + 1;
+    out.V.assign(s1.size() + 1, -1);
+    int64_t* V = out.V.data();
+
+    HybridGrowingHashmap<uint64_t, RowId<int64_t>> last_row_id;
+
+    auto iter_s2 = s2.begin();
+    for (int64_t i = 1; i <= len2; i++) {
+        int64_t* tmp = R2;
+        R2 = R1;
+        R1 = R;
+        R = tmp;
+
+        R[0] = i;
+        int64_t last_col_id = -1;
+        int64_t T = maxVal;
+
+        auto iter_s1 = s1.begin();
+        for (int64_t j = 1; j <= len1; j++) {
+            int64_t temp = std::min({R1[j - 1] + (*iter_s1 != *iter_s2), R[j - 1] + 1, R1[j] + 1});
+
+            if (*iter_s1 == *iter_s2) {
+                last_col_id = j;
+                FR[j] = R1[j - 2];
+                V[j] = i - 1;
+                T = R2[j - 1];
+            }
+            else {
+                int64_t k = last_row_id.get(*iter_s1).val;
+                int64_t l = last_col_id;
+
+                if ((j - l) == 1)
+                    temp = std::min(temp, FR[j] + (i - k));
+                else if ((i - k) == 1)
+                    temp = std::min(temp, T + (j - l));
+            }
+
+            R[j] = std::min(temp, maxVal);
+            iter_s1++;
+        }
+        last_row_id[*iter_s2].val = i;
+        iter_s2++;
+    }
+
+    out.H.assign(R, R + len1 + 1);
+    out.Hprev.assign(R1, R1 + len1 + 1);
+    out.FR.assign(FR, FR + len1 + 1);
+}
+
+template <typename InputIt1, typename InputIt2>
+void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2> s2, size_t src_pos,
+                               size_t dest_pos)
+{
+    /* prefix and suffix are no-ops, which do not need to be added to the editops */
+    StringAffix affix = remove_common_affix(s1, s2);
+    src_pos += affix.prefix_len;
+    dest_pos += affix.prefix_len;
+
+    const size_t len1 = s1.size();
+    const size_t len2 = s2.size();
+
+    if (len1 == 0) {
+        for (size_t q = 0; q < len2; ++q)
+            ops.push_back({EditType::Insert, src_pos, dest_pos + q});
+        return;
+    }
+    if (len2 == 0) {
+        for (size_t q = 0; q < len1; ++q)
+            ops.push_back({EditType::Delete, src_pos + q, dest_pos});
+        return;
+    }
+
+    /* a transposition requires two characters in both strings, so this is a Levenshtein alignment that
+     * keeps the first matching character */
+    if (len1 == 1) {
+        size_t p = 0;
+        while (p < len2 && s2[p] != s1[0])
+            ++p;
+        bool found = p < len2;
+        if (!found) {
+            ops.push_back({EditType::Replace, src_pos, dest_pos});
+            p = 0;
+        }
+        for (size_t q = 0; q < len2; ++q) {
+            if (q == p) continue;
+            ops.push_back({EditType::Insert, (q < p) ? src_pos : src_pos + 1, dest_pos + q});
+        }
+        return;
+    }
+    if (len2 == 1) {
+        size_t p = 0;
+        while (p < len1 && s1[p] != s2[0])
+            ++p;
+        bool found = p < len1;
+        if (!found) {
+            ops.push_back({EditType::Replace, src_pos, dest_pos});
+            p = 0;
+        }
+        for (size_t q = 0; q < len1; ++q) {
+            if (q == p) continue;
+            ops.push_back({EditType::Delete, src_pos + q, (q < p) ? dest_pos : dest_pos + 1});
+        }
+        return;
+    }
+
+    const size_t mid = len2 / 2;
+    const int64_t m = static_cast<int64_t>(len1);
+    const int64_t n = static_cast<int64_t>(len2);
+    const int64_t imid = static_cast<int64_t>(mid);
+
+    DLTracePass fwd;
+    DLTracePass bwd;
+    damerau_levenshtein_trace_pass(fwd, s1, s2.subseq(0, mid));
+    damerau_levenshtein_trace_pass(bwd, s1.reversed(), s2.subseq(mid).reversed());
+
+    /* no crossing transposition: cut s1 at i */
+    int64_t best_cost = std::numeric_limits<int64_t>::max();
+    int64_t best_i = 0;
+    for (int64_t i = 0; i <= m; ++i) {
+        int64_t cost = fwd.H[static_cast<size_t>(i)] + bwd.H[static_cast<size_t>(m - i)];
+        if (cost < best_cost) {
+            best_cost = cost;
+            best_i = i;
+        }
+    }
+
+    /* crossing transposition of s1[u1], s1[u2] with s2[v1], s2[v2] (v2 < mid <= v1) */
+    int64_t cc_cost = best_cost;
+    int64_t cu1 = 0, cu2 = 0, cv1 = 0, cv2 = 0;
+    bool crossing = false;
+
+    /* adjacent in s2: v2 = mid - 1, v1 = mid */
+    if (s2[mid - 1] != s2[mid]) {
+        int64_t best_prefix = std::numeric_limits<int64_t>::max();
+        int64_t best_u1 = 0;
+        for (int64_t u2 = 1; u2 < m; ++u2) {
+            int64_t u1 = u2 - 1;
+            if (s1[static_cast<size_t>(u1)] == s2[mid]) {
+                int64_t cand = fwd.Hprev[static_cast<size_t>(u1)] - u1;
+                if (cand < best_prefix) {
+                    best_prefix = cand;
+                    best_u1 = u1;
+                }
+            }
+            if (s1[static_cast<size_t>(u2)] == s2[mid - 1] &&
+                best_prefix != std::numeric_limits<int64_t>::max())
+            {
+                int64_t cost = best_prefix + u2 + bwd.Hprev[static_cast<size_t>(m - (u2 + 1))];
+                if (cost < cc_cost) {
+                    cc_cost = cost;
+                    crossing = true;
+                    cu1 = best_u1;
+                    cu2 = u2;
+                    cv2 = imid - 1;
+                    cv1 = imid;
+                }
+            }
+        }
+    }
+
+    /* adjacent in s1 */
+    for (int64_t u1 = 0; u1 + 1 < m; ++u1) {
+        int64_t u2 = u1 + 1;
+        if (s1[static_cast<size_t>(u1)] == s1[static_cast<size_t>(u2)]) continue;
+        int64_t v2 = fwd.V[static_cast<size_t>(u2 + 1)];
+        int64_t vr = bwd.V[static_cast<size_t>(m - u1)];
+        if (v2 < 0 || vr < 0) continue;
+        int64_t v1 = n - 1 - vr;
+        int64_t cost = fwd.FR[static_cast<size_t>(u2 + 1)] + bwd.FR[static_cast<size_t>(m - u1)] + (v1 - v2);
+        if (cost < cc_cost) {
+            cc_cost = cost;
+            crossing = true;
+            cu1 = u1;
+            cu2 = u2;
+            cv1 = v1;
+            cv2 = v2;
+        }
+    }
+
+    if (!crossing) {
+        size_t i = static_cast<size_t>(best_i);
+        damerau_levenshtein_trace(ops, s1.subseq(0, i), s2.subseq(0, mid), src_pos, dest_pos);
+        damerau_levenshtein_trace(ops, s1.subseq(i), s2.subseq(mid), src_pos + i, dest_pos + mid);
+        return;
+    }
+
+    size_t u1 = static_cast<size_t>(cu1), u2 = static_cast<size_t>(cu2);
+    size_t v1 = static_cast<size_t>(cv1), v2 = static_cast<size_t>(cv2);
+    damerau_levenshtein_trace(ops, s1.subseq(0, u1), s2.subseq(0, v2), src_pos, dest_pos);
+
+    ops.push_back({EditType::Transpose, src_pos + u1, dest_pos + v2, src_pos + u2, dest_pos + v1});
+    /* characters between the transposed ones are deleted / inserted */
+    for (size_t q = u1 + 1; q < u2; ++q)
+        ops.push_back({EditType::Delete, src_pos + q, dest_pos + v2 + 1});
+    for (size_t q = v2 + 1; q < v1; ++q)
+        ops.push_back({EditType::Insert, src_pos + u2, dest_pos + q});
+
+    damerau_levenshtein_trace(ops, s1.subseq(u2 + 1), s2.subseq(v1 + 1), src_pos + u2 + 1, dest_pos + v1 + 1);
+}
+
+template <typename InputIt1, typename InputIt2>
+Editops damerau_levenshtein_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2)
+{
+    Editops ops;
+    damerau_levenshtein_trace(ops, s1, s2, 0, 0);
+    ops.set_src_len(s1.size());
+    ops.set_dest_len(s2.size());
+    return ops;
+}
+
 class DamerauLevenshtein
     : public DistanceBase<DamerauLevenshtein, size_t, 0, std::numeric_limits<int64_t>::max()> {
     friend DistanceBase<DamerauLevenshtein, size_t, 0, std::numeric_limits<int64_t>::max()>;
@@ -4885,8 +5133,6 @@ namespace rapidfuzz {
  * @{
  */
 
-/* the API will require a change when adding custom weights */
-namespace experimental {
 /**
  * @brief Calculates the Damerau Levenshtein distance between two strings.
  *
@@ -4908,6 +5154,23 @@ namespace experimental {
  *
  * @return Damerau Levenshtein distance between s1 and s2
  */
+/**
+ * @brief Calculates the edit operations required to turn s1 into s2 with the minimal number of
+ *        insertions, deletions, substitutions and transpositions of adjacent characters.
+ */
+template <typename InputIt1, typename InputIt2>
+Editops damerau_levenshtein_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+{
+    return detail::damerau_levenshtein_editops(detail::make_range(first1, last1),
+                                               detail::make_range(first2, last2));
+}
+
+template <typename Sentence1, typename Sentence2>
+Editops damerau_levenshtein_editops(const Sentence1& s1, const Sentence2& s2)
+{
+    return detail::damerau_levenshtein_editops(detail::make_range(s1), detail::make_range(s2));
+}
+
 template <typename InputIt1, typename InputIt2>
 size_t damerau_levenshtein_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                     size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -5015,7 +5278,7 @@ private:
     template <typename InputIt2>
     size_t _distance(const detail::Range<InputIt2>& s2, size_t score_cutoff, size_t) const
     {
-        return rapidfuzz::experimental::damerau_levenshtein_distance(s1, s2, score_cutoff);
+        return rapidfuzz::damerau_levenshtein_distance(s1, s2, score_cutoff);
     }
 
     std::vector<CharT1> s1;
@@ -5028,8 +5291,6 @@ explicit CachedDamerauLevenshtein(const Sentence1& s1_) -> CachedDamerauLevensht
 template <typename InputIt1>
 CachedDamerauLevenshtein(InputIt1 first1, InputIt1 last1) -> CachedDamerauLevenshtein<iter_value_t<InputIt1>>;
 #endif
-
-} // namespace experimental
 
 /** @} */
 
@@ -8018,7 +8279,10 @@ double jaro_winkler_similarity(const Range<InputIt1>& P, const Range<InputIt2>& 
 
     double Sim = jaro_similarity(P, T, jaro_score_cutoff);
     if (Sim > 0.7) {
-        Sim += static_cast<double>(prefix) * prefix_weight * (1.0 - Sim);
+        // avoid fma
+        double prefix_sim = static_cast<double>(prefix) * prefix_weight;
+        double bonus = prefix_sim * (1.0 - Sim);
+        Sim += bonus;
         Sim = std::min(Sim, 1.0);
     }
 
@@ -8050,7 +8314,10 @@ double jaro_winkler_similarity(const BlockPatternMatchVector& PM, const Range<In
 
     double Sim = jaro_similarity(PM, P, T, jaro_score_cutoff);
     if (Sim > 0.7) {
-        Sim += static_cast<double>(prefix) * prefix_weight * (1.0 - Sim);
+        // avoid fma
+        double prefix_sim = static_cast<double>(prefix) * prefix_weight;
+        double bonus = prefix_sim * (1.0 - Sim);
+        Sim += bonus;
         Sim = std::min(Sim, 1.0);
     }
 
