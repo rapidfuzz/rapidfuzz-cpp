@@ -174,7 +174,7 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        auto scores_ = detail::make_range(scores, scores + score_count);
+        auto scores_ = detail::MutableRange<size_t>(scores, score_count);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
             detail::lcs_simd<uint8_t>(scores_, PM, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)

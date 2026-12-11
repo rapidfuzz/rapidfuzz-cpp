@@ -322,7 +322,7 @@ TEST_CASE("transpose editops")
 
 /* containers with contiguous storage are converted to pointers, so algorithms can compare multiple
  * characters at once */
-TEST_CASE("make_range converts contiguous containers to pointers")
+TEST_CASE("make_range converts contiguous containers to (const) pointers")
 {
     using rapidfuzz::detail::make_range;
     using rapidfuzz::detail::Range;
@@ -338,9 +338,23 @@ TEST_CASE("make_range converts contiguous containers to pointers")
 
     static_assert(std::is_pointer<decltype(make_range(str).begin())>::value, "string");
     static_assert(std::is_same<decltype(make_range(cstr)), Range<const char*>>::value, "const string");
-    static_assert(std::is_same<decltype(make_range(vec)), Range<uint16_t*>>::value, "vector");
+    static_assert(std::is_same<decltype(make_range(vec)), Range<const uint16_t*>>::value, "vector");
     static_assert(std::is_same<decltype(make_range(cvec)), Range<const uint32_t*>>::value, "const vector");
-    static_assert(std::is_same<decltype(make_range(arr)), Range<char*>>::value, "array");
+    static_assert(std::is_same<decltype(make_range(arr)), Range<const char*>>::value, "array");
+    /* raw pointers are always const, so T* and const T* share one instantiation of the algorithms */
+    static_assert(std::is_same<decltype(make_range(vec.data(), vec.data() + 3)), Range<const uint16_t*>>::value,
+                  "pointers");
+    {
+        /* a Range of a mutable pointer must not exist (static_assert in Range) */
+        Range<const uint16_t*> const_range(vec.data(), vec.data() + 3);
+        static_assert(std::is_same<decltype(make_range(const_range)), Range<const uint16_t*>>::value,
+                      "range of pointers");
+#ifdef RAPIDFUZZ_DEDUCTION_GUIDES
+        /* CTAD always yields a range of const pointers */
+        Range ctad(vec.data(), vec.data() + 3);
+        static_assert(std::is_same<decltype(ctad), Range<const uint16_t*>>::value, "CTAD");
+#endif
+    }
     /* no contiguous storage */
     static_assert(std::is_same<decltype(make_range(vbool)), Range<std::vector<bool>::iterator>>::value,
                   "vector<bool>");
@@ -360,7 +374,7 @@ TEST_CASE("make_range converts contiguous containers to pointers")
 
 #if defined(__cpp_lib_concepts) && defined(__cpp_concepts)
     /* C++20 can convert iterators of contiguous containers */
-    static_assert(std::is_same<decltype(make_range(vec.begin(), vec.end())), Range<uint16_t*>>::value,
+    static_assert(std::is_same<decltype(make_range(vec.begin(), vec.end())), Range<const uint16_t*>>::value,
                   "vector iterators");
     static_assert(std::is_same<decltype(make_range(cstr.begin(), cstr.end())), Range<const char*>>::value,
                   "string iterators");

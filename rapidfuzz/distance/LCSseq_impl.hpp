@@ -141,7 +141,7 @@ size_t lcs_seq_mbleven2018(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
 
 #ifdef RAPIDFUZZ_SIMD
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
-void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const Range<InputIt>& s2,
+void lcs_simd(MutableRange<size_t> scores, const BlockPatternMatchVector& block, const Range<InputIt>& s2,
               size_t score_cutoff) noexcept
 {
 #    ifdef RAPIDFUZZ_AVX2

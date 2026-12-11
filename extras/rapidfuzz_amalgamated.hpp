@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-11 22:31:56.366693
+//  Generated: 2026-12-11 22:54:22.462215
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1324,8 +1324,33 @@ auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value, d
 
 using to_end_detail::to_end;
 
+/*
+ * Ranges are read-only, so `T*` and `const T*` behave identically. To make
+ * sure the algorithms are only instantiated once for both (e.g. for the
+ * cached scorers, which hold their string in a `const` member, and for the
+ * uncached functions called with `T*`), a Range over a raw pointer always
+ * uses `const T*` (enforced by a static_assert in Range). Use MutableRange
+ * for output buffers.
+ */
+template <typename Iter>
+struct canonical_iterator {
+    using type = Iter;
+};
+
+template <typename T>
+struct canonical_iterator<T*> {
+    using type = const T*;
+};
+
+template <typename Iter>
+using canonical_iterator_t = typename canonical_iterator<Iter>::type;
+
 template <typename Iter>
 class Range {
+    static_assert(std::is_same<Iter, canonical_iterator_t<Iter>>::value,
+                  "Range over a raw pointer has to use a pointer to const (use MutableRange for output "
+                  "buffers). This avoids instantiating every algorithm twice for T* and const T*");
+
     Iter _first;
     Iter _last;
     // todo we might not want to cache the size for iterators
@@ -1439,10 +1464,45 @@ public:
     }
 };
 
+#ifdef RAPIDFUZZ_DEDUCTION_GUIDES
+template <typename T>
+Range(T*, T*) -> Range<const T*>;
+
+template <typename T>
+Range(T&) -> Range<canonical_iterator_t<decltype(to_begin(std::declval<T&>()))>>;
+#endif
+
+template <typename T>
+class MutableRange {
+    T* _first;
+    size_t _size;
+
+public:
+    MutableRange(T* first, size_t size) : _first(first), _size(size)
+    {}
+
+    T* begin() const noexcept
+    {
+        return _first;
+    }
+    T* end() const noexcept
+    {
+        return _first + _size;
+    }
+    size_t size() const noexcept
+    {
+        return _size;
+    }
+    T& operator[](size_t n) const
+    {
+        return _first[n];
+    }
+};
+
 template <typename Iter>
-auto make_range(Iter first, Iter last) -> Range<Iter>
+auto make_range(Iter first, Iter last) -> Range<canonical_iterator_t<Iter>>
 {
-    return Range<Iter>(first, last);
+    return Range<canonical_iterator_t<Iter>>(first, last);
 }
 
 #if defined(__cpp_lib_concepts) && defined(__cpp_concepts)
@@ -1452,12 +1512,13 @@ template <std::contiguous_iterator Iter>
 auto make_range(Iter first, Iter last)
 {
     auto first_ptr = std::to_address(first);
-    return Range<decltype(first_ptr)>(first_ptr, first_ptr + (last - first));
+    using Ptr = canonical_iterator_t<decltype(first_ptr)>;
+    return Range<Ptr>(first_ptr, first_ptr + (last - first));
 }
 #endif
 
 template <typename T>
-auto make_range(T& x) -> Range<decltype(to_begin(x))>
+auto make_range(T& x) -> Range<canonical_iterator_t<decltype(to_begin(x))>>
 {
     return {to_begin(x), to_end(x)};
 }
@@ -6412,7 +6473,7 @@ size_t lcs_seq_mbleven2018(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
 
 #ifdef RAPIDFUZZ_SIMD
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
-void lcs_simd(Range<size_t*> scores, const BlockPatternMatchVector& block, const Range<InputIt>& s2,
+void lcs_simd(MutableRange<size_t> scores, const BlockPatternMatchVector& block, const Range<InputIt>& s2,
               size_t score_cutoff) noexcept
 {
 #    ifdef RAPIDFUZZ_AVX2
@@ -7386,7 +7447,7 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        auto scores_ = detail::make_range(scores, scores + score_count);
+        auto scores_ = detail::MutableRange<size_t>(scores, score_count);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
             detail::lcs_simd<uint8_t>(scores_, PM, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
@@ -8316,7 +8377,7 @@ static inline auto jaro_similarity_prepare_bound_long_s2(const VecType* s1_lengt
 
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
 static inline void
-jaro_similarity_simd_long_s2(Range<double*> scores, const detail::BlockPatternMatchVector& block,
+jaro_similarity_simd_long_s2(MutableRange<double> scores, const detail::BlockPatternMatchVector& block,
                              VecType* s1_lengths, Range<InputIt> s2, double score_cutoff) noexcept
 {
 #    ifdef RAPIDFUZZ_AVX2
@@ -8455,7 +8516,7 @@ jaro_similarity_simd_long_s2(Range<double*> scores, const detail::BlockPatternMa
 
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
 static inline void
-jaro_similarity_simd_short_s2(Range<double*> scores, const detail::BlockPatternMatchVector& block,
+jaro_similarity_simd_short_s2(MutableRange<double> scores, const detail::BlockPatternMatchVector& block,
                               VecType* s1_lengths, Range<InputIt> s2, double score_cutoff) noexcept
 {
 #    ifdef RAPIDFUZZ_AVX2
@@ -8554,8 +8615,9 @@ jaro_similarity_simd_short_s2(Range<double*> scores, const detail::BlockPatternM
 }
 
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
-static inline void jaro_similarity_simd(Range<double*> scores, const detail::BlockPatternMatchVector& block,
-                                        VecType* s1_lengths, size_t s1_lengths_size, const Range<InputIt>& s2,
+static inline void jaro_similarity_simd(MutableRange<double> scores,
+                                        const detail::BlockPatternMatchVector& block, VecType* s1_lengths,
+                                        size_t s1_lengths_size, const Range<InputIt>& s2,
                                         double score_cutoff) noexcept
 {
     if (score_cutoff > 1.0) {
@@ -8772,7 +8834,7 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        auto scores_ = detail::make_range(scores, scores + score_count);
+        auto scores_ = detail::MutableRange<double>(scores, score_count);
         detail::jaro_similarity_simd<VecType>(scores_, PM, str_lens, str_lens_size, s2, score_cutoff);
     }
 
@@ -9545,7 +9607,7 @@ auto levenshtein_hyrroe2003(const PM_Vec& PM, const Range<InputIt1>& s1, const R
 
 #ifdef RAPIDFUZZ_SIMD
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
-void levenshtein_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatternMatchVector& block,
+void levenshtein_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPatternMatchVector& block,
                                  const std::vector<size_t>& s1_lengths, const Range<InputIt>& s2,
                                  size_t score_cutoff) noexcept
 {
@@ -11069,7 +11131,7 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        auto scores_ = detail::make_range(scores, scores + score_count);
+        auto scores_ = detail::MutableRange<size_t>(scores, score_count);
 
         /* no substitutions are performed -> only the LCS is relevant */
         if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
@@ -11276,7 +11338,7 @@ size_t osa_hyrroe2003(const PM_Vec& PM, const Range<InputIt1>& s1, const Range<I
 
 #ifdef RAPIDFUZZ_SIMD
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
-void osa_hyrroe2003_simd(Range<size_t*> scores, const detail::BlockPatternMatchVector& block,
+void osa_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPatternMatchVector& block,
                          const std::vector<size_t>& s1_lengths, const Range<InputIt>& s2,
                          size_t score_cutoff) noexcept
 {
@@ -11868,7 +11930,7 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        auto scores_ = detail::make_range(scores, scores + score_count);
+        auto scores_ = detail::MutableRange<size_t>(scores, score_count);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
             detail::osa_hyrroe2003_simd<uint8_t>(scores_, PM, str_lens, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)

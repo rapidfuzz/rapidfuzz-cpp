@@ -119,8 +119,33 @@ auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value, d
 
 using to_end_detail::to_end;
 
+/*
+ * Ranges are read-only, so `T*` and `const T*` behave identically. To make
+ * sure the algorithms are only instantiated once for both (e.g. for the
+ * cached scorers, which hold their string in a `const` member, and for the
+ * uncached functions called with `T*`), a Range over a raw pointer always
+ * uses `const T*` (enforced by a static_assert in Range). Use MutableRange
+ * for output buffers.
+ */
+template <typename Iter>
+struct canonical_iterator {
+    using type = Iter;
+};
+
+template <typename T>
+struct canonical_iterator<T*> {
+    using type = const T*;
+};
+
+template <typename Iter>
+using canonical_iterator_t = typename canonical_iterator<Iter>::type;
+
 template <typename Iter>
 class Range {
+    static_assert(std::is_same<Iter, canonical_iterator_t<Iter>>::value,
+                  "Range over a raw pointer has to use a pointer to const (use MutableRange for output "
+                  "buffers). This avoids instantiating every algorithm twice for T* and const T*");
+
     Iter _first;
     Iter _last;
     // todo we might not want to cache the size for iterators
@@ -234,10 +259,45 @@ public:
     }
 };
 
+#ifdef RAPIDFUZZ_DEDUCTION_GUIDES
+template <typename T>
+Range(T*, T*) -> Range<const T*>;
+
+template <typename T>
+Range(T&) -> Range<canonical_iterator_t<decltype(to_begin(std::declval<T&>()))>>;
+#endif
+
+template <typename T>
+class MutableRange {
+    T* _first;
+    size_t _size;
+
+public:
+    MutableRange(T* first, size_t size) : _first(first), _size(size)
+    {}
+
+    T* begin() const noexcept
+    {
+        return _first;
+    }
+    T* end() const noexcept
+    {
+        return _first + _size;
+    }
+    size_t size() const noexcept
+    {
+        return _size;
+    }
+    T& operator[](size_t n) const
+    {
+        return _first[n];
+    }
+};
+
 template <typename Iter>
-auto make_range(Iter first, Iter last) -> Range<Iter>
+auto make_range(Iter first, Iter last) -> Range<canonical_iterator_t<Iter>>
 {
-    return Range<Iter>(first, last);
+    return Range<canonical_iterator_t<Iter>>(first, last);
 }
 
 #if defined(__cpp_lib_concepts) && defined(__cpp_concepts)
@@ -247,12 +307,13 @@ template <std::contiguous_iterator Iter>
 auto make_range(Iter first, Iter last)
 {
     auto first_ptr = std::to_address(first);
-    return Range<decltype(first_ptr)>(first_ptr, first_ptr + (last - first));
+    using Ptr = canonical_iterator_t<decltype(first_ptr)>;
+    return Range<Ptr>(first_ptr, first_ptr + (last - first));
 }
 #endif
 
 template <typename T>
-auto make_range(T& x) -> Range<decltype(to_begin(x))>
+auto make_range(T& x) -> Range<canonical_iterator_t<decltype(to_begin(x))>>
 {
     return {to_begin(x), to_end(x)};
 }

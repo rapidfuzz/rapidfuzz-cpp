@@ -176,7 +176,7 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        auto scores_ = detail::make_range(scores, scores + score_count);
+        auto scores_ = detail::MutableRange<double>(scores, score_count);
         detail::jaro_similarity_simd<VecType>(scores_, PM, str_lens, str_lens_size, s2, score_cutoff);
     }
 

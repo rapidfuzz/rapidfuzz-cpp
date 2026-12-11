@@ -396,7 +396,7 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        auto scores_ = detail::make_range(scores, scores + score_count);
+        auto scores_ = detail::MutableRange<size_t>(scores, score_count);
 
         /* no substitutions are performed -> only the LCS is relevant */
         if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
