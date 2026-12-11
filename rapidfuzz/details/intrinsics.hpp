@@ -199,6 +199,42 @@ static inline unsigned int countr_zero(uint8_t x)
     return countr_zero(static_cast<uint32_t>(x));
 }
 
+#if defined(_MSC_VER) && !defined(__clang__)
+static inline unsigned int countl_zero(uint32_t x)
+{
+    unsigned long index = 0;
+    _BitScanReverse(&index, x);
+    return 31 - index;
+}
+
+#    if defined(_M_ARM) || defined(_M_X64)
+static inline unsigned int countl_zero(uint64_t x)
+{
+    unsigned long index = 0;
+    _BitScanReverse64(&index, x);
+    return 63 - index;
+}
+#    else
+static inline unsigned int countl_zero(uint64_t x)
+{
+    uint32_t msh = (uint32_t)(x >> 32);
+    uint32_t lsh = (uint32_t)(x & 0xFFFFFFFF);
+    if (msh != 0) return countl_zero(msh);
+    return 32 + countl_zero(lsh);
+}
+#    endif
+#else /*  gcc / clang */
+static inline unsigned int countl_zero(uint32_t x)
+{
+    return static_cast<unsigned int>(__builtin_clz(x));
+}
+
+static inline unsigned int countl_zero(uint64_t x)
+{
+    return static_cast<unsigned int>(__builtin_clzll(x));
+}
+#endif
+
 template <typename T, T N, T Pos = 0, bool IsEmpty = (N == 0)>
 struct UnrollImpl;
 

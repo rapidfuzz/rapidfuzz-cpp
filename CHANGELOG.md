@@ -18,6 +18,7 @@
 - implement ukkonen band for optimal string alignment
 - `Levenshtein` with weights where a replacement is at least as expensive as an insertion plus a deletion
   (e.g. `(1, 2, 3)`) is now calculated using the LCS even when the insertion and deletion weights differ.
+- add simd optimized prefix/suffix removal
 
 ## [3.4.0] - 2026-12-09
 ### Fixed

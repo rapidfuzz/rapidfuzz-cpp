@@ -653,6 +653,43 @@ static inline native_simd<uint64_t> sllv(const native_simd<uint64_t>& a,
     return _mm256_sllv_epi64(a, count);
 }
 
+/* Result of comparing two native_simd<uint8_t> as bitmask */
+class lane_bits {
+public:
+    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
+    {
+        bits = static_cast<uint32_t>(_mm256_movemask_epi8(a));
+    }
+
+    lane_bits operator~() const noexcept
+    {
+        return lane_bits(~bits);
+    }
+
+    bool any() const noexcept
+    {
+        return bits != 0;
+    }
+
+    /* index of the first set lane, the mask must not be empty */
+    size_t first_set() const noexcept
+    {
+        return countr_zero(bits);
+    }
+
+    /* index of the last set lane, the mask must not be empty */
+    size_t last_set() const noexcept
+    {
+        return 31 - countl_zero(bits);
+    }
+
+private:
+    explicit lane_bits(uint32_t b) noexcept : bits(b)
+    {}
+
+    uint32_t bits;
+};
+
 } // namespace simd_avx2
 } // namespace detail
 } // namespace rapidfuzz

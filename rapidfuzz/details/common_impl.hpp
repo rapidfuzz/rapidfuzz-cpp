@@ -3,7 +3,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <cstring>
 #include <iterator>
+#include <rapidfuzz/details/simd.hpp>
+#include <type_traits>
 
 namespace rapidfuzz {
 namespace detail {
@@ -44,14 +48,206 @@ std::pair<InputIt1, InputIt2> rf_mismatch(InputIt1 first1, InputIt1 last1, Input
 }
 
 /**
+ * @brief length of the common prefix of [a, a + limit) and [b, b + limit)
+ */
+template <typename InputIt1, typename InputIt2>
+size_t common_prefix_length(InputIt1 a, InputIt2 b, size_t limit)
+{
+    size_t i = 0;
+    while (i < limit && a[i] == b[i])
+        ++i;
+    return i;
+}
+
+#if defined(RAPIDFUZZ_SIMD)
+#    if defined(RAPIDFUZZ_AVX2)
+namespace cmp_simd = ::rapidfuzz::detail::simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+namespace cmp_simd = ::rapidfuzz::detail::simd_neon;
+#    else
+namespace cmp_simd = ::rapidfuzz::detail::simd_sse2;
+#    endif
+#endif
+
+/* Number of equal characters before the first difference / after the last difference in two words */
+template <typename CharT>
+inline size_t leading_equal_chars(uint64_t diff)
+{
+#if defined(RAPIDFUZZ_BIG_ENDIAN)
+    return countl_zero(diff) / (8 * sizeof(CharT));
+#else
+    return countr_zero(diff) / (8 * sizeof(CharT));
+#endif
+}
+
+template <typename CharT>
+inline size_t trailing_equal_chars(uint64_t diff)
+{
+#if defined(RAPIDFUZZ_BIG_ENDIAN)
+    return countr_zero(diff) / (8 * sizeof(CharT));
+#else
+    return countl_zero(diff) / (8 * sizeof(CharT));
+#endif
+}
+
+template <typename CharT>
+RAPIDFUZZ_NOINLINE size_t common_prefix_length_long(const CharT* a, const CharT* b, size_t limit)
+{
+    constexpr size_t chars_per_word = sizeof(uint64_t) / sizeof(CharT);
+
+    size_t i = 0;
+#if defined(RAPIDFUZZ_SIMD)
+    {
+        /* the first differing byte is in the first differing character, independent of byte order */
+        using vec = cmp_simd::native_simd<uint8_t>;
+        constexpr size_t chars_per_vec = vec::size / sizeof(CharT);
+        for (; i + chars_per_vec <= limit; i += chars_per_vec) {
+            auto different = ~cmp_simd::lane_bits(vec(a + i) == vec(b + i));
+            if (different.any()) return i + different.first_set() / sizeof(CharT);
+        }
+    }
+#endif
+    for (; i + chars_per_word <= limit; i += chars_per_word) {
+        uint64_t x, y;
+        std::memcpy(&x, a + i, sizeof(x));
+        std::memcpy(&y, b + i, sizeof(y));
+        uint64_t diff = x ^ y;
+        if (diff != 0) return i + leading_equal_chars<CharT>(diff);
+    }
+
+    while (i < limit && a[i] == b[i])
+        ++i;
+    return i;
+}
+
+template <typename CharT,
+          typename = rapidfuzz::rf_enable_if_t<std::is_integral<CharT>::value && sizeof(CharT) <= 8>>
+inline size_t common_prefix_length(const CharT* a, const CharT* b, size_t limit)
+{
+    constexpr size_t chars_per_word = sizeof(uint64_t) / sizeof(CharT);
+
+    if (limit >= chars_per_word) {
+        uint64_t x, y;
+        std::memcpy(&x, a, sizeof(x));
+        std::memcpy(&y, b, sizeof(y));
+        uint64_t diff = x ^ y;
+        if (diff != 0) return leading_equal_chars<CharT>(diff);
+        return chars_per_word +
+               common_prefix_length_long(a + chars_per_word, b + chars_per_word, limit - chars_per_word);
+    }
+
+    size_t i = 0;
+    while (i < limit && a[i] == b[i])
+        ++i;
+    return i;
+}
+
+template <typename CharT>
+RAPIDFUZZ_NOINLINE size_t common_suffix_length_long(const CharT* a_end, const CharT* b_end, size_t limit)
+{
+    constexpr size_t chars_per_word = sizeof(uint64_t) / sizeof(CharT);
+
+    size_t i = 0;
+#if defined(RAPIDFUZZ_SIMD)
+    {
+        using vec = cmp_simd::native_simd<uint8_t>;
+        constexpr size_t chars_per_vec = vec::size / sizeof(CharT);
+        for (; i + chars_per_vec <= limit; i += chars_per_vec) {
+            auto different =
+                ~cmp_simd::lane_bits(vec(a_end - i - chars_per_vec) == vec(b_end - i - chars_per_vec));
+            if (different.any()) return i + (vec::size - 1 - different.last_set()) / sizeof(CharT);
+        }
+    }
+#endif
+    for (; i + chars_per_word <= limit; i += chars_per_word) {
+        uint64_t x, y;
+        std::memcpy(&x, a_end - i - chars_per_word, sizeof(x));
+        std::memcpy(&y, b_end - i - chars_per_word, sizeof(y));
+        uint64_t diff = x ^ y;
+        if (diff != 0) return i + trailing_equal_chars<CharT>(diff);
+    }
+
+    while (i < limit && a_end[-static_cast<ptrdiff_t>(i) - 1] == b_end[-static_cast<ptrdiff_t>(i) - 1])
+        ++i;
+    return i;
+}
+
+template <typename CharT,
+          typename = rapidfuzz::rf_enable_if_t<std::is_integral<CharT>::value && sizeof(CharT) <= 8>>
+inline size_t common_suffix_length(const CharT* a_end, const CharT* b_end, size_t limit)
+{
+    constexpr size_t chars_per_word = sizeof(uint64_t) / sizeof(CharT);
+
+    if (limit >= chars_per_word) {
+        uint64_t x, y;
+        std::memcpy(&x, a_end - chars_per_word, sizeof(x));
+        std::memcpy(&y, b_end - chars_per_word, sizeof(y));
+        uint64_t diff = x ^ y;
+        if (diff != 0) return trailing_equal_chars<CharT>(diff);
+        return chars_per_word + common_suffix_length_long(a_end - chars_per_word, b_end - chars_per_word,
+                                                          limit - chars_per_word);
+    }
+
+    size_t i = 0;
+    while (i < limit && a_end[-static_cast<ptrdiff_t>(i) - 1] == b_end[-static_cast<ptrdiff_t>(i) - 1])
+        ++i;
+    return i;
+}
+
+/* the word based comparison can be used for pointers to the same integral type of at most 8 bytes */
+template <typename InputIt1, typename InputIt2, typename = void>
+struct use_word_compare : std::false_type {};
+
+template <typename CharT1, typename CharT2>
+struct use_word_compare<CharT1*, CharT2*,
+                        rapidfuzz::rf_enable_if_t<std::is_integral<CharT1>::value && sizeof(CharT1) <= 8 &&
+                                                  std::is_same<typename std::remove_cv<CharT1>::type,
+                                                               typename std::remove_cv<CharT2>::type>::value>>
+    : std::true_type {};
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<!use_word_compare<InputIt1, InputIt2>::value, size_t>
+common_prefix_range(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+{
+    return static_cast<size_t>(std::distance(first1, rf_mismatch(first1, last1, first2, last2).first));
+}
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<use_word_compare<InputIt1, InputIt2>::value, size_t>
+common_prefix_range(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+{
+    size_t limit = static_cast<size_t>(std::min(last1 - first1, last2 - first2));
+    return common_prefix_length(static_cast<const iter_value_t<InputIt1>*>(first1),
+                                static_cast<const iter_value_t<InputIt1>*>(first2), limit);
+}
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<!use_word_compare<InputIt1, InputIt2>::value, size_t>
+common_suffix_range(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+{
+    std::reverse_iterator<InputIt1> rfirst1(last1);
+    return static_cast<size_t>(std::distance(
+        rfirst1, rf_mismatch(rfirst1, std::reverse_iterator<InputIt1>(first1),
+                             std::reverse_iterator<InputIt2>(last2), std::reverse_iterator<InputIt2>(first2))
+                     .first));
+}
+
+template <typename InputIt1, typename InputIt2>
+rapidfuzz::rf_enable_if_t<use_word_compare<InputIt1, InputIt2>::value, size_t>
+common_suffix_range(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
+{
+    size_t limit = static_cast<size_t>(std::min(last1 - first1, last2 - first2));
+    return common_suffix_length(static_cast<const iter_value_t<InputIt1>*>(last1),
+                                static_cast<const iter_value_t<InputIt1>*>(last2), limit);
+}
+
+/**
  * Removes common prefix of two string views
  */
 template <typename InputIt1, typename InputIt2>
 size_t remove_common_prefix(Range<InputIt1>& s1, Range<InputIt2>& s2)
 {
-    auto first1 = std::begin(s1);
-    size_t prefix = static_cast<size_t>(
-        std::distance(first1, rf_mismatch(first1, std::end(s1), std::begin(s2), std::end(s2)).first));
+    size_t prefix = common_prefix_range(std::begin(s1), std::end(s1), std::begin(s2), std::end(s2));
     s1.remove_prefix(prefix);
     s2.remove_prefix(prefix);
     return prefix;
@@ -63,9 +259,7 @@ size_t remove_common_prefix(Range<InputIt1>& s1, Range<InputIt2>& s2)
 template <typename InputIt1, typename InputIt2>
 size_t remove_common_suffix(Range<InputIt1>& s1, Range<InputIt2>& s2)
 {
-    auto rfirst1 = s1.rbegin();
-    size_t suffix = static_cast<size_t>(
-        std::distance(rfirst1, rf_mismatch(rfirst1, s1.rend(), s2.rbegin(), s2.rend()).first));
+    size_t suffix = common_suffix_range(std::begin(s1), std::end(s1), std::begin(s2), std::end(s2));
     s1.remove_suffix(suffix);
     s2.remove_suffix(suffix);
     return suffix;

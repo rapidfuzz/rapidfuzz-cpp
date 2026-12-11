@@ -771,6 +771,43 @@ static inline native_simd<T> operator<(const native_simd<T>& a, const native_sim
     return b > a;
 }
 
+/* Result of comparing two native_simd<uint8_t> as bitmask */
+class lane_bits {
+public:
+    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
+    {
+        bits = static_cast<uint16_t>(_mm_movemask_epi8(a));
+    }
+
+    lane_bits operator~() const noexcept
+    {
+        return lane_bits(static_cast<uint16_t>(~bits));
+    }
+
+    bool any() const noexcept
+    {
+        return bits != 0;
+    }
+
+    /* index of the first set lane, the mask must not be empty */
+    size_t first_set() const noexcept
+    {
+        return countr_zero(bits);
+    }
+
+    /* index of the last set lane, the mask must not be empty */
+    size_t last_set() const noexcept
+    {
+        return 31 - countl_zero(static_cast<uint32_t>(bits));
+    }
+
+private:
+    explicit lane_bits(uint16_t b) noexcept : bits(b)
+    {}
+
+    uint16_t bits;
+};
+
 } // namespace simd_sse2
 } // namespace detail
 } // namespace rapidfuzz

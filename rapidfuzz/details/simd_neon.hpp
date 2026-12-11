@@ -595,6 +595,44 @@ static inline native_simd<uint64_t> sllv(const native_simd<uint64_t>& a,
     return vreinterpretq_u8_u64(vshlq_u64(vreinterpretq_u64_u8(a), vreinterpretq_s64_u8(count)));
 }
 
+/* Result of comparing two native_simd<uint8_t> as bitmask */
+class lane_bits {
+public:
+    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
+    {
+        /* narrowing shift keeps a nibble per lane of a comparison result */
+        bits = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(a.vec), 4)), 0);
+    }
+
+    lane_bits operator~() const noexcept
+    {
+        return lane_bits(static_cast<uint64_t>(~bits));
+    }
+
+    bool any() const noexcept
+    {
+        return bits != 0;
+    }
+
+    /* index of the first set lane, the mask must not be empty */
+    size_t first_set() const noexcept
+    {
+        return countr_zero(bits) >> 2;
+    }
+
+    /* index of the last set lane, the mask must not be empty */
+    size_t last_set() const noexcept
+    {
+        return (63 - countl_zero(bits)) >> 2;
+    }
+
+private:
+    explicit lane_bits(uint64_t b) noexcept : bits(b)
+    {}
+
+    uint64_t bits;
+};
+
 } // namespace simd_neon
 } // namespace detail
 } // namespace rapidfuzz

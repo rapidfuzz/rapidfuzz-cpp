@@ -47,3 +47,19 @@
 #else
 #    define RAPIDFUZZ_FORCE_INLINE_CALLS
 #endif
+
+/* Keeps rarely used code out of line, so the compiler does not add code for it in front of the common case.
+ * Place it in front of the return type */
+#if defined(_MSC_VER) && !defined(__clang__)
+#    define RAPIDFUZZ_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__) || defined(__clang__)
+#    define RAPIDFUZZ_NOINLINE __attribute__((noinline))
+#else
+#    define RAPIDFUZZ_NOINLINE
+#endif
+
+/* little endian is assumed, since the compilers that do not define __BYTE_ORDER__ (e.g. MSVC) only target
+ * little endian */
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#    define RAPIDFUZZ_BIG_ENDIAN
+#endif
