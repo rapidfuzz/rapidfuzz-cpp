@@ -282,8 +282,8 @@ static inline FlaggedCharsMultiword flag_similar_characters_block(const BlockPat
     return flagged;
 }
 
-template <typename PM_Vec, typename InputIt1>
-static inline size_t count_transpositions_word(const PM_Vec& PM, const Range<InputIt1>& T,
+template <typename InputIt1, typename InputIt2>
+static inline size_t count_transpositions_word(const Range<InputIt1>& P, const Range<InputIt2>& T,
                                                const FlaggedCharsWord& flagged)
 {
     uint64_t P_flag = flagged.P_flag;
@@ -291,19 +291,17 @@ static inline size_t count_transpositions_word(const PM_Vec& PM, const Range<Inp
 
     size_t Transpositions = 0;
     while (T_flag) {
-        uint64_t PatternFlagMask = blsi(P_flag);
-
-        Transpositions += !(PM.get(0, T[countr_zero(T_flag)]) & PatternFlagMask);
+        Transpositions += P[countr_zero(P_flag)] != T[countr_zero(T_flag)];
 
         T_flag = blsr(T_flag);
-        P_flag ^= PatternFlagMask;
+        P_flag = blsr(P_flag);
     }
 
     return Transpositions;
 }
 
-template <typename InputIt1>
-static inline size_t count_transpositions_block(const BlockPatternMatchVector& PM, const Range<InputIt1>& T,
+template <typename InputIt1, typename InputIt2>
+static inline size_t count_transpositions_block(const Range<InputIt1>& P, const Range<InputIt2>& T,
                                                 const FlaggedCharsMultiword& flagged, size_t FlaggedChars)
 {
     size_t TextWord = 0;
@@ -312,6 +310,7 @@ static inline size_t count_transpositions_block(const BlockPatternMatchVector& P
     uint64_t P_flag = flagged.P_flag[PatternWord];
 
     auto T_first = T.begin();
+    auto P_first = P.begin();
     size_t Transpositions = 0;
     while (FlaggedChars) {
         while (!T_flag) {
@@ -320,19 +319,18 @@ static inline size_t count_transpositions_block(const BlockPatternMatchVector& P
             T_flag = flagged.T_flag[TextWord];
         }
 
-        while (T_flag) {
-            while (!P_flag) {
-                PatternWord++;
-                P_flag = flagged.P_flag[PatternWord];
-            }
+        while (!P_flag) {
+            PatternWord++;
+            P_first += 64;
+            P_flag = flagged.P_flag[PatternWord];
+        }
 
-            uint64_t PatternFlagMask = blsi(P_flag);
-
-            Transpositions += !(PM.get(PatternWord, T_first[static_cast<ptrdiff_t>(countr_zero(T_flag))]) &
-                                PatternFlagMask);
+        while (T_flag && P_flag) {
+            Transpositions += P_first[static_cast<ptrdiff_t>(countr_zero(P_flag))] !=
+                              T_first[static_cast<ptrdiff_t>(countr_zero(T_flag))];
 
             T_flag = blsr(T_flag);
-            P_flag ^= PatternFlagMask;
+            P_flag = blsr(P_flag);
 
             FlaggedChars--;
         }
@@ -416,7 +414,7 @@ static inline double jaro_similarity(Range<InputIt1> P, Range<InputIt2> T, doubl
 
         if (!jaro_common_char_filter(P_len, T_len, CommonChars, score_cutoff)) return 0.0;
 
-        Transpositions = count_transpositions_word(PM, T, flagged);
+        Transpositions = count_transpositions_word(P, T, flagged);
     }
     else {
         BlockPatternMatchVector PM(P);
@@ -426,7 +424,7 @@ static inline double jaro_similarity(Range<InputIt1> P, Range<InputIt2> T, doubl
 
         if (!jaro_common_char_filter(P_len, T_len, CommonChars, score_cutoff)) return 0.0;
 
-        Transpositions = count_transpositions_block(PM, T, flagged, FlaggedChars);
+        Transpositions = count_transpositions_block(P, T, flagged, FlaggedChars);
     }
 
     double Sim = jaro_calculate_similarity(P_len, T_len, CommonChars, Transpositions);
@@ -464,7 +462,7 @@ static inline double jaro_similarity(const BlockPatternMatchVector& PM, Range<In
 
         if (!jaro_common_char_filter(P_len, T_len, CommonChars, score_cutoff)) return 0.0;
 
-        Transpositions = count_transpositions_word(PM, T, flagged);
+        Transpositions = count_transpositions_word(P, T, flagged);
     }
     else {
         auto flagged = flag_similar_characters_block(PM, P, T, Bound);
@@ -473,7 +471,7 @@ static inline double jaro_similarity(const BlockPatternMatchVector& PM, Range<In
 
         if (!jaro_common_char_filter(P_len, T_len, CommonChars, score_cutoff)) return 0.0;
 
-        Transpositions = count_transpositions_block(PM, T, flagged, FlaggedChars);
+        Transpositions = count_transpositions_block(P, T, flagged, FlaggedChars);
     }
 
     double Sim = jaro_calculate_similarity(P_len, T_len, CommonChars, Transpositions);
