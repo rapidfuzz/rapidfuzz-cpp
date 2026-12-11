@@ -447,9 +447,9 @@ $(function(){initNavTree('OSA__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00386" name="l00386"></a><span class="lineno">  386</span>                <span class="keywordtype">size_t</span> chars_in_block = (last_block + 1 == words) ? ((s1.size() - 1) % word_size + 1) : 64;</div>
 <div class="line"><a id="l00387" name="l00387"></a><span class="lineno">  387</span>                scores[last_block] = scores[last_block - 1] + chars_in_block -</div>
 <div class="line"><a id="l00388" name="l00388"></a><span class="lineno">  388</span>                                     opt_static_cast&lt;size_t&gt;(HP_carry) + opt_static_cast&lt;size_t&gt;(HN_carry);</div>
-<div class="line"><a id="l00389" name="l00389"></a><span class="lineno">  389</span>                scores[last_block] = <span class="keyword">static_cast&lt;</span><span class="keywordtype">size_t</span><span class="keyword">&gt;</span>(</div>
-<div class="line"><a id="l00390" name="l00390"></a><span class="lineno">  390</span>                    <span class="keyword">static_cast&lt;</span>ptrdiff_t<span class="keyword">&gt;</span>(scores[last_block]) +</div>
-<div class="line"><a id="l00391" name="l00391"></a><span class="lineno">  391</span>                    advance_block(last_block, PM.get(last_block, *iter_s2)));</div>
+<div class="line"><a id="l00389" name="l00389"></a><span class="lineno">  389</span>                scores[last_block] =</div>
+<div class="line"><a id="l00390" name="l00390"></a><span class="lineno">  390</span>                    <span class="keyword">static_cast&lt;</span><span class="keywordtype">size_t</span><span class="keyword">&gt;</span>(<span class="keyword">static_cast&lt;</span>ptrdiff_t<span class="keyword">&gt;</span>(scores[last_block]) +</div>
+<div class="line"><a id="l00391" name="l00391"></a><span class="lineno">  391</span>                                        advance_block(last_block, PM.get(last_block, *iter_s2)));</div>
 <div class="line"><a id="l00392" name="l00392"></a><span class="lineno">  392</span>            }</div>
 <div class="line"><a id="l00393" name="l00393"></a><span class="lineno">  393</span>        }</div>
 <div class="line"><a id="l00394" name="l00394"></a><span class="lineno">  394</span> </div>

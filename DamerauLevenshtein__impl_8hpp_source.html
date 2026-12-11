@@ -493,40 +493,39 @@ $(function(){initNavTree('DamerauLevenshtein__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l00400" name="l00400"></a><span class="lineno">  400</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> q = v2 + 1; q &lt; v1; ++q)</div>
 <div class="line"><a id="l00401" name="l00401"></a><span class="lineno">  401</span>        ops.push_back({EditType::Insert, src_pos + u2, dest_pos + q});</div>
 <div class="line"><a id="l00402" name="l00402"></a><span class="lineno">  402</span> </div>
-<div class="line"><a id="l00403" name="l00403"></a><span class="lineno">  403</span>    damerau_levenshtein_trace(ops, s1.subseq(u2 + 1), s2.subseq(v1 + 1), src_pos + u2 + 1,</div>
-<div class="line"><a id="l00404" name="l00404"></a><span class="lineno">  404</span>                              dest_pos + v1 + 1);</div>
-<div class="line"><a id="l00405" name="l00405"></a><span class="lineno">  405</span>}</div>
-<div class="line"><a id="l00406" name="l00406"></a><span class="lineno">  406</span> </div>
-<div class="line"><a id="l00407" name="l00407"></a><span class="lineno">  407</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l00408" name="l00408"></a><span class="lineno">  408</span>Editops damerau_levenshtein_editops(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2)</div>
-<div class="line"><a id="l00409" name="l00409"></a><span class="lineno">  409</span>{</div>
-<div class="line"><a id="l00410" name="l00410"></a><span class="lineno">  410</span>    Editops ops;</div>
-<div class="line"><a id="l00411" name="l00411"></a><span class="lineno">  411</span>    damerau_levenshtein_trace(ops, s1, s2, 0, 0);</div>
-<div class="line"><a id="l00412" name="l00412"></a><span class="lineno">  412</span>    ops.set_src_len(s1.size());</div>
-<div class="line"><a id="l00413" name="l00413"></a><span class="lineno">  413</span>    ops.set_dest_len(s2.size());</div>
-<div class="line"><a id="l00414" name="l00414"></a><span class="lineno">  414</span>    <span class="keywordflow">return</span> ops;</div>
-<div class="line"><a id="l00415" name="l00415"></a><span class="lineno">  415</span>}</div>
-<div class="line"><a id="l00416" name="l00416"></a><span class="lineno">  416</span> </div>
-<div class="line"><a id="l00417" name="l00417"></a><span class="lineno">  417</span><span class="keyword">class </span>DamerauLevenshtein</div>
-<div class="line"><a id="l00418" name="l00418"></a><span class="lineno">  418</span>    : <span class="keyword">public</span> DistanceBase&lt;DamerauLevenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max()&gt; {</div>
-<div class="line"><a id="l00419" name="l00419"></a><span class="lineno">  419</span>    <span class="keyword">friend</span> DistanceBase&lt;DamerauLevenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max()&gt;;</div>
-<div class="line"><a id="l00420" name="l00420"></a><span class="lineno">  420</span>    <span class="keyword">friend</span> NormalizedMetricBase&lt;DamerauLevenshtein&gt;;</div>
-<div class="line"><a id="l00421" name="l00421"></a><span class="lineno">  421</span> </div>
-<div class="line"><a id="l00422" name="l00422"></a><span class="lineno">  422</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l00423" name="l00423"></a><span class="lineno">  423</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> maximum(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2)</div>
-<div class="line"><a id="l00424" name="l00424"></a><span class="lineno">  424</span>    {</div>
-<div class="line"><a id="l00425" name="l00425"></a><span class="lineno">  425</span>        <span class="keywordflow">return</span> std::max(s1.size(), s2.size());</div>
-<div class="line"><a id="l00426" name="l00426"></a><span class="lineno">  426</span>    }</div>
-<div class="line"><a id="l00427" name="l00427"></a><span class="lineno">  427</span> </div>
-<div class="line"><a id="l00428" name="l00428"></a><span class="lineno">  428</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l00429" name="l00429"></a><span class="lineno">  429</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> _distance(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2, <span class="keywordtype">size_t</span> score_cutoff, <span class="keywordtype">size_t</span>)</div>
-<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span>    {</div>
-<div class="line"><a id="l00431" name="l00431"></a><span class="lineno">  431</span>        <span class="keywordflow">return</span> damerau_levenshtein_distance(s1, s2, score_cutoff);</div>
-<div class="line"><a id="l00432" name="l00432"></a><span class="lineno">  432</span>    }</div>
-<div class="line"><a id="l00433" name="l00433"></a><span class="lineno">  433</span>};</div>
-<div class="line"><a id="l00434" name="l00434"></a><span class="lineno">  434</span> </div>
-<div class="line"><a id="l00435" name="l00435"></a><span class="lineno">  435</span>} <span class="comment">// namespace detail</span></div>
-<div class="line"><a id="l00436" name="l00436"></a><span class="lineno">  436</span>} <span class="comment">// namespace rapidfuzz</span></div>
+<div class="line"><a id="l00403" name="l00403"></a><span class="lineno">  403</span>    damerau_levenshtein_trace(ops, s1.subseq(u2 + 1), s2.subseq(v1 + 1), src_pos + u2 + 1, dest_pos + v1 + 1);</div>
+<div class="line"><a id="l00404" name="l00404"></a><span class="lineno">  404</span>}</div>
+<div class="line"><a id="l00405" name="l00405"></a><span class="lineno">  405</span> </div>
+<div class="line"><a id="l00406" name="l00406"></a><span class="lineno">  406</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l00407" name="l00407"></a><span class="lineno">  407</span>Editops damerau_levenshtein_editops(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2)</div>
+<div class="line"><a id="l00408" name="l00408"></a><span class="lineno">  408</span>{</div>
+<div class="line"><a id="l00409" name="l00409"></a><span class="lineno">  409</span>    Editops ops;</div>
+<div class="line"><a id="l00410" name="l00410"></a><span class="lineno">  410</span>    damerau_levenshtein_trace(ops, s1, s2, 0, 0);</div>
+<div class="line"><a id="l00411" name="l00411"></a><span class="lineno">  411</span>    ops.set_src_len(s1.size());</div>
+<div class="line"><a id="l00412" name="l00412"></a><span class="lineno">  412</span>    ops.set_dest_len(s2.size());</div>
+<div class="line"><a id="l00413" name="l00413"></a><span class="lineno">  413</span>    <span class="keywordflow">return</span> ops;</div>
+<div class="line"><a id="l00414" name="l00414"></a><span class="lineno">  414</span>}</div>
+<div class="line"><a id="l00415" name="l00415"></a><span class="lineno">  415</span> </div>
+<div class="line"><a id="l00416" name="l00416"></a><span class="lineno">  416</span><span class="keyword">class </span>DamerauLevenshtein</div>
+<div class="line"><a id="l00417" name="l00417"></a><span class="lineno">  417</span>    : <span class="keyword">public</span> DistanceBase&lt;DamerauLevenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max()&gt; {</div>
+<div class="line"><a id="l00418" name="l00418"></a><span class="lineno">  418</span>    <span class="keyword">friend</span> DistanceBase&lt;DamerauLevenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max()&gt;;</div>
+<div class="line"><a id="l00419" name="l00419"></a><span class="lineno">  419</span>    <span class="keyword">friend</span> NormalizedMetricBase&lt;DamerauLevenshtein&gt;;</div>
+<div class="line"><a id="l00420" name="l00420"></a><span class="lineno">  420</span> </div>
+<div class="line"><a id="l00421" name="l00421"></a><span class="lineno">  421</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l00422" name="l00422"></a><span class="lineno">  422</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> maximum(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2)</div>
+<div class="line"><a id="l00423" name="l00423"></a><span class="lineno">  423</span>    {</div>
+<div class="line"><a id="l00424" name="l00424"></a><span class="lineno">  424</span>        <span class="keywordflow">return</span> std::max(s1.size(), s2.size());</div>
+<div class="line"><a id="l00425" name="l00425"></a><span class="lineno">  425</span>    }</div>
+<div class="line"><a id="l00426" name="l00426"></a><span class="lineno">  426</span> </div>
+<div class="line"><a id="l00427" name="l00427"></a><span class="lineno">  427</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l00428" name="l00428"></a><span class="lineno">  428</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> _distance(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2, <span class="keywordtype">size_t</span> score_cutoff, <span class="keywordtype">size_t</span>)</div>
+<div class="line"><a id="l00429" name="l00429"></a><span class="lineno">  429</span>    {</div>
+<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span>        <span class="keywordflow">return</span> damerau_levenshtein_distance(s1, s2, score_cutoff);</div>
+<div class="line"><a id="l00431" name="l00431"></a><span class="lineno">  431</span>    }</div>
+<div class="line"><a id="l00432" name="l00432"></a><span class="lineno">  432</span>};</div>
+<div class="line"><a id="l00433" name="l00433"></a><span class="lineno">  433</span> </div>
+<div class="line"><a id="l00434" name="l00434"></a><span class="lineno">  434</span>} <span class="comment">// namespace detail</span></div>
+<div class="line"><a id="l00435" name="l00435"></a><span class="lineno">  435</span>} <span class="comment">// namespace rapidfuzz</span></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
 </div><!-- container -->
