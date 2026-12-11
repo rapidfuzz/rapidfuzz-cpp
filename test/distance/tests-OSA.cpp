@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <random>
 #include <rapidfuzz/details/types.hpp>
+#include <rapidfuzz/distance.hpp>
 #include <rapidfuzz/distance/OSA.hpp>
 #include <string>
 #include <vector>
@@ -207,4 +208,202 @@ TEST_CASE("osa[length difference larger than score_cutoff]")
     REQUIRE(osa_distance(a, b, 99) == 100);
     REQUIRE(osa_distance(a, b, 100) == 100);
     REQUIRE(osa_distance(b, a, 10) == 11);
+}
+
+namespace {
+void check_osa_editops(const rapidfuzz::Editops& ops, const std::string& s1, const std::string& s2)
+{
+    INFO("s1 = " << s1 << ", s2 = " << s2);
+    /* every operation (including a transposition) costs 1 */
+    REQUIRE(ops.size() == rapidfuzz_reference::osa_distance(s1, s2));
+    REQUIRE(ops.get_src_len() == s1.size());
+    REQUIRE(ops.get_dest_len() == s2.size());
+    REQUIRE(rapidfuzz::editops_apply_str<char>(ops, s1, s2) == s2);
+
+    for (size_t i = 0; i < ops.size(); ++i) {
+        /* editops are sorted */
+        if (i > 0) {
+            REQUIRE(ops[i - 1].src_pos <= ops[i].src_pos);
+            REQUIRE(ops[i - 1].dest_pos <= ops[i].dest_pos);
+        }
+        /* OSA only transposes adjacent characters */
+        if (ops[i].type == rapidfuzz::EditType::Transpose) {
+            REQUIRE(ops[i].src_pos2 == ops[i].src_pos + 1);
+            REQUIRE(ops[i].dest_pos2 == ops[i].dest_pos + 1);
+        }
+    }
+
+    rapidfuzz::Opcodes opcodes(ops);
+    REQUIRE(rapidfuzz::opcodes_apply_str<char>(opcodes, s1, s2) == s2);
+    REQUIRE(rapidfuzz::Editops(opcodes) == ops);
+    REQUIRE(rapidfuzz::editops_apply_str<char>(ops.inverse(), s2, s1) == s1);
+}
+
+/* alignment without hirschbergs algorithm */
+rapidfuzz::Editops osa_editops_matrix(const std::string& s1, const std::string& s2)
+{
+    rapidfuzz::Editops ops;
+    rapidfuzz::detail::osa_align(ops, rapidfuzz::detail::make_range(s1), rapidfuzz::detail::make_range(s2));
+    ops.set_src_len(s1.size());
+    ops.set_dest_len(s2.size());
+    return ops;
+}
+
+/* the split of hirschbergs algorithm has to be consistent with the distance */
+void check_osa_hirschberg_pos(const std::string& s1, const std::string& s2)
+{
+    if (s1.size() < 2 || s2.size() < 2) return;
+    size_t dist = rapidfuzz_reference::osa_distance(s1, s2);
+    for (size_t max : {std::numeric_limits<size_t>::max(), dist, dist + 17}) {
+        INFO("s1 = " << s1 << ", s2 = " << s2 << ", max = " << max);
+        auto hpos = rapidfuzz::detail::osa_find_hirschberg_pos(rapidfuzz::detail::make_range(s1),
+                                                               rapidfuzz::detail::make_range(s2), max);
+        REQUIRE(hpos.left_score + hpos.right_score + (hpos.transpose ? 1 : 0) == dist);
+        REQUIRE(hpos.left_s1 <= hpos.right_s1);
+        REQUIRE(hpos.right_s1 <= s1.size());
+        REQUIRE(hpos.right_s2 <= s2.size());
+        REQUIRE(rapidfuzz_reference::osa_distance(s1.substr(0, hpos.left_s1), s2.substr(0, hpos.left_s2)) ==
+                hpos.left_score);
+        REQUIRE(rapidfuzz_reference::osa_distance(s1.substr(hpos.right_s1), s2.substr(hpos.right_s2)) ==
+                hpos.right_score);
+        if (hpos.transpose) {
+            REQUIRE(hpos.right_s1 == hpos.left_s1 + 2);
+            REQUIRE(hpos.right_s2 == hpos.left_s2 + 2);
+            REQUIRE(s1[hpos.left_s1] == s2[hpos.left_s2 + 1]);
+            REQUIRE(s1[hpos.left_s1 + 1] == s2[hpos.left_s2]);
+        }
+    }
+}
+
+void check_osa_editops_all(const std::string& s1, const std::string& s2)
+{
+    size_t dist = rapidfuzz_reference::osa_distance(s1, s2);
+    check_osa_editops(rapidfuzz::osa_editops(s1, s2), s1, s2);
+    check_osa_editops(rapidfuzz::osa_editops(s1.begin(), s1.end(), s2.begin(), s2.end()), s1, s2);
+    check_osa_editops(rapidfuzz::osa_editops(s1, s2, dist), s1, s2);
+    check_osa_editops(rapidfuzz::osa_editops(s1, s2, 0), s1, s2);
+    check_osa_editops(osa_editops_matrix(s1, s2), s1, s2);
+    check_osa_hirschberg_pos(s1, s2);
+}
+
+std::string random_string(std::mt19937& engine, size_t len, size_t alphabet)
+{
+    std::string str;
+    for (size_t i = 0; i < len; ++i)
+        str += static_cast<char>('a' + engine() % alphabet);
+    return str;
+}
+
+std::string random_edits(std::mt19937& engine, std::string s, size_t edits, size_t alphabet)
+{
+    for (size_t e = 0; e < edits && s.size() > 2; ++e) {
+        size_t pos = engine() % (s.size() - 1);
+        switch (engine() % 5) {
+        case 0:
+        case 1: std::swap(s[pos], s[pos + 1]); break;
+        case 2: s.erase(pos, 1); break;
+        case 3: s.insert(pos, 1, static_cast<char>('a' + engine() % alphabet)); break;
+        default: s[pos] = static_cast<char>('a' + engine() % alphabet);
+        }
+    }
+    return s;
+}
+} // namespace
+
+TEST_CASE("osa editops")
+{
+    SECTION("examples")
+    {
+        check_osa_editops_all("", "");
+        check_osa_editops_all("a", "");
+        check_osa_editops_all("", "ab");
+        check_osa_editops_all("ab", "ba");
+        check_osa_editops_all("abc", "bac");
+        check_osa_editops_all("CA", "ABC");
+        check_osa_editops_all("a cat", "an abct");
+        check_osa_editops_all("abcd", "badc");
+    }
+
+    SECTION("transposition is returned")
+    {
+        auto ops = rapidfuzz::osa_editops(std::string("abcd"), std::string("acbd"));
+        REQUIRE(ops.size() == 1);
+        REQUIRE(ops[0].type == rapidfuzz::EditType::Transpose);
+        REQUIRE(ops[0].src_pos == 1);
+        REQUIRE(ops[0].src_pos2 == 2);
+    }
+
+    /* OSA does not allow editing a transposed substring again ("CA" -> "ABC" costs 3 instead of 2) */
+    SECTION("no edits inside of transposition")
+    {
+        REQUIRE(rapidfuzz::osa_editops(std::string("CA"), std::string("ABC")).size() == 3);
+    }
+
+    SECTION("random strings")
+    {
+        std::mt19937 engine(12345);
+        for (int iter = 0; iter < 30000; ++iter) {
+            size_t alphabet = 2 + engine() % 4;
+            check_osa_editops_all(random_string(engine, engine() % 14, alphabet),
+                                  random_string(engine, engine() % 14, alphabet));
+        }
+    }
+
+    SECTION("similar strings")
+    {
+        std::mt19937 engine(54321);
+        for (int iter = 0; iter < 15000; ++iter) {
+            size_t alphabet = 2 + engine() % 4;
+            std::string s1 = random_string(engine, 2 + engine() % 80, alphabet);
+            check_osa_editops_all(s1, random_edits(engine, s1, 1 + engine() % 6, alphabet));
+        }
+    }
+
+    /* more than 64 characters use the blockwise implementation */
+    SECTION("long strings")
+    {
+        std::mt19937 engine(777);
+        for (int iter = 0; iter < 1500; ++iter) {
+            size_t alphabet = 2 + engine() % 6;
+            std::string s1 = random_string(engine, 60 + engine() % 400, alphabet);
+            std::string s2 = (engine() % 8 == 0) ? random_string(engine, 60 + engine() % 400, alphabet)
+                                                 : random_edits(engine, s1, 1 + engine() % 60, alphabet);
+            check_osa_editops_all(s1, s2);
+            check_osa_editops_all(s2, s1);
+        }
+    }
+
+    /* hirschbergs algorithm is only used when the matrix gets large (> 1 MiB), so this needs long strings.
+     * Transpositions are placed around the middle of s2, where the alignment is split. */
+    SECTION("very long strings")
+    {
+        std::mt19937 engine(4242);
+        for (size_t len : {2500u, 6000u}) {
+            std::string s1 = random_string(engine, len, 4);
+            std::string s2 = random_edits(engine, s1, len / 50, 4);
+            check_osa_editops(rapidfuzz::osa_editops(s1, s2), s1, s2);
+
+            for (size_t offset = 0; offset < 6; ++offset) {
+                std::string s3 = s1;
+                size_t pos = len / 2 - 3 + offset;
+                std::swap(s3[pos], s3[pos + 1]);
+                check_osa_editops(rapidfuzz::osa_editops(s1, s3), s1, s3);
+                check_osa_editops(rapidfuzz::osa_editops(s3, s1), s3, s1);
+            }
+        }
+    }
+
+    SECTION("transposition on the split position")
+    {
+        for (size_t len : {4u, 10u, 11u, 70u, 130u, 131u}) {
+            std::string s1;
+            for (size_t i = 0; i < len; ++i)
+                s1 += static_cast<char>('a' + i % 23);
+            for (size_t pos = 0; pos + 1 < len; ++pos) {
+                std::string s2 = s1;
+                std::swap(s2[pos], s2[pos + 1]);
+                check_osa_editops_all(s1, s2);
+            }
+        }
+    }
 }

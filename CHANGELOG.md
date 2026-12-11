@@ -3,6 +3,7 @@
 ## [3.5.0] -
 ### Changed
 - add Transpositions to Editops and Opcodes
+- add `osa_editops`, which returns an optimal alignment including transpositions (based on the bitparallel OSA algorithm, the alignment recovery of Hyyrö and Hirschbergs algorithm)
 - add `damerau_levenshtein_editops`, which returns an optimal alignment including transpositions in linear space (based on LS_TRACE2 from Zhao and Sahni)
 
 ### Fixed

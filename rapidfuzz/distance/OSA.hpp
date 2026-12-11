@@ -115,6 +115,40 @@ double osa_normalized_similarity(const Sentence1& s1, const Sentence2& s2, doubl
     return detail::OSA::normalized_similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the edit operations required to turn s1 into s2 with the minimal number of
+ *        insertions, deletions, substitutions and transpositions of adjacent characters, where no
+ *        substring is edited more than once (optimal string alignment).
+ *
+ * @details
+ * The alignment is calculated using the bitparallel algorithm and Hirschbergs algorithm, so the memory
+ * usage stays low for long strings.
+ *
+ * @param s1
+ *   string to compare with s2 (for type info check Template parameters above)
+ * @param s2
+ *   string to compare with s1 (for type info check Template parameters above)
+ * @param score_hint
+ *   Expected OSA distance between s1 and s2. This is used to select a faster implementation. Default is
+ *   std::numeric_limits<size_t>::max(), which deactivates this behaviour.
+ *
+ * @return Edit operations required to turn s1 into s2
+ */
+template <typename InputIt1, typename InputIt2>
+Editops osa_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                    size_t score_hint = std::numeric_limits<size_t>::max())
+{
+    return detail::osa_editops(detail::make_range(first1, last1), detail::make_range(first2, last2),
+                               score_hint);
+}
+
+template <typename Sentence1, typename Sentence2>
+Editops osa_editops(const Sentence1& s1, const Sentence2& s2,
+                    size_t score_hint = std::numeric_limits<size_t>::max())
+{
+    return detail::osa_editops(detail::make_range(s1), detail::make_range(s2), score_hint);
+}
+
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
@@ -266,9 +300,9 @@ private:
         else if (s2.empty())
             res = s1.size();
         else if (s1.size() < 64)
-            res = detail::osa_hyrroe2003(PM, s1.size(), s2, score_cutoff);
+            res = detail::osa_hyrroe2003<false>(PM, s1.size(), s2, score_cutoff).dist;
         else
-            res = detail::osa_hyrroe2003_block(PM, s1.size(), s2, score_cutoff);
+            res = detail::osa_hyrroe2003_block<false, false>(PM, s1.size(), s2, score_cutoff).dist;
 
         return (res <= score_cutoff) ? res : score_cutoff + 1;
     }
