@@ -266,9 +266,9 @@ private:
         else if (s2.empty())
             res = s1.size();
         else if (s1.size() < 64)
-            res = detail::osa_hyrroe2003(PM, detail::make_range(s1), s2, score_cutoff);
+            res = detail::osa_hyrroe2003(PM, s1.size(), s2, score_cutoff);
         else
-            res = detail::osa_hyrroe2003_block(PM, detail::make_range(s1), s2, score_cutoff);
+            res = detail::osa_hyrroe2003_block(PM, s1.size(), s2, score_cutoff);
 
         return (res <= score_cutoff) ? res : score_cutoff + 1;
     }

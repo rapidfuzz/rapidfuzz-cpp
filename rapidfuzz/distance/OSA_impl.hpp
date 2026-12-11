@@ -31,19 +31,19 @@ namespace detail {
  *
  * @return returns the OSA distance between s1 and s2
  */
-template <typename PM_Vec, typename InputIt1, typename InputIt2>
-size_t osa_hyrroe2003(const PM_Vec& PM, const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max)
+template <typename PM_Vec, typename InputIt2>
+size_t osa_hyrroe2003(const PM_Vec& PM, size_t len1, const Range<InputIt2>& s2, size_t max)
 {
     /* VP is set to 1^m. Shifting by bitwidth would be undefined behavior */
     uint64_t VP = ~UINT64_C(0);
     uint64_t VN = 0;
     uint64_t D0 = 0;
     uint64_t PM_j_old = 0;
-    size_t currDist = s1.size();
-    assert(s1.size() != 0);
+    size_t currDist = len1;
+    assert(len1 != 0);
 
     /* mask used when computing D[m,j] in the paper 10^(m-1) */
-    uint64_t mask = UINT64_C(1) << (s1.size() - 1);
+    uint64_t mask = UINT64_C(1) << (len1 - 1);
 
     /* Searching */
     for (const auto& ch : s2) {
@@ -167,16 +167,16 @@ void osa_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPattern
  * To combine values of the previous row with the current row the vectors of the previous row
  * have to be shifted by one bit, since the band moved by one position.
  */
-template <typename InputIt1, typename InputIt2>
-size_t osa_hyrroe2003_small_band(const BlockPatternMatchVector& PM, const Range<InputIt1>& s1,
+template <typename InputIt2>
+size_t osa_hyrroe2003_small_band(const BlockPatternMatchVector& PM, size_t len1,
                                  const Range<InputIt2>& s2, size_t max)
 {
     static constexpr bool extended_ascii_only =
         BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
 
     assert(2 * max + 1 <= 64);
-    assert(s1.size() > max);
-    if (max < abs_diff(s1.size(), s2.size())) return max + 1;
+    assert(len1 > max);
+    if (max < abs_diff(len1, s2.size())) return max + 1;
 
     /* only the first max + 1 cells of the first row are part of the band */
     uint64_t VP = ~UINT64_C(0) << (64 - max - 1);
@@ -192,8 +192,8 @@ size_t osa_hyrroe2003_small_band(const BlockPatternMatchVector& PM, const Range<
     ptrdiff_t start_pos = static_cast<ptrdiff_t>(max) + 1 - 64;
 
     /* score can decrease along the horizontal, but not along the diagonal */
-    const size_t break_score = 2 * max + s2.size() - s1.size();
-    const size_t diagonal_rows = s1.size() - max;
+    const size_t break_score = 2 * max + s2.size() - len1;
+    const size_t diagonal_rows = len1 - max;
 
     auto iter_s2 = s2.begin();
     for (size_t i = 0; i < s2.size(); ++i, ++iter_s2, ++start_pos) {
@@ -254,17 +254,17 @@ size_t osa_hyrroe2003_small_band(const BlockPatternMatchVector& PM, const Range<
  * Only the blocks which can contain a cell with a score <= max are calculated. This requires s1 to be
  * the shorter string.
  */
-template <typename InputIt1, typename InputIt2>
-size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<InputIt1>& s1,
+template <typename InputIt2>
+size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1,
                             const Range<InputIt2>& s2, size_t max = std::numeric_limits<size_t>::max())
 {
     static constexpr bool extended_ascii_only =
         BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
 
-    if (max < abs_diff(s1.size(), s2.size())) return max + 1;
+    if (max < abs_diff(len1, s2.size())) return max + 1;
 
     /* upper bound */
-    max = std::min(max, std::max(s1.size(), s2.size()));
+    max = std::min(max, std::max(len1, s2.size()));
 
     struct Row {
         uint64_t VP;
@@ -278,22 +278,22 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
 
     const size_t word_size = sizeof(uint64_t) * 8;
     const size_t words = PM.size();
-    const uint64_t Last = UINT64_C(1) << ((s1.size() - 1) % word_size);
+    const uint64_t Last = UINT64_C(1) << ((len1 - 1) % word_size);
 
     std::vector<Row> vecs(words);
     std::vector<size_t> scores(words);
     for (size_t i = 0; i < words - 1; ++i)
         scores[i] = (i + 1) * word_size;
-    scores[words - 1] = s1.size();
+    scores[words - 1] = len1;
 
     /* first_block is the index of the first block in Ukkonen band. */
     size_t first_block = 0;
     /* last_block is the index of the last block in Ukkonen band. */
     size_t last_block =
-        std::min(words, ceil_div(std::min(max, (max + s1.size() - s2.size()) / 2) + 1, word_size)) - 1;
+        std::min(words, ceil_div(std::min(max, (max + len1 - s2.size()) / 2) + 1, word_size)) - 1;
 
     auto get_row_num = [&](size_t word) {
-        if (word + 1 == words) return s1.size() - 1;
+        if (word + 1 == words) return len1 - 1;
         return (word + 1) * word_size - 1;
     };
 
@@ -368,7 +368,7 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
             std::min(static_cast<ptrdiff_t>(max),
                      static_cast<ptrdiff_t>(scores[last_block]) +
                          std::max(static_cast<ptrdiff_t>(s2.size()) - static_cast<ptrdiff_t>(row) - 1,
-                                  static_cast<ptrdiff_t>(s1.size()) -
+                                  static_cast<ptrdiff_t>(len1) -
                                       (static_cast<ptrdiff_t>((1 + last_block) * word_size - 1) - 1))));
 
         /*---------- Adjust number of blocks according to Ukkonen ----------*/
@@ -377,13 +377,13 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
          * If block is not beneath band, calculate next block. Only next because others are certainly
          * beneath band. */
         if (last_block + 1 < words) {
-            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + s1.size()) -
+            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + len1) -
                              static_cast<ptrdiff_t>(scores[last_block] + 2 + s2.size());
             if (static_cast<ptrdiff_t>(get_row_num(last_block)) < cond) {
                 last_block++;
                 vecs[last_block] = Row();
 
-                size_t chars_in_block = (last_block + 1 == words) ? ((s1.size() - 1) % word_size + 1) : 64;
+                size_t chars_in_block = (last_block + 1 == words) ? ((len1 - 1) % word_size + 1) : 64;
                 scores[last_block] = scores[last_block - 1] + chars_in_block -
                                      opt_static_cast<size_t>(HP_carry) + opt_static_cast<size_t>(HN_carry);
                 scores[last_block] =
@@ -400,7 +400,7 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
              * if the condition is met for the first cell in the block, it
              * is met for all other cells in the blocks as well
              */
-            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + s1.size() + 1) -
+            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + len1 + 1) -
                              static_cast<ptrdiff_t>(scores[last_block] + 2 + s2.size());
             bool in_band_cond2 = static_cast<ptrdiff_t>(get_row_num(last_block)) <= cond;
 
@@ -419,7 +419,7 @@ size_t osa_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<Input
              * if this condition is met for the last cell in the block, it
              * is met for all other cells in the blocks as well
              */
-            ptrdiff_t cond = static_cast<ptrdiff_t>(scores[first_block] + s1.size() + row) -
+            ptrdiff_t cond = static_cast<ptrdiff_t>(scores[first_block] + len1 + row) -
                              static_cast<ptrdiff_t>(max + s2.size());
             bool in_band_cond2 = static_cast<ptrdiff_t>(get_row_num(first_block)) >= cond;
 
@@ -452,16 +452,16 @@ class OSA : public DistanceBase<OSA, size_t, 0, std::numeric_limits<int64_t>::ma
         if (s1.empty())
             return (s2.size() <= score_cutoff) ? s2.size() : score_cutoff + 1;
         else if (s1.size() < 64)
-            return osa_hyrroe2003(PatternMatchVector(s1), s1, s2, score_cutoff);
+            return osa_hyrroe2003(PatternMatchVector(s1), s1.size(), s2, score_cutoff);
 
         /* upper bound */
         score_cutoff = std::min(score_cutoff, s2.size());
         if (score_cutoff < s2.size() - s1.size()) return score_cutoff + 1;
 
         if (2 * score_cutoff + 1 <= 64)
-            return osa_hyrroe2003_small_band(BlockPatternMatchVector(s1), s1, s2, score_cutoff);
+            return osa_hyrroe2003_small_band(BlockPatternMatchVector(s1), s1.size(), s2, score_cutoff);
         else
-            return osa_hyrroe2003_block(BlockPatternMatchVector(s1), s1, s2, score_cutoff);
+            return osa_hyrroe2003_block(BlockPatternMatchVector(s1), s1.size(), s2, score_cutoff);
     }
 };
 

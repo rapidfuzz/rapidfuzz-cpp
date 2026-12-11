@@ -198,8 +198,8 @@ void lcs_simd(MutableRange<size_t> scores, const BlockPatternMatchVector& block,
 
 #endif
 
-template <size_t N, bool RecordMatrix, typename PMV, typename InputIt1, typename InputIt2>
-auto lcs_unroll(const PMV& block, const Range<InputIt1>&, const Range<InputIt2>& s2, size_t score_cutoff = 0)
+template <size_t N, bool RecordMatrix, typename PMV, typename InputIt2>
+auto lcs_unroll(const PMV& block, const Range<InputIt2>& s2, size_t score_cutoff = 0)
     -> LCSseqResult<RecordMatrix>
 {
     static constexpr size_t group_size = PMV::group_size;
@@ -271,18 +271,18 @@ auto lcs_unroll(const PMV& block, const Range<InputIt1>&, const Range<InputIt2>&
  *
  * The paper refers to s1 as m and s2 as n
  */
-template <bool RecordMatrix, typename PMV, typename InputIt1, typename InputIt2>
-auto lcs_blockwise(const PMV& PM, const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+template <bool RecordMatrix, typename PMV, typename InputIt2>
+auto lcs_blockwise(const PMV& PM, size_t len1, const Range<InputIt2>& s2,
                    size_t score_cutoff = 0) -> LCSseqResult<RecordMatrix>
 {
-    assert(score_cutoff <= s1.size());
+    assert(score_cutoff <= len1);
     assert(score_cutoff <= s2.size());
 
     size_t word_size = sizeof(uint64_t) * 8;
     size_t words = PM.size();
     std::vector<uint64_t> S(words, ~UINT64_C(0));
 
-    size_t band_width_left = s1.size() - score_cutoff;
+    size_t band_width_left = len1 - score_cutoff;
     size_t band_width_right = s2.size() - score_cutoff;
 
     LCSseqResult<RecordMatrix> res;
@@ -330,7 +330,7 @@ auto lcs_blockwise(const PMV& PM, const Range<InputIt1>& s1, const Range<InputIt
 
         if (row > band_width_right) first_block = (row - band_width_right) / word_size;
 
-        if (row + 2 + band_width_left <= s1.size())
+        if (row + 2 + band_width_left <= len1)
             last_block = ceil_div(row + 2 + band_width_left, word_size);
 
         iter_s2++;
@@ -345,34 +345,34 @@ auto lcs_blockwise(const PMV& PM, const Range<InputIt1>& s1, const Range<InputIt
     return res;
 }
 
-template <typename PMV, typename InputIt1, typename InputIt2>
-size_t longest_common_subsequence(const PMV& PM, const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+template <typename PMV, typename InputIt2>
+size_t longest_common_subsequence(const PMV& PM, size_t len1, const Range<InputIt2>& s2,
                                   size_t score_cutoff)
 {
-    assert(score_cutoff <= s1.size());
+    assert(score_cutoff <= len1);
     assert(score_cutoff <= s2.size());
 
     size_t word_size = sizeof(uint64_t) * 8;
     size_t words = PM.size();
-    size_t band_width_left = s1.size() - score_cutoff;
+    size_t band_width_left = len1 - score_cutoff;
     size_t band_width_right = s2.size() - score_cutoff;
     size_t full_band = band_width_left + 1 + band_width_right;
     size_t full_band_words = std::min(words, full_band / word_size + 2);
 
-    if (full_band_words < words) return lcs_blockwise<false>(PM, s1, s2, score_cutoff).sim;
+    if (full_band_words < words) return lcs_blockwise<false>(PM, len1, s2, score_cutoff).sim;
 
-    auto nr = ceil_div(s1.size(), 64);
+    auto nr = ceil_div(len1, 64);
     switch (nr) {
     case 0: return 0;
-    case 1: return lcs_unroll<1, false>(PM, s1, s2, score_cutoff).sim;
-    case 2: return lcs_unroll<2, false>(PM, s1, s2, score_cutoff).sim;
-    case 3: return lcs_unroll<3, false>(PM, s1, s2, score_cutoff).sim;
-    case 4: return lcs_unroll<4, false>(PM, s1, s2, score_cutoff).sim;
-    case 5: return lcs_unroll<5, false>(PM, s1, s2, score_cutoff).sim;
-    case 6: return lcs_unroll<6, false>(PM, s1, s2, score_cutoff).sim;
-    case 7: return lcs_unroll<7, false>(PM, s1, s2, score_cutoff).sim;
-    case 8: return lcs_unroll<8, false>(PM, s1, s2, score_cutoff).sim;
-    default: return lcs_blockwise<false>(PM, s1, s2, score_cutoff).sim;
+    case 1: return lcs_unroll<1, false>(PM, s2, score_cutoff).sim;
+    case 2: return lcs_unroll<2, false>(PM, s2, score_cutoff).sim;
+    case 3: return lcs_unroll<3, false>(PM, s2, score_cutoff).sim;
+    case 4: return lcs_unroll<4, false>(PM, s2, score_cutoff).sim;
+    case 5: return lcs_unroll<5, false>(PM, s2, score_cutoff).sim;
+    case 6: return lcs_unroll<6, false>(PM, s2, score_cutoff).sim;
+    case 7: return lcs_unroll<7, false>(PM, s2, score_cutoff).sim;
+    case 8: return lcs_unroll<8, false>(PM, s2, score_cutoff).sim;
+    default: return lcs_blockwise<false>(PM, len1, s2, score_cutoff).sim;
     }
 }
 
@@ -380,9 +380,9 @@ template <typename InputIt1, typename InputIt2>
 size_t longest_common_subsequence(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t score_cutoff)
 {
     if (s1.empty()) return 0;
-    if (s1.size() <= 64) return longest_common_subsequence(PatternMatchVector(s1), s1, s2, score_cutoff);
+    if (s1.size() <= 64) return longest_common_subsequence(PatternMatchVector(s1), s1.size(), s2, score_cutoff);
 
-    return longest_common_subsequence(BlockPatternMatchVector(s1), s1, s2, score_cutoff);
+    return longest_common_subsequence(BlockPatternMatchVector(s1), s1.size(), s2, score_cutoff);
 }
 
 /**
@@ -576,7 +576,7 @@ size_t lcs_seq_similarity(const BlockPatternMatchVector& block, Range<InputIt1> 
     if (max_misses < abs_diff(len1, len2)) return 0;
 
     // do this first, since we can not remove any affix in encoded form
-    if (max_misses >= 5) return longest_common_subsequence(block, s1, s2, score_cutoff);
+    if (max_misses >= 5) return longest_common_subsequence(block, s1.size(), s2, score_cutoff);
 
     /* common affix does not effect Levenshtein distance */
     StringAffix affix = remove_common_affix(s1, s2);
@@ -701,15 +701,15 @@ LCSseqResult<true> lcs_matrix(const Range<InputIt1>& s1, const Range<InputIt2>& 
         res.sim = 0;
         return res;
     }
-    case 1: return lcs_unroll<1, true>(PatternMatchVector(s1), s1, s2);
-    case 2: return lcs_unroll<2, true>(BlockPatternMatchVector(s1), s1, s2);
-    case 3: return lcs_unroll<3, true>(BlockPatternMatchVector(s1), s1, s2);
-    case 4: return lcs_unroll<4, true>(BlockPatternMatchVector(s1), s1, s2);
-    case 5: return lcs_unroll<5, true>(BlockPatternMatchVector(s1), s1, s2);
-    case 6: return lcs_unroll<6, true>(BlockPatternMatchVector(s1), s1, s2);
-    case 7: return lcs_unroll<7, true>(BlockPatternMatchVector(s1), s1, s2);
-    case 8: return lcs_unroll<8, true>(BlockPatternMatchVector(s1), s1, s2);
-    default: return lcs_blockwise<true>(BlockPatternMatchVector(s1), s1, s2);
+    case 1: return lcs_unroll<1, true>(PatternMatchVector(s1), s2);
+    case 2: return lcs_unroll<2, true>(BlockPatternMatchVector(s1), s2);
+    case 3: return lcs_unroll<3, true>(BlockPatternMatchVector(s1), s2);
+    case 4: return lcs_unroll<4, true>(BlockPatternMatchVector(s1), s2);
+    case 5: return lcs_unroll<5, true>(BlockPatternMatchVector(s1), s2);
+    case 6: return lcs_unroll<6, true>(BlockPatternMatchVector(s1), s2);
+    case 7: return lcs_unroll<7, true>(BlockPatternMatchVector(s1), s2);
+    case 8: return lcs_unroll<8, true>(BlockPatternMatchVector(s1), s2);
+    default: return lcs_blockwise<true>(BlockPatternMatchVector(s1), s1.size(), s2);
     }
 }
 
@@ -728,7 +728,7 @@ LCSseqResult<true> lcs_matrix_banded(const Range<InputIt1>& s1, const Range<Inpu
     size_t words = ceil_div(s1.size(), 64);
     if (cutoff == 0 || band_width / 64 + 2 >= words) return lcs_matrix(s1, s2);
 
-    return lcs_blockwise<true>(BlockPatternMatchVector(s1), s1, s2, cutoff);
+    return lcs_blockwise<true>(BlockPatternMatchVector(s1), s1.size(), s2, cutoff);
 }
 
 template <typename InputIt1, typename InputIt2>

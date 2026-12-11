@@ -330,19 +330,19 @@ size_t levenshtein_mbleven2018(const Range<InputIt1>& s1, const Range<InputIt2>&
  *
  * @return returns the levenshtein distance between s1 and s2
  */
-template <bool RecordMatrix, bool RecordBitRow, typename PM_Vec, typename InputIt1, typename InputIt2>
-auto levenshtein_hyrroe2003(const PM_Vec& PM, const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+template <bool RecordMatrix, bool RecordBitRow, typename PM_Vec, typename InputIt2>
+auto levenshtein_hyrroe2003(const PM_Vec& PM, size_t len1, const Range<InputIt2>& s2,
                             size_t max = std::numeric_limits<size_t>::max())
     -> LevenshteinResult<RecordMatrix, RecordBitRow>
 {
-    assert(s1.size() != 0);
+    assert(len1 != 0);
 
     /* VP is set to 1^m. Shifting by bitwidth would be undefined behavior */
     uint64_t VP = ~UINT64_C(0);
     uint64_t VN = 0;
 
     LevenshteinResult<RecordMatrix, RecordBitRow> res;
-    res.dist = s1.size();
+    res.dist = len1;
     RAPIDFUZZ_IF_CONSTEXPR (RecordMatrix) {
         auto& res_ = getMatrixRef(res);
         res_.VP = ShiftedBitMatrix<uint64_t>(s2.size(), 1, ~UINT64_C(0));
@@ -350,7 +350,7 @@ auto levenshtein_hyrroe2003(const PM_Vec& PM, const Range<InputIt1>& s1, const R
     }
 
     /* mask used when computing D[m,j] in the paper 10^(m-1) */
-    uint64_t mask = UINT64_C(1) << (s1.size() - 1);
+    uint64_t mask = UINT64_C(1) << (len1 - 1);
 
     /* Searching */
     auto iter_s2 = s2.begin();
@@ -476,8 +476,8 @@ void levenshtein_hyrroe2003_simd(MutableRange<size_t> scores, const detail::Bloc
 }
 #endif
 
-template <typename InputIt1, typename InputIt2>
-size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, const Range<InputIt1>& s1,
+template <typename InputIt2>
+size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, size_t len1,
                                          const Range<InputIt2>& s2, size_t max)
 {
     static constexpr bool extended_ascii_only =
@@ -494,12 +494,12 @@ size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, cons
     ptrdiff_t start_pos = static_cast<ptrdiff_t>(max) + 1 - 64;
 
     /* score can decrease along the horizontal, but not along the diagonal */
-    size_t break_score = 2 * max + s2.size() - s1.size();
+    size_t break_score = 2 * max + s2.size() - len1;
 
     /* Searching */
     size_t i = 0;
-    if (s1.size() > max) {
-        for (; i < s1.size() - max; ++i, ++start_pos) {
+    if (len1 > max) {
+        for (; i < len1 - max; ++i, ++start_pos) {
             /* Step 1: Computing D0 */
             uint64_t PM_j = 0;
             if (start_pos < 0) {
@@ -713,8 +713,8 @@ auto levenshtein_hyrroe2003_small_band(const Range<InputIt1>& s1, const Range<In
 /**
  * @param stop_row specifies the row to record when using RecordBitRow
  */
-template <bool RecordMatrix, bool RecordBitRow, typename InputIt1, typename InputIt2>
-auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range<InputIt1>& s1,
+template <bool RecordMatrix, bool RecordBitRow, typename InputIt2>
+auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1,
                                   const Range<InputIt2>& s2, size_t max = std::numeric_limits<size_t>::max(),
                                   size_t stop_row = std::numeric_limits<size_t>::max())
     -> LevenshteinResult<RecordMatrix, RecordBitRow>
@@ -723,7 +723,7 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
         BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
 
     LevenshteinResult<RecordMatrix, RecordBitRow> res;
-    if (max < abs_diff(s1.size(), s2.size())) {
+    if (max < abs_diff(len1, s2.size())) {
         res.dist = max + 1;
         return res;
     }
@@ -732,16 +732,16 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
     size_t words = PM.size();
     std::vector<LevenshteinRow> vecs(words);
     std::vector<size_t> scores(words);
-    uint64_t Last = UINT64_C(1) << ((s1.size() - 1) % word_size);
+    uint64_t Last = UINT64_C(1) << ((len1 - 1) % word_size);
 
     for (size_t i = 0; i < words - 1; ++i)
         scores[i] = (i + 1) * word_size;
 
-    scores[words - 1] = s1.size();
+    scores[words - 1] = len1;
 
     RAPIDFUZZ_IF_CONSTEXPR (RecordMatrix) {
         auto& res_ = getMatrixRef(res);
-        size_t full_band = std::min(s1.size(), 2 * max + 1);
+        size_t full_band = std::min(len1, 2 * max + 1);
         size_t full_band_words = std::min(words, full_band / word_size + 2);
         res_.VP = ShiftedBitMatrix<uint64_t>(s2.size(), full_band_words, ~UINT64_C(0));
         res_.VN = ShiftedBitMatrix<uint64_t>(s2.size(), full_band_words, 0);
@@ -754,13 +754,13 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
         res_.prev_score = 0;
     }
 
-    max = std::min(max, std::max(s1.size(), s2.size()));
+    max = std::min(max, std::max(len1, s2.size()));
 
     /* first_block is the index of the first block in Ukkonen band. */
     size_t first_block = 0;
     /* last_block is the index of the last block in Ukkonen band. */
     size_t last_block =
-        std::min(words, ceil_div(std::min(max, (max + s1.size() - s2.size()) / 2) + 1, word_size)) - 1;
+        std::min(words, ceil_div(std::min(max, (max + len1 - s2.size()) / 2) + 1, word_size)) - 1;
 
     /* Searching */
     auto iter_s2 = s2.begin();
@@ -814,7 +814,7 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
         };
 
         auto get_row_num = [&](size_t word) {
-            if (word + 1 == words) return s1.size() - 1;
+            if (word + 1 == words) return len1 - 1;
             return (word + 1) * word_size - 1;
         };
 
@@ -833,24 +833,24 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
             std::min(static_cast<ptrdiff_t>(max),
                      static_cast<ptrdiff_t>(scores[last_block]) +
                          std::max(static_cast<ptrdiff_t>(s2.size()) - static_cast<ptrdiff_t>(row) - 1,
-                                  static_cast<ptrdiff_t>(s1.size()) -
+                                  static_cast<ptrdiff_t>(len1) -
                                       (static_cast<ptrdiff_t>((1 + last_block) * word_size - 1) - 1))));
 
         /*---------- Adjust number of blocks according to Ukkonen ----------*/
-        // todo on the last word instead of word_size often s1.size() % 64 should be used
+        // todo on the last word instead of word_size often len1 % 64 should be used
 
         /* Band adjustment: last_block */
         /*  If block is not beneath band, calculate next block. Only next because others are certainly beneath
          * band. */
         if (last_block + 1 < words) {
-            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + s1.size()) -
+            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + len1) -
                              static_cast<ptrdiff_t>(scores[last_block] + 2 + s2.size());
             if (static_cast<ptrdiff_t>(get_row_num(last_block)) < cond) {
                 last_block++;
                 vecs[last_block].VP = ~UINT64_C(0);
                 vecs[last_block].VN = 0;
 
-                size_t chars_in_block = (last_block + 1 == words) ? ((s1.size() - 1) % word_size + 1) : 64;
+                size_t chars_in_block = (last_block + 1 == words) ? ((len1 - 1) % word_size + 1) : 64;
                 scores[last_block] = scores[last_block - 1] + chars_in_block -
                                      opt_static_cast<size_t>(HP_carry) + opt_static_cast<size_t>(HN_carry);
                 // todo probably wrong types
@@ -871,7 +871,7 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
              * this uses a more loose condition similar to edlib:
              * https://github.com/Martinsos/edlib
              */
-            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + s1.size() + 1) -
+            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + len1 + 1) -
                              static_cast<ptrdiff_t>(scores[last_block] + 2 + s2.size());
             bool in_band_cond2 = static_cast<ptrdiff_t>(get_row_num(last_block)) <= cond;
 
@@ -887,7 +887,7 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
              * if this condition is met for the last cell in the block, it
              * is met for all other cells in the blocks as well
              */
-            ptrdiff_t cond = static_cast<ptrdiff_t>(scores[first_block] + s1.size() + row) -
+            ptrdiff_t cond = static_cast<ptrdiff_t>(scores[first_block] + len1 + row) -
                              static_cast<ptrdiff_t>(max + s2.size());
             bool in_band_cond2 = static_cast<ptrdiff_t>(get_row_num(first_block)) >= cond;
 
@@ -907,7 +907,7 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, const Range
                     res_.prev_score = stop_row + 1;
                 else {
                     /* count backwards to find score at last position in previous block */
-                    size_t relevant_bits = std::min((first_block + 1) * 64, s1.size()) % 64;
+                    size_t relevant_bits = std::min((first_block + 1) * 64, len1) % 64;
                     uint64_t mask = ~UINT64_C(0);
                     if (relevant_bits) mask >>= 64 - relevant_bits;
 
@@ -1138,9 +1138,9 @@ size_t uniform_levenshtein_distance(const BlockPatternMatchVector& block, Range<
         size_t full_band = std::min(s1.size(), 2 * score_cutoff + 1);
 
         if (s1.size() < 65)
-            return levenshtein_hyrroe2003<false, false>(block, s1, s2, score_cutoff).dist;
+            return levenshtein_hyrroe2003<false, false>(block, s1.size(), s2, score_cutoff).dist;
         else if (full_band <= 64)
-            return levenshtein_hyrroe2003_small_band(block, s1, s2, score_cutoff);
+            return levenshtein_hyrroe2003_small_band(block, s1.size(), s2, score_cutoff);
 
         /* the band has to be at least as wide as the length difference, so the hint can not be smaller */
         score_hint = std::max(score_hint, abs_diff(s1.size(), s2.size()));
@@ -1150,9 +1150,9 @@ size_t uniform_levenshtein_distance(const BlockPatternMatchVector& block, Range<
 
             size_t score;
             if (full_band <= 64)
-                score = levenshtein_hyrroe2003_small_band(block, s1, s2, score_hint);
+                score = levenshtein_hyrroe2003_small_band(block, s1.size(), s2, score_hint);
             else
-                score = levenshtein_hyrroe2003_block<false, false>(block, s1, s2, score_hint).dist;
+                score = levenshtein_hyrroe2003_block<false, false>(block, s1.size(), s2, score_hint).dist;
 
             if (score <= score_hint) return score;
 
@@ -1161,7 +1161,7 @@ size_t uniform_levenshtein_distance(const BlockPatternMatchVector& block, Range<
             score_hint *= 2;
         }
 
-        return levenshtein_hyrroe2003_block<false, false>(block, s1, s2, score_cutoff).dist;
+        return levenshtein_hyrroe2003_block<false, false>(block, s1.size(), s2, score_cutoff).dist;
     }
 
     /* common affix does not effect Levenshtein distance */
@@ -1200,7 +1200,7 @@ size_t uniform_levenshtein_distance(Range<InputIt1> s1, Range<InputIt2> s2, size
 
     /* when the short strings has less then 65 elements Hyyrös' algorithm can be used */
     if (s2.size() < 65)
-        return levenshtein_hyrroe2003<false, false>(PatternMatchVector(s2), s2, s1, score_cutoff).dist;
+        return levenshtein_hyrroe2003<false, false>(PatternMatchVector(s2), s2.size(), s1, score_cutoff).dist;
     else if (full_band <= 64)
         return levenshtein_hyrroe2003_small_band<false>(s1, s2, score_cutoff).dist;
     else {
@@ -1210,7 +1210,7 @@ size_t uniform_levenshtein_distance(Range<InputIt1> s1, Range<InputIt2> s2, size
         BlockPatternMatchVector PM(s1);
         while (score_hint < score_cutoff) {
             // todo use small band implementation if possible
-            size_t score = levenshtein_hyrroe2003_block<false, false>(PM, s1, s2, score_hint).dist;
+            size_t score = levenshtein_hyrroe2003_block<false, false>(PM, s1.size(), s2, score_hint).dist;
 
             if (score <= score_hint) return score;
 
@@ -1219,7 +1219,7 @@ size_t uniform_levenshtein_distance(Range<InputIt1> s1, Range<InputIt2> s2, size
             score_hint *= 2;
         }
 
-        return levenshtein_hyrroe2003_block<false, false>(PM, s1, s2, score_cutoff).dist;
+        return levenshtein_hyrroe2003_block<false, false>(PM, s1.size(), s2, score_cutoff).dist;
     }
 }
 
@@ -1302,11 +1302,11 @@ void levenshtein_align(Editops& editops, const Range<InputIt1>& s1, const Range<
     if (s1.empty() || s2.empty())
         matrix.dist = s1.size() + s2.size();
     else if (s1.size() <= 64)
-        matrix = levenshtein_hyrroe2003<true, false>(PatternMatchVector(s1), s1, s2);
+        matrix = levenshtein_hyrroe2003<true, false>(PatternMatchVector(s1), s1.size(), s2);
     else if (full_band <= 64)
         matrix = levenshtein_hyrroe2003_small_band<true>(s1, s2, max);
     else
-        matrix = levenshtein_hyrroe2003_block<true, false>(BlockPatternMatchVector(s1), s1, s2, max);
+        matrix = levenshtein_hyrroe2003_block<true, false>(BlockPatternMatchVector(s1), s1.size(), s2, max);
 
     assert(matrix.dist <= max);
     if (matrix.dist != 0) {
@@ -1320,7 +1320,7 @@ template <typename InputIt1, typename InputIt2>
 LevenshteinResult<false, true> levenshtein_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
                                                size_t max, size_t stop_row)
 {
-    return levenshtein_hyrroe2003_block<false, true>(BlockPatternMatchVector(s1), s1, s2, max, stop_row);
+    return levenshtein_hyrroe2003_block<false, true>(BlockPatternMatchVector(s1), s1.size(), s2, max, stop_row);
 }
 
 template <typename InputIt1, typename InputIt2>
