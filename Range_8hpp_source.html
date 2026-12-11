@@ -140,25 +140,25 @@ $(function(){initNavTree('Range_8hpp_source.html','',''); });
 <div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
 <div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span><span class="keyword">using </span>remove_cvref_t = <span class="keyword">typename</span> std::remove_cv&lt;typename std::remove_reference&lt;T&gt;::type&gt;::type;</div>
 <div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span> </div>
-<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
-<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span><span class="keyword">using </span>container_data_t = <span class="keyword">decltype</span>(std::declval&lt;T&amp;&gt;().data());</div>
-<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span> </div>
-<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T, <span class="keyword">typename</span> = <span class="keywordtype">void</span>&gt;</div>
-<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span><span class="keyword">struct </span>has_contiguous_data : std::false_type {};</div>
-<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span> </div>
-<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span><span class="comment">/*</span></div>
-<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span><span class="comment"> * Containers with contiguous storage (std::string, std::vector, std::array, std::string_view, ...) are</span></div>
-<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span><span class="comment"> * converted to pointers, since algorithms can compare multiple characters at once for pointers.</span></div>
-<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span><span class="comment"> */</span></div>
-<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
-<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span><span class="keyword">using </span>is_pointer_to_value_t = std::integral_constant&lt;</div>
-<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>    bool, std::is_pointer&lt;container_data_t&lt;T&gt;&gt;::value &amp;&amp;</div>
-<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span>              std::is_same&lt;remove_cvref_t&lt;typename std::remove_pointer&lt;container_data_t&lt;T&gt;&gt;::type&gt;,</div>
-<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>                           remove_cvref_t&lt;typename T::value_type&gt;&gt;::value&gt;;</div>
-<div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span> </div>
-<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
-<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span><span class="keyword">struct </span>has_contiguous_data&lt;T, typename make_void&lt;container_data_t&lt;T&gt;, decltype(std::declval&lt;T&amp;&gt;().size()),</div>
-<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>                                                 typename T::value_type&gt;::type&gt; : is_pointer_to_value_t&lt;T&gt; {};</div>
+<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span><span class="comment">/*</span></div>
+<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span><span class="comment"> * Containers with contiguous storage (std::string, std::vector, std::array, std::string_view, ...) are</span></div>
+<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span><span class="comment"> * converted to pointers, since algorithms can compare multiple characters at once for pointers.</span></div>
+<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span><span class="comment"> *</span></div>
+<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span><span class="comment"> * This is detected through function overload SFINAE (instead of class template partial specialization),</span></div>
+<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span><span class="comment"> * since clang does not treat access errors (e.g. the protected, deleted std::vector&lt;bool&gt;::data) as</span></div>
+<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span><span class="comment"> * substitution failures in the latter.</span></div>
+<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span><span class="comment"> */</span></div>
+<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
+<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span><span class="keyword">auto</span> has_contiguous_data_test(<span class="keywordtype">int</span>) -&gt; std::integral_constant&lt;</div>
+<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>    bool, std::is_pointer&lt;decltype(std::declval&lt;T&amp;&gt;().data())&gt;::value &amp;&amp;</div>
+<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>              std::is_same&lt;remove_cvref_t&lt;<span class="keyword">typename</span> std::remove_pointer&lt;<span class="keyword">decltype</span>(std::declval&lt;T&amp;&gt;().data())&gt;::type&gt;,</div>
+<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>                           remove_cvref_t&lt;typename T::value_type&gt;&gt;::value&gt;;</div>
+<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span> </div>
+<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
+<div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span><span class="keyword">auto</span> has_contiguous_data_test(<span class="keywordtype">long</span>) -&gt; std::false_type;</div>
+<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span> </div>
+<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
+<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span><span class="keyword">struct </span>has_contiguous_data : decltype(has_contiguous_data_test&lt;T&gt;(0)) {};</div>
 <div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span> </div>
 <div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span><span class="keyword">namespace </span>to_begin_detail {</div>
 <div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span><span class="keyword">using </span>std::begin;</div>
