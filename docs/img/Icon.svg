@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="512" height="512" viewBox="0 0 64 64" xmlns:c2pa="http://c2pa.org/manifest">
+<title>RapidFuzz</title>
+<g id="mark" inkscape:groupmode="layer" inkscape:label="Mark">
+  <rect id="tile" inkscape:label="Tile" x="0" y="0" width="64" height="64" rx="14" fill="#0B1B3F"/>
+  <rect id="tile-edge" inkscape:label="Tile edge (shows on dark backgrounds)" x="0.5" y="0.5" width="63" height="63" rx="13.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+  <g id="grid" inkscape:label="Grid" fill="#FFFFFF" fill-opacity="0.3">
+    <circle cx="12" cy="12" r="1.75"/>
+    <circle cx="22" cy="12" r="1.75"/>
+    <circle cx="32" cy="12" r="1.75"/>
+    <circle cx="42" cy="12" r="1.75"/>
+    <circle cx="52" cy="12" r="1.75"/>
+    <circle cx="12" cy="22" r="1.75"/>
+    <circle cx="22" cy="22" r="1.75"/>
+    <circle cx="32" cy="22" r="1.75"/>
+    <circle cx="42" cy="22" r="1.75"/>
+    <circle cx="52" cy="22" r="1.75"/>
+    <circle cx="12" cy="32" r="1.75"/>
+    <circle cx="22" cy="32" r="1.75"/>
+    <circle cx="32" cy="32" r="1.75"/>
+    <circle cx="42" cy="32" r="1.75"/>
+    <circle cx="52" cy="32" r="1.75"/>
+    <circle cx="12" cy="42" r="1.75"/>
+    <circle cx="22" cy="42" r="1.75"/>
+    <circle cx="32" cy="42" r="1.75"/>
+    <circle cx="42" cy="42" r="1.75"/>
+    <circle cx="52" cy="42" r="1.75"/>
+    <circle cx="12" cy="52" r="1.75"/>
+    <circle cx="22" cy="52" r="1.75"/>
+    <circle cx="32" cy="52" r="1.75"/>
+    <circle cx="42" cy="52" r="1.75"/>
+    <circle cx="52" cy="52" r="1.75"/>
+  </g>
+  <polyline id="edit-path" inkscape:label="Edit path" points="12,12 32,32 42,32 52,42 52,52" fill="none" stroke="#4F8CFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle id="match" inkscape:label="Match dot" cx="52" cy="52" r="5" fill="#FFFFFF"/>
+</g>
+</svg>

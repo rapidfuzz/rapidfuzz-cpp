@@ -22,6 +22,7 @@ highlight_language = "cpp"
 exclude_patterns = ["_build"]
 
 html_theme = "furo"
+html_favicon = "img/IconSmall.svg"
 pygments_style = "monokai"
 pygments_dark_style = "monokai"
 

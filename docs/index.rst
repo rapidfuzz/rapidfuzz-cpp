@@ -1,5 +1,5 @@
-RapidFuzz C++
-=============
+|header-image| |header-image-dark|
+==================================
 
 RapidFuzz is a header-only C++ library for comparing strings and finding the closest matches in large collections.
 It is the core of the `RapidFuzz Python library <https://rapidfuzz.github.io/RapidFuzz/>`_.
@@ -52,3 +52,10 @@ See :doc:`usage` for the conventions shared by all functions, and the README for
 
    references
    GitHub Repository <https://github.com/rapidfuzz/rapidfuzz-cpp>
+
+.. |header-image| image:: img/Logo.svg
+   :class: only-light
+   :alt: RapidFuzz C++
+.. |header-image-dark| image:: img/LogoDark.svg
+   :class: only-dark
+   :alt: RapidFuzz C++
