@@ -1495,98 +1495,99 @@ $(function(){initNavTree('Levenshtein__impl_8hpp_source.html','',''); });
 <div class="line"><a id="l01474" name="l01474"></a><span class="lineno"> 1474</span>        <span class="keywordflow">return</span> hpos;</div>
 <div class="line"><a id="l01475" name="l01475"></a><span class="lineno"> 1475</span>    }</div>
 <div class="line"><a id="l01476" name="l01476"></a><span class="lineno"> 1476</span>}</div>
-<div class="line"><a id="l01477" name="l01477"></a><span class="lineno"> 1477</span></div>
-<div class="line"><a id="l01482" name="l01482"></a><span class="lineno"> 1482</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l01483" name="l01483"></a><span class="lineno"> 1483</span><span class="keywordtype">void</span> levenshtein_align_hirschberg(Editops&amp; editops, Range&lt;InputIt1&gt; s1, Range&lt;InputIt2&gt; s2,</div>
-<div class="line"><a id="l01484" name="l01484"></a><span class="lineno"> 1484</span>                                  <span class="keywordtype">size_t</span> src_pos = 0, <span class="keywordtype">size_t</span> dest_pos = 0, <span class="keywordtype">size_t</span> editop_pos = 0,</div>
-<div class="line"><a id="l01485" name="l01485"></a><span class="lineno"> 1485</span>                                  <span class="keywordtype">size_t</span> max = std::numeric_limits&lt;size_t&gt;::max(), <span class="keywordtype">bool</span> max_is_guess = <span class="keyword">false</span>)</div>
-<div class="line"><a id="l01486" name="l01486"></a><span class="lineno"> 1486</span>{</div>
-<div class="line"><a id="l01487" name="l01487"></a><span class="lineno"> 1487</span>    <span class="comment">/* prefix and suffix are no-ops, which do not need to be added to the editops */</span></div>
-<div class="line"><a id="l01488" name="l01488"></a><span class="lineno"> 1488</span>    StringAffix affix = remove_common_affix(s1, s2);</div>
-<div class="line"><a id="l01489" name="l01489"></a><span class="lineno"> 1489</span>    src_pos += affix.prefix_len;</div>
-<div class="line"><a id="l01490" name="l01490"></a><span class="lineno"> 1490</span>    dest_pos += affix.prefix_len;</div>
-<div class="line"><a id="l01491" name="l01491"></a><span class="lineno"> 1491</span> </div>
-<div class="line"><a id="l01492" name="l01492"></a><span class="lineno"> 1492</span>    max = std::min(max, std::max(s1.size(), s2.size()));</div>
-<div class="line"><a id="l01493" name="l01493"></a><span class="lineno"> 1493</span>    <span class="keywordtype">size_t</span> full_band = std::min(s1.size(), 2 * max + 1);</div>
-<div class="line"><a id="l01494" name="l01494"></a><span class="lineno"> 1494</span> </div>
-<div class="line"><a id="l01495" name="l01495"></a><span class="lineno"> 1495</span>    <span class="keywordtype">size_t</span> matrix_size = 2 * full_band * s2.size() / 8;</div>
-<div class="line"><a id="l01496" name="l01496"></a><span class="lineno"> 1496</span>    <span class="comment">/* While max is only a guess a failed attempt to record the matrix is expensive, since the matrix is</span></div>
-<div class="line"><a id="l01497" name="l01497"></a><span class="lineno"> 1497</span><span class="comment">     * allocated up front. Hirschbergs algorithm is able to find the real distance cheaply by increasing</span></div>
-<div class="line"><a id="l01498" name="l01498"></a><span class="lineno"> 1498</span><span class="comment">     * max */</span></div>
-<div class="line"><a id="l01499" name="l01499"></a><span class="lineno"> 1499</span>    <span class="keywordflow">if</span> (!max_is_guess &amp;&amp; (matrix_size &lt; 1024 * 1024 || s1.size() &lt; 65 || s2.size() &lt; 10)) {</div>
-<div class="line"><a id="l01500" name="l01500"></a><span class="lineno"> 1500</span>        levenshtein_align(editops, s1, s2, max, src_pos, dest_pos, editop_pos);</div>
-<div class="line"><a id="l01501" name="l01501"></a><span class="lineno"> 1501</span>    }</div>
-<div class="line"><a id="l01502" name="l01502"></a><span class="lineno"> 1502</span>    <span class="comment">/* Hirschbergs algorithm */</span></div>
-<div class="line"><a id="l01503" name="l01503"></a><span class="lineno"> 1503</span>    <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l01504" name="l01504"></a><span class="lineno"> 1504</span>        <span class="keyword">auto</span> hpos = find_hirschberg_pos(s1, s2, max);</div>
-<div class="line"><a id="l01505" name="l01505"></a><span class="lineno"> 1505</span> </div>
-<div class="line"><a id="l01506" name="l01506"></a><span class="lineno"> 1506</span>        <span class="keywordflow">if</span> (editops.size() == 0) editops.resize(hpos.left_score + hpos.right_score);</div>
-<div class="line"><a id="l01507" name="l01507"></a><span class="lineno"> 1507</span> </div>
-<div class="line"><a id="l01508" name="l01508"></a><span class="lineno"> 1508</span>        levenshtein_align_hirschberg(editops, s1.subseq(0, hpos.s1_mid), s2.subseq(0, hpos.s2_mid),</div>
-<div class="line"><a id="l01509" name="l01509"></a><span class="lineno"> 1509</span>                                     src_pos, dest_pos, editop_pos, hpos.left_score);</div>
-<div class="line"><a id="l01510" name="l01510"></a><span class="lineno"> 1510</span>        levenshtein_align_hirschberg(editops, s1.subseq(hpos.s1_mid), s2.subseq(hpos.s2_mid),</div>
-<div class="line"><a id="l01511" name="l01511"></a><span class="lineno"> 1511</span>                                     src_pos + hpos.s1_mid, dest_pos + hpos.s2_mid,</div>
-<div class="line"><a id="l01512" name="l01512"></a><span class="lineno"> 1512</span>                                     editop_pos + hpos.left_score, hpos.right_score);</div>
-<div class="line"><a id="l01513" name="l01513"></a><span class="lineno"> 1513</span>    }</div>
-<div class="line"><a id="l01514" name="l01514"></a><span class="lineno"> 1514</span>}</div>
-<div class="line"><a id="l01515" name="l01515"></a><span class="lineno"> 1515</span> </div>
-<div class="line"><a id="l01516" name="l01516"></a><span class="lineno"> 1516</span><span class="keyword">class </span>Levenshtein : <span class="keyword">public</span> DistanceBase&lt;Levenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max(),</div>
-<div class="line"><a id="l01517" name="l01517"></a><span class="lineno"> 1517</span>                                        LevenshteinWeightTable&gt; {</div>
-<div class="line"><a id="l01518" name="l01518"></a><span class="lineno"> 1518</span>    <span class="keyword">friend</span> DistanceBase&lt;Levenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max(), LevenshteinWeightTable&gt;;</div>
-<div class="line"><a id="l01519" name="l01519"></a><span class="lineno"> 1519</span>    <span class="keyword">friend</span> NormalizedMetricBase&lt;Levenshtein, LevenshteinWeightTable&gt;;</div>
-<div class="line"><a id="l01520" name="l01520"></a><span class="lineno"> 1520</span> </div>
-<div class="line"><a id="l01521" name="l01521"></a><span class="lineno"> 1521</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l01522" name="l01522"></a><span class="lineno"> 1522</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> maximum(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2,</div>
-<div class="line"><a id="l01523" name="l01523"></a><span class="lineno"> 1523</span>                          LevenshteinWeightTable weights)</div>
-<div class="line"><a id="l01524" name="l01524"></a><span class="lineno"> 1524</span>    {</div>
-<div class="line"><a id="l01525" name="l01525"></a><span class="lineno"> 1525</span>        <span class="keywordflow">return</span> levenshtein_maximum(s1.size(), s2.size(), weights);</div>
-<div class="line"><a id="l01526" name="l01526"></a><span class="lineno"> 1526</span>    }</div>
-<div class="line"><a id="l01527" name="l01527"></a><span class="lineno"> 1527</span> </div>
-<div class="line"><a id="l01528" name="l01528"></a><span class="lineno"> 1528</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l01529" name="l01529"></a><span class="lineno"> 1529</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> _distance(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2,</div>
-<div class="line"><a id="l01530" name="l01530"></a><span class="lineno"> 1530</span>                            LevenshteinWeightTable weights, <span class="keywordtype">size_t</span> score_cutoff, <span class="keywordtype">size_t</span> score_hint)</div>
-<div class="line"><a id="l01531" name="l01531"></a><span class="lineno"> 1531</span>    {</div>
-<div class="line"><a id="l01532" name="l01532"></a><span class="lineno"> 1532</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="group__Distance.html#ga32c98dc4371143e475eb2f18937e2638">levenshtein_distance</a>(s1, s2, weights, score_cutoff, score_hint);</div>
-<div class="line"><a id="l01533" name="l01533"></a><span class="lineno"> 1533</span>    }</div>
-<div class="line"><a id="l01534" name="l01534"></a><span class="lineno"> 1534</span>};</div>
-<div class="line"><a id="l01535" name="l01535"></a><span class="lineno"> 1535</span> </div>
-<div class="line"><a id="l01536" name="l01536"></a><span class="lineno"> 1536</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
-<div class="line"><a id="l01537" name="l01537"></a><span class="lineno"> 1537</span>Editops levenshtein_editops(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2, <span class="keywordtype">size_t</span> score_hint)</div>
-<div class="line"><a id="l01538" name="l01538"></a><span class="lineno"> 1538</span>{</div>
-<div class="line"><a id="l01539" name="l01539"></a><span class="lineno"> 1539</span>    Editops editops;</div>
-<div class="line"><a id="l01540" name="l01540"></a><span class="lineno"> 1540</span>    <span class="keywordflow">if</span> (score_hint &lt; 31) score_hint = 31;</div>
-<div class="line"><a id="l01541" name="l01541"></a><span class="lineno"> 1541</span> </div>
-<div class="line"><a id="l01542" name="l01542"></a><span class="lineno"> 1542</span>    <span class="keywordtype">size_t</span> max = std::max(s1.size(), s2.size());</div>
-<div class="line"><a id="l01543" name="l01543"></a><span class="lineno"> 1543</span>    <span class="comment">/* A useful score_hint is only used as a guess for the band, which Hirschbergs algorithm grows when it</span></div>
-<div class="line"><a id="l01544" name="l01544"></a><span class="lineno"> 1544</span><span class="comment">     * is too small. A hint close to the maximum is ignored, since it saves too little runtime. For short</span></div>
-<div class="line"><a id="l01545" name="l01545"></a><span class="lineno"> 1545</span><span class="comment">     * strings the full matrix is faster than searching for the band, so the hint must be much smaller</span></div>
-<div class="line"><a id="l01546" name="l01546"></a><span class="lineno"> 1546</span><span class="comment">     * (and is ignored below full_matrix_len). Below pre_pass_len calculating the distance first is faster</span></div>
-<div class="line"><a id="l01547" name="l01547"></a><span class="lineno"> 1547</span><span class="comment">     * than guessing. The constants are based on benchmarks. */</span></div>
-<div class="line"><a id="l01548" name="l01548"></a><span class="lineno"> 1548</span>    <span class="keyword">static</span> <span class="keyword">constexpr</span> <span class="keywordtype">size_t</span> full_matrix_len = 256;</div>
-<div class="line"><a id="l01549" name="l01549"></a><span class="lineno"> 1549</span>    <span class="keyword">static</span> <span class="keyword">constexpr</span> <span class="keywordtype">size_t</span> short_len = 1000;</div>
-<div class="line"><a id="l01550" name="l01550"></a><span class="lineno"> 1550</span>    <span class="keyword">static</span> <span class="keyword">constexpr</span> <span class="keywordtype">size_t</span> pre_pass_len = 750;</div>
-<div class="line"><a id="l01551" name="l01551"></a><span class="lineno"> 1551</span>    <span class="keywordtype">size_t</span> hint_ratio = max &lt; short_len ? 8 : 2;</div>
-<div class="line"><a id="l01552" name="l01552"></a><span class="lineno"> 1552</span>    <span class="keywordtype">bool</span> max_is_guess = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l01553" name="l01553"></a><span class="lineno"> 1553</span>    <span class="keywordflow">if</span> (max &gt;= full_matrix_len &amp;&amp; score_hint &lt;= (max - 1) / hint_ratio) {</div>
-<div class="line"><a id="l01554" name="l01554"></a><span class="lineno"> 1554</span>        <span class="keywordflow">if</span> (max &lt; pre_pass_len) {</div>
-<div class="line"><a id="l01555" name="l01555"></a><span class="lineno"> 1555</span>            <span class="comment">/* the real distance is cheap to find for short strings, so there is no need to guess it */</span></div>
-<div class="line"><a id="l01556" name="l01556"></a><span class="lineno"> 1556</span>            max = Levenshtein::distance(s1, s2, {1, 1, 1}, max, score_hint);</div>
-<div class="line"><a id="l01557" name="l01557"></a><span class="lineno"> 1557</span>        }</div>
-<div class="line"><a id="l01558" name="l01558"></a><span class="lineno"> 1558</span>        <span class="keywordflow">else</span> {</div>
-<div class="line"><a id="l01559" name="l01559"></a><span class="lineno"> 1559</span>            max = score_hint;</div>
-<div class="line"><a id="l01560" name="l01560"></a><span class="lineno"> 1560</span>            max_is_guess = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l01561" name="l01561"></a><span class="lineno"> 1561</span>        }</div>
-<div class="line"><a id="l01562" name="l01562"></a><span class="lineno"> 1562</span>    }</div>
-<div class="line"><a id="l01563" name="l01563"></a><span class="lineno"> 1563</span> </div>
-<div class="line"><a id="l01564" name="l01564"></a><span class="lineno"> 1564</span>    levenshtein_align_hirschberg(editops, s1, s2, 0, 0, 0, max, max_is_guess);</div>
-<div class="line"><a id="l01565" name="l01565"></a><span class="lineno"> 1565</span> </div>
-<div class="line"><a id="l01566" name="l01566"></a><span class="lineno"> 1566</span>    editops.set_src_len(s1.size());</div>
-<div class="line"><a id="l01567" name="l01567"></a><span class="lineno"> 1567</span>    editops.set_dest_len(s2.size());</div>
-<div class="line"><a id="l01568" name="l01568"></a><span class="lineno"> 1568</span>    <span class="keywordflow">return</span> editops;</div>
-<div class="line"><a id="l01569" name="l01569"></a><span class="lineno"> 1569</span>}</div>
-<div class="line"><a id="l01570" name="l01570"></a><span class="lineno"> 1570</span> </div>
-<div class="line"><a id="l01571" name="l01571"></a><span class="lineno"> 1571</span>} <span class="comment">// namespace detail</span></div>
-<div class="line"><a id="l01572" name="l01572"></a><span class="lineno"> 1572</span>} <span class="comment">// namespace rapidfuzz</span></div>
+<div class="line"><a id="l01477" name="l01477"></a><span class="lineno"> 1477</span> </div>
+<div class="line"><a id="l01478" name="l01478"></a><span class="lineno"> 1478</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l01479" name="l01479"></a><span class="lineno"> 1479</span><span class="keywordtype">void</span> levenshtein_align_hirschberg(Editops&amp; editops, Range&lt;InputIt1&gt; s1, Range&lt;InputIt2&gt; s2,</div>
+<div class="line"><a id="l01480" name="l01480"></a><span class="lineno"> 1480</span>                                  <span class="keywordtype">size_t</span> src_pos = 0, <span class="keywordtype">size_t</span> dest_pos = 0, <span class="keywordtype">size_t</span> editop_pos = 0,</div>
+<div class="line"><a id="l01481" name="l01481"></a><span class="lineno"> 1481</span>                                  <span class="keywordtype">size_t</span> max = std::numeric_limits&lt;size_t&gt;::max(), <span class="keywordtype">bool</span> max_is_guess = <span class="keyword">false</span>)</div>
+<div class="line"><a id="l01482" name="l01482"></a><span class="lineno"> 1482</span>{</div>
+<div class="line"><a id="l01483" name="l01483"></a><span class="lineno"> 1483</span>    <span class="comment">/* prefix and suffix are no-ops, which do not need to be added to the editops */</span></div>
+<div class="line"><a id="l01484" name="l01484"></a><span class="lineno"> 1484</span>    StringAffix affix = remove_common_affix(s1, s2);</div>
+<div class="line"><a id="l01485" name="l01485"></a><span class="lineno"> 1485</span>    src_pos += affix.prefix_len;</div>
+<div class="line"><a id="l01486" name="l01486"></a><span class="lineno"> 1486</span>    dest_pos += affix.prefix_len;</div>
+<div class="line"><a id="l01487" name="l01487"></a><span class="lineno"> 1487</span> </div>
+<div class="line"><a id="l01488" name="l01488"></a><span class="lineno"> 1488</span>    max = std::min(max, std::max(s1.size(), s2.size()));</div>
+<div class="line"><a id="l01489" name="l01489"></a><span class="lineno"> 1489</span>    <span class="keywordtype">size_t</span> full_band = std::min(s1.size(), 2 * max + 1);</div>
+<div class="line"><a id="l01490" name="l01490"></a><span class="lineno"> 1490</span> </div>
+<div class="line"><a id="l01491" name="l01491"></a><span class="lineno"> 1491</span>    <span class="keywordtype">size_t</span> matrix_size = 2 * full_band * s2.size() / 8;</div>
+<div class="line"><a id="l01492" name="l01492"></a><span class="lineno"> 1492</span>    <span class="keywordflow">if</span> (s1.size() &lt; 65 || s2.size() &lt; 10) {</div>
+<div class="line"><a id="l01493" name="l01493"></a><span class="lineno"> 1493</span>        <span class="comment">/* a band does not help for tiny inputs, so a guess is not required */</span></div>
+<div class="line"><a id="l01494" name="l01494"></a><span class="lineno"> 1494</span>        levenshtein_align(editops, s1, s2, std::max(s1.size(), s2.size()), src_pos, dest_pos, editop_pos);</div>
+<div class="line"><a id="l01495" name="l01495"></a><span class="lineno"> 1495</span>    }</div>
+<div class="line"><a id="l01496" name="l01496"></a><span class="lineno"> 1496</span>    <span class="keywordflow">else</span> <span class="keywordflow">if</span> (!max_is_guess &amp;&amp; matrix_size &lt; 1024 * 1024) {</div>
+<div class="line"><a id="l01497" name="l01497"></a><span class="lineno"> 1497</span>        levenshtein_align(editops, s1, s2, max, src_pos, dest_pos, editop_pos);</div>
+<div class="line"><a id="l01498" name="l01498"></a><span class="lineno"> 1498</span>    }</div>
+<div class="line"><a id="l01499" name="l01499"></a><span class="lineno"> 1499</span>    <span class="comment">/* Hirschbergs algorithm */</span></div>
+<div class="line"><a id="l01500" name="l01500"></a><span class="lineno"> 1500</span>    <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l01501" name="l01501"></a><span class="lineno"> 1501</span>        <span class="keyword">auto</span> hpos = find_hirschberg_pos(s1, s2, max);</div>
+<div class="line"><a id="l01502" name="l01502"></a><span class="lineno"> 1502</span> </div>
+<div class="line"><a id="l01503" name="l01503"></a><span class="lineno"> 1503</span>        <span class="keywordflow">if</span> (editops.size() == 0) editops.resize(hpos.left_score + hpos.right_score);</div>
+<div class="line"><a id="l01504" name="l01504"></a><span class="lineno"> 1504</span> </div>
+<div class="line"><a id="l01505" name="l01505"></a><span class="lineno"> 1505</span>        levenshtein_align_hirschberg(editops, s1.subseq(0, hpos.s1_mid), s2.subseq(0, hpos.s2_mid),</div>
+<div class="line"><a id="l01506" name="l01506"></a><span class="lineno"> 1506</span>                                     src_pos, dest_pos, editop_pos, hpos.left_score);</div>
+<div class="line"><a id="l01507" name="l01507"></a><span class="lineno"> 1507</span>        levenshtein_align_hirschberg(editops, s1.subseq(hpos.s1_mid), s2.subseq(hpos.s2_mid),</div>
+<div class="line"><a id="l01508" name="l01508"></a><span class="lineno"> 1508</span>                                     src_pos + hpos.s1_mid, dest_pos + hpos.s2_mid,</div>
+<div class="line"><a id="l01509" name="l01509"></a><span class="lineno"> 1509</span>                                     editop_pos + hpos.left_score, hpos.right_score);</div>
+<div class="line"><a id="l01510" name="l01510"></a><span class="lineno"> 1510</span>    }</div>
+<div class="line"><a id="l01511" name="l01511"></a><span class="lineno"> 1511</span>}</div>
+<div class="line"><a id="l01512" name="l01512"></a><span class="lineno"> 1512</span> </div>
+<div class="line"><a id="l01513" name="l01513"></a><span class="lineno"> 1513</span><span class="keyword">class </span>Levenshtein : <span class="keyword">public</span> DistanceBase&lt;Levenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max(),</div>
+<div class="line"><a id="l01514" name="l01514"></a><span class="lineno"> 1514</span>                                        LevenshteinWeightTable&gt; {</div>
+<div class="line"><a id="l01515" name="l01515"></a><span class="lineno"> 1515</span>    <span class="keyword">friend</span> DistanceBase&lt;Levenshtein, size_t, 0, std::numeric_limits&lt;int64_t&gt;::max(), LevenshteinWeightTable&gt;;</div>
+<div class="line"><a id="l01516" name="l01516"></a><span class="lineno"> 1516</span>    <span class="keyword">friend</span> NormalizedMetricBase&lt;Levenshtein, LevenshteinWeightTable&gt;;</div>
+<div class="line"><a id="l01517" name="l01517"></a><span class="lineno"> 1517</span> </div>
+<div class="line"><a id="l01518" name="l01518"></a><span class="lineno"> 1518</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l01519" name="l01519"></a><span class="lineno"> 1519</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> maximum(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2,</div>
+<div class="line"><a id="l01520" name="l01520"></a><span class="lineno"> 1520</span>                          LevenshteinWeightTable weights)</div>
+<div class="line"><a id="l01521" name="l01521"></a><span class="lineno"> 1521</span>    {</div>
+<div class="line"><a id="l01522" name="l01522"></a><span class="lineno"> 1522</span>        <span class="keywordflow">return</span> levenshtein_maximum(s1.size(), s2.size(), weights);</div>
+<div class="line"><a id="l01523" name="l01523"></a><span class="lineno"> 1523</span>    }</div>
+<div class="line"><a id="l01524" name="l01524"></a><span class="lineno"> 1524</span> </div>
+<div class="line"><a id="l01525" name="l01525"></a><span class="lineno"> 1525</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l01526" name="l01526"></a><span class="lineno"> 1526</span>    <span class="keyword">static</span> <span class="keywordtype">size_t</span> _distance(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2,</div>
+<div class="line"><a id="l01527" name="l01527"></a><span class="lineno"> 1527</span>                            LevenshteinWeightTable weights, <span class="keywordtype">size_t</span> score_cutoff, <span class="keywordtype">size_t</span> score_hint)</div>
+<div class="line"><a id="l01528" name="l01528"></a><span class="lineno"> 1528</span>    {</div>
+<div class="line"><a id="l01529" name="l01529"></a><span class="lineno"> 1529</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="group__Distance.html#ga32c98dc4371143e475eb2f18937e2638">levenshtein_distance</a>(s1, s2, weights, score_cutoff, score_hint);</div>
+<div class="line"><a id="l01530" name="l01530"></a><span class="lineno"> 1530</span>    }</div>
+<div class="line"><a id="l01531" name="l01531"></a><span class="lineno"> 1531</span>};</div>
+<div class="line"><a id="l01532" name="l01532"></a><span class="lineno"> 1532</span> </div>
+<div class="line"><a id="l01533" name="l01533"></a><span class="lineno"> 1533</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> InputIt1, <span class="keyword">typename</span> InputIt2&gt;</div>
+<div class="line"><a id="l01534" name="l01534"></a><span class="lineno"> 1534</span>Editops levenshtein_editops(<span class="keyword">const</span> Range&lt;InputIt1&gt;&amp; s1, <span class="keyword">const</span> Range&lt;InputIt2&gt;&amp; s2, <span class="keywordtype">size_t</span> score_hint)</div>
+<div class="line"><a id="l01535" name="l01535"></a><span class="lineno"> 1535</span>{</div>
+<div class="line"><a id="l01536" name="l01536"></a><span class="lineno"> 1536</span>    Editops editops;</div>
+<div class="line"><a id="l01537" name="l01537"></a><span class="lineno"> 1537</span>    <span class="keywordflow">if</span> (score_hint &lt; 31) score_hint = 31;</div>
+<div class="line"><a id="l01538" name="l01538"></a><span class="lineno"> 1538</span> </div>
+<div class="line"><a id="l01539" name="l01539"></a><span class="lineno"> 1539</span>    <span class="keywordtype">size_t</span> max = std::max(s1.size(), s2.size());</div>
+<div class="line"><a id="l01540" name="l01540"></a><span class="lineno"> 1540</span>    <span class="comment">/* A useful score_hint is only used as a guess for the band, which Hirschbergs algorithm grows when it</span></div>
+<div class="line"><a id="l01541" name="l01541"></a><span class="lineno"> 1541</span><span class="comment">     * is too small. A hint close to the maximum is ignored, since it saves too little runtime. For short</span></div>
+<div class="line"><a id="l01542" name="l01542"></a><span class="lineno"> 1542</span><span class="comment">     * strings the full matrix is faster than searching for the band, so the hint must be much smaller</span></div>
+<div class="line"><a id="l01543" name="l01543"></a><span class="lineno"> 1543</span><span class="comment">     * (and is ignored below full_matrix_len). Below pre_pass_len calculating the distance first is faster</span></div>
+<div class="line"><a id="l01544" name="l01544"></a><span class="lineno"> 1544</span><span class="comment">     * than guessing. The constants are based on benchmarks. */</span></div>
+<div class="line"><a id="l01545" name="l01545"></a><span class="lineno"> 1545</span>    <span class="keyword">static</span> <span class="keyword">constexpr</span> <span class="keywordtype">size_t</span> full_matrix_len = 256;</div>
+<div class="line"><a id="l01546" name="l01546"></a><span class="lineno"> 1546</span>    <span class="keyword">static</span> <span class="keyword">constexpr</span> <span class="keywordtype">size_t</span> short_len = 1000;</div>
+<div class="line"><a id="l01547" name="l01547"></a><span class="lineno"> 1547</span>    <span class="keyword">static</span> <span class="keyword">constexpr</span> <span class="keywordtype">size_t</span> pre_pass_len = 750;</div>
+<div class="line"><a id="l01548" name="l01548"></a><span class="lineno"> 1548</span>    <span class="keywordtype">size_t</span> hint_ratio = max &lt; short_len ? 8 : 2;</div>
+<div class="line"><a id="l01549" name="l01549"></a><span class="lineno"> 1549</span>    <span class="keywordtype">bool</span> max_is_guess = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l01550" name="l01550"></a><span class="lineno"> 1550</span>    <span class="keywordflow">if</span> (max &gt;= full_matrix_len &amp;&amp; score_hint &lt;= (max - 1) / hint_ratio) {</div>
+<div class="line"><a id="l01551" name="l01551"></a><span class="lineno"> 1551</span>        <span class="keywordflow">if</span> (max &lt; pre_pass_len) {</div>
+<div class="line"><a id="l01552" name="l01552"></a><span class="lineno"> 1552</span>            <span class="comment">/* the real distance is cheap to find for short strings, so there is no need to guess it */</span></div>
+<div class="line"><a id="l01553" name="l01553"></a><span class="lineno"> 1553</span>            max = Levenshtein::distance(s1, s2, {1, 1, 1}, max, score_hint);</div>
+<div class="line"><a id="l01554" name="l01554"></a><span class="lineno"> 1554</span>        }</div>
+<div class="line"><a id="l01555" name="l01555"></a><span class="lineno"> 1555</span>        <span class="keywordflow">else</span> {</div>
+<div class="line"><a id="l01556" name="l01556"></a><span class="lineno"> 1556</span>            max = score_hint;</div>
+<div class="line"><a id="l01557" name="l01557"></a><span class="lineno"> 1557</span>            max_is_guess = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l01558" name="l01558"></a><span class="lineno"> 1558</span>        }</div>
+<div class="line"><a id="l01559" name="l01559"></a><span class="lineno"> 1559</span>    }</div>
+<div class="line"><a id="l01560" name="l01560"></a><span class="lineno"> 1560</span> </div>
+<div class="line"><a id="l01561" name="l01561"></a><span class="lineno"> 1561</span>    levenshtein_align_hirschberg(editops, s1, s2, 0, 0, 0, max, max_is_guess);</div>
+<div class="line"><a id="l01562" name="l01562"></a><span class="lineno"> 1562</span> </div>
+<div class="line"><a id="l01563" name="l01563"></a><span class="lineno"> 1563</span>    editops.set_src_len(s1.size());</div>
+<div class="line"><a id="l01564" name="l01564"></a><span class="lineno"> 1564</span>    editops.set_dest_len(s2.size());</div>
+<div class="line"><a id="l01565" name="l01565"></a><span class="lineno"> 1565</span>    <span class="keywordflow">return</span> editops;</div>
+<div class="line"><a id="l01566" name="l01566"></a><span class="lineno"> 1566</span>}</div>
+<div class="line"><a id="l01567" name="l01567"></a><span class="lineno"> 1567</span> </div>
+<div class="line"><a id="l01568" name="l01568"></a><span class="lineno"> 1568</span>} <span class="comment">// namespace detail</span></div>
+<div class="line"><a id="l01569" name="l01569"></a><span class="lineno"> 1569</span>} <span class="comment">// namespace rapidfuzz</span></div>
 <div class="ttc" id="agroup__Distance_html_ga32c98dc4371143e475eb2f18937e2638"><div class="ttname"><a href="group__Distance.html#ga32c98dc4371143e475eb2f18937e2638">rapidfuzz::levenshtein_distance</a></div><div class="ttdeci">size_t levenshtein_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, LevenshteinWeightTable weights={1, 1, 1}, size_t score_cutoff=std::numeric_limits&lt; size_t &gt;::max(), size_t score_hint=std::numeric_limits&lt; size_t &gt;::max())</div><div class="ttdoc">Calculates the minimum number of insertions, deletions, and substitutions required to change one sequ...</div><div class="ttdef"><b>Definition</b> Levenshtein.hpp:146</div></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
