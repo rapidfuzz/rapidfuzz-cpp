@@ -8,34 +8,11 @@
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup Hamming Hamming */
 
 /**
- * @brief Calculates the Hamming distance between two strings.
- *
- * @details
- * Both strings require a similar length
- *
- *
- * @tparam Sentence1 This is a string that can be converted to
- * basic_string_view<char_type>
- * @tparam Sentence2 This is a string that can be converted to
- * basic_string_view<char_type>
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- * @param max
- *   Maximum Hamming distance between s1 and s2, that is
- *   considered as a result. If the distance is bigger than max,
- *   max + 1 is returned instead. Default is std::numeric_limits<size_t>::max(),
- *   which deactivates this behaviour.
- *
- * @return Hamming distance between s1 and s2
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Hamming
  */
 template <typename InputIt1, typename InputIt2>
 size_t hamming_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, bool pad_ = true,
@@ -44,6 +21,18 @@ size_t hamming_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
     return detail::Hamming::distance(first1, last1, first2, last2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Hamming distance.
+ *
+ * @ingroup Hamming
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t hamming_distance(const Sentence1& s1, const Sentence2& s2, bool pad_ = true,
                         size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -51,6 +40,10 @@ size_t hamming_distance(const Sentence1& s1, const Sentence2& s2, bool pad_ = tr
     return detail::Hamming::distance(s1, s2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Hamming
+ */
 template <typename InputIt1, typename InputIt2>
 size_t hamming_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, bool pad_ = true,
                           size_t score_cutoff = 0)
@@ -58,12 +51,28 @@ size_t hamming_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, Inpu
     return detail::Hamming::similarity(first1, last1, first2, last2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Hamming similarity.
+ *
+ * @ingroup Hamming
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned instead. Default is 0, which deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t hamming_similarity(const Sentence1& s1, const Sentence2& s2, bool pad_ = true, size_t score_cutoff = 0)
 {
     return detail::Hamming::similarity(s1, s2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Hamming
+ */
 template <typename InputIt1, typename InputIt2>
 double hamming_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                    bool pad_ = true, double score_cutoff = 1.0)
@@ -72,6 +81,18 @@ double hamming_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 fir
                                                 score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Hamming distance as a double between 0.0 (identical) and 1.0 (completely different).
+ *
+ * @ingroup Hamming
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double hamming_normalized_distance(const Sentence1& s1, const Sentence2& s2, bool pad_ = true,
                                    double score_cutoff = 1.0)
@@ -79,6 +100,10 @@ double hamming_normalized_distance(const Sentence1& s1, const Sentence2& s2, boo
     return detail::Hamming::normalized_distance(s1, s2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Hamming
+ */
 template <typename InputIt1, typename InputIt2>
 Editops hamming_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, bool pad_ = true,
                         size_t score_hint = std::numeric_limits<size_t>::max())
@@ -87,6 +112,18 @@ Editops hamming_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
                                    score_hint);
 }
 
+/**
+ * @brief Calculates the edit operations that turn s1 into s2.
+ *
+ * @ingroup Hamming
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+ * @return edit operations required to turn s1 into s2
+ */
 template <typename Sentence1, typename Sentence2>
 Editops hamming_editops(const Sentence1& s1, const Sentence2& s2, bool pad_ = true,
                         size_t score_hint = std::numeric_limits<size_t>::max())
@@ -95,28 +132,8 @@ Editops hamming_editops(const Sentence1& s1, const Sentence2& s2, bool pad_ = tr
 }
 
 /**
- * @brief Calculates a normalized hamming similarity
- *
- * @details
- * Both string require a similar length
- *
- *
- * @tparam Sentence1 This is a string that can be converted to
- * basic_string_view<char_type>
- * @tparam Sentence2 This is a string that can be converted to
- * basic_string_view<char_type>
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- * @param score_cutoff
- *   Optional argument for a score threshold as a float between 0 and 1.0.
- *   For ratio < score_cutoff 0 is returned instead. Default is 0,
- *   which deactivates this behaviour.
- *
- * @return Normalized hamming distance between s1 and s2
- *   as a float between 0 and 1.0
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Hamming
  */
 template <typename InputIt1, typename InputIt2>
 double hamming_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -126,6 +143,18 @@ double hamming_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 f
                                                   score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Hamming similarity as a double between 0.0 (completely different) and 1.0 (identical).
+ *
+ * @ingroup Hamming
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double hamming_normalized_similarity(const Sentence1& s1, const Sentence2& s2, bool pad_ = true,
                                      double score_cutoff = 0.0)
@@ -133,16 +162,33 @@ double hamming_normalized_similarity(const Sentence1& s1, const Sentence2& s2, b
     return detail::Hamming::normalized_similarity(s1, s2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Cached version of the Hamming scorer: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup Hamming
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedHamming : public detail::CachedDistanceBase<CachedHamming<CharT1>, size_t, 0,
                                                          std::numeric_limits<int64_t>::max()> {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
+    template <typename InputIt1>
+    CachedHamming(InputIt1 first1, InputIt1 last1, bool pad_ = true) : s1(first1, last1), pad(pad_)
+    {}
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
+     */
     template <typename Sentence1>
     explicit CachedHamming(const Sentence1& s1_, bool pad_ = true)
         : CachedHamming(detail::to_begin(s1_), detail::to_end(s1_), pad_)
-    {}
-
-    template <typename InputIt1>
-    CachedHamming(InputIt1 first1, InputIt1 last1, bool pad_ = true) : s1(first1, last1), pad(pad_)
     {}
 
 private:
@@ -172,7 +218,5 @@ explicit CachedHamming(const Sentence1& s1_, bool pad_ = true) -> CachedHamming<
 template <typename InputIt1>
 CachedHamming(InputIt1 first1, InputIt1 last1, bool pad_ = true) -> CachedHamming<iter_value_t<InputIt1>>;
 #endif
-
-/**@}*/
 
 } // namespace rapidfuzz

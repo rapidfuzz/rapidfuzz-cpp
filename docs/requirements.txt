@@ -1,0 +1,4 @@
+furo
+Sphinx
+breathe
+sphinxcontrib-bibtex

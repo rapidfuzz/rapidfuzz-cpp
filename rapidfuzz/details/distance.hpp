@@ -208,6 +208,9 @@ protected:
 
 template <typename T>
 struct CachedNormalizedMetricBase {
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double normalized_distance(InputIt2 first2, InputIt2 last2, double score_cutoff = 1.0,
                                double score_hint = 1.0) const
@@ -216,6 +219,14 @@ struct CachedNormalizedMetricBase {
         return derived._normalized_distance(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the normalized distance between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is returned instead. Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+     * @return normalized distance as a double between 0.0 and 1.0
+     */
     template <typename Sentence2>
     double normalized_distance(const Sentence2& s2, double score_cutoff = 1.0, double score_hint = 1.0) const
     {
@@ -223,6 +234,9 @@ struct CachedNormalizedMetricBase {
         return derived._normalized_distance(make_range(s2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double normalized_similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                                  double score_hint = 0.0) const
@@ -230,6 +244,14 @@ struct CachedNormalizedMetricBase {
         return _normalized_similarity(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the normalized similarity between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is returned instead. Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+     * @return normalized similarity as a double between 0.0 and 1.0
+     */
     template <typename Sentence2>
     double normalized_similarity(const Sentence2& s2, double score_cutoff = 0.0,
                                  double score_hint = 0.0) const
@@ -268,6 +290,9 @@ protected:
 
 template <typename T, typename ResType, int64_t WorstSimilarity, int64_t WorstDistance>
 struct CachedDistanceBase : public CachedNormalizedMetricBase<T> {
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     ResType distance(InputIt2 first2, InputIt2 last2,
                      ResType score_cutoff = static_cast<ResType>(WorstDistance),
@@ -277,6 +302,14 @@ struct CachedDistanceBase : public CachedNormalizedMetricBase<T> {
         return derived._distance(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the distance between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is returned instead (1.0 for metrics returning a double). Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+     * @return distance
+     */
     template <typename Sentence2>
     ResType distance(const Sentence2& s2, ResType score_cutoff = static_cast<ResType>(WorstDistance),
                      ResType score_hint = static_cast<ResType>(WorstDistance)) const
@@ -285,6 +318,9 @@ struct CachedDistanceBase : public CachedNormalizedMetricBase<T> {
         return derived._distance(make_range(s2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     ResType similarity(InputIt2 first2, InputIt2 last2,
                        ResType score_cutoff = static_cast<ResType>(WorstSimilarity),
@@ -293,6 +329,14 @@ struct CachedDistanceBase : public CachedNormalizedMetricBase<T> {
         return _similarity(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the similarity between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned instead. Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+     * @return similarity
+     */
     template <typename Sentence2>
     ResType similarity(const Sentence2& s2, ResType score_cutoff = static_cast<ResType>(WorstSimilarity),
                        ResType score_hint = static_cast<ResType>(WorstSimilarity)) const
@@ -323,6 +367,9 @@ protected:
 
 template <typename T, typename ResType, int64_t WorstSimilarity, int64_t WorstDistance>
 struct CachedSimilarityBase : public CachedNormalizedMetricBase<T> {
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     ResType distance(InputIt2 first2, InputIt2 last2,
                      ResType score_cutoff = static_cast<ResType>(WorstDistance),
@@ -331,6 +378,14 @@ struct CachedSimilarityBase : public CachedNormalizedMetricBase<T> {
         return _distance(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the distance between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is returned instead (1.0 for metrics returning a double). Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+     * @return distance
+     */
     template <typename Sentence2>
     ResType distance(const Sentence2& s2, ResType score_cutoff = static_cast<ResType>(WorstDistance),
                      ResType score_hint = static_cast<ResType>(WorstDistance)) const
@@ -338,6 +393,9 @@ struct CachedSimilarityBase : public CachedNormalizedMetricBase<T> {
         return _distance(make_range(s2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     ResType similarity(InputIt2 first2, InputIt2 last2,
                        ResType score_cutoff = static_cast<ResType>(WorstSimilarity),
@@ -347,6 +405,14 @@ struct CachedSimilarityBase : public CachedNormalizedMetricBase<T> {
         return derived._similarity(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the similarity between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned instead. Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+     * @return similarity
+     */
     template <typename Sentence2>
     ResType similarity(const Sentence2& s2, ResType score_cutoff = static_cast<ResType>(WorstSimilarity),
                        ResType score_hint = static_cast<ResType>(WorstSimilarity)) const

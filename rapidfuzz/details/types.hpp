@@ -12,15 +12,22 @@
 
 namespace rapidfuzz {
 
+/** @defgroup Types Types */
+/** @defgroup EditOperations Edit operations */
+
 struct StringAffix {
     size_t prefix_len;
     size_t suffix_len;
 };
 
+/**
+ * @brief Costs of the edit operations used by the Levenshtein distance
+ * @ingroup Types
+ */
 struct LevenshteinWeightTable {
-    size_t insert_cost;
-    size_t delete_cost;
-    size_t replace_cost;
+    size_t insert_cost;  /**< cost of inserting a character */
+    size_t delete_cost;  /**< cost of deleting a character */
+    size_t replace_cost; /**< cost of replacing a character by another one */
 };
 
 /**
@@ -29,15 +36,17 @@ struct LevenshteinWeightTable {
  * match has to be positive, while mismatch and gap can't be. They are 32 bit, so the score of two sequences,
  * which is calculated as int64_t, can't overflow as long as the shorter one has less than 2^32 elements.
  * It is returned as size_t, so match * min(len1, len2) has to fit into size_t as well.
+ * @ingroup Types
  */
 struct SmithWatermanWeightTable {
-    int32_t match;
-    int32_t mismatch;
-    int32_t gap;
+    int32_t match;    /**< score of two matching characters, has to be positive */
+    int32_t mismatch; /**< score of two different characters, can't be positive */
+    int32_t gap;      /**< score of a gap in one of the sequences, can't be positive */
 };
 
 /**
  * @brief Edit operation types used by the Levenshtein distance
+ * @ingroup EditOperations
  */
 enum class EditType {
     None = 0,     /**< No Operation required */
@@ -48,16 +57,14 @@ enum class EditType {
 };
 
 /**
- * @brief Edit operations used by the Levenshtein distance
+ * @brief A single edit operation of type `type`, which is applied to the source string
+ * @ingroup EditOperations
  *
- * This represents an edit operation of type type which is applied to
- * the source string
- *
- * Replace:   replace character at src_pos with character at dest_pos
- * Insert:    insert character from dest_pos at src_pos
- * Delete:    delete character at src_pos
- * Transpose: exchange the characters at src_pos and src_pos2, which end up at dest_pos2 and dest_pos.
- *            Characters between them are handled by their own operations
+ * - `Replace`: replace the character at `src_pos` with the character at `dest_pos`
+ * - `Insert`: insert the character from `dest_pos` at `src_pos`
+ * - `Delete`: delete the character at `src_pos`
+ * - `Transpose`: exchange the characters at `src_pos` and `src_pos2`, which end up at `dest_pos2` and
+ *   `dest_pos`. Characters between them are handled by their own operations
  */
 struct EditOp {
     EditType type;    /**< type of the edit operation */
@@ -91,20 +98,17 @@ inline bool operator!=(EditOp a, EditOp b)
 }
 
 /**
- * @brief Edit operations used by the Levenshtein distance
+ * @brief A single edit operation of type `type`, which is applied to ranges of the source string
+ * @ingroup EditOperations
  *
- * This represents an edit operation of type type which is applied to
- * the source string
- *
- * None:    s1[src_begin:src_end] == s1[dest_begin:dest_end]
- * Replace: s1[i1:i2] should be replaced by s2[dest_begin:dest_end]
- * Insert:  s2[dest_begin:dest_end] should be inserted at s1[src_begin:src_begin].
- *          Note that src_begin==src_end in this case.
- * Delete:  s1[src_begin:src_end] should be deleted.
- *          Note that dest_begin==dest_end in this case.
- * Transpose: the first and last character of s1[src_begin:src_end] exchange their places, so it
- *          becomes s2[dest_begin:dest_end]. Characters in between are deleted ("axb" -> "ba") or
- *          inserted ("ab" -> "bxa"), so at most one of the two ranges is longer than 2.
+ * - `None`: `s1[src_begin:src_end] == s2[dest_begin:dest_end]`
+ * - `Replace`: `s1[src_begin:src_end]` should be replaced by `s2[dest_begin:dest_end]`
+ * - `Insert`: `s2[dest_begin:dest_end]` should be inserted at `s1[src_begin:src_begin]`. Note that
+ *   `src_begin == src_end` in this case.
+ * - `Delete`: `s1[src_begin:src_end]` should be deleted. Note that `dest_begin == dest_end` in this case.
+ * - `Transpose`: the first and last character of `s1[src_begin:src_end]` exchange their places, so it
+ *   becomes `s2[dest_begin:dest_end]`. Characters in between are deleted (`"axb" -> "ba"`) or inserted
+ *   (`"ab" -> "bxa"`), so at most one of the two ranges is longer than 2.
  */
 struct Opcode {
     EditType type;     /**< type of the edit operation */
@@ -192,6 +196,13 @@ void vector_remove_slice(Vec& vec, int start, int stop, int step)
 
 class Opcodes;
 
+/**
+ * @brief List of EditOp that describes how to turn a source string into a destination string
+ * @ingroup EditOperations
+ *
+ * It behaves like a `std::vector<EditOp>` (element access, iterators, capacity and modifiers) and
+ * additionally stores the lengths of the source and destination string.
+ */
 class Editops : private std::vector<EditOp> {
 public:
     using std::vector<EditOp>::size_type;
@@ -209,6 +220,7 @@ public:
         : std::vector<EditOp>(other), src_len(other.src_len), dest_len(other.dest_len)
     {}
 
+    /** @brief Converts Opcodes into the corresponding edit operations */
     Editops(const Opcodes& other);
 
     Editops(Editops&& other) noexcept
@@ -264,6 +276,7 @@ public:
         std::vector<EditOp>::swap(rhs);
     }
 
+    /** @brief Returns the edit operations selected by the slice `[start:stop:step]` (same semantics as in Python) */
     Editops slice(int start, int stop, int step = 1) const
     {
         Editops ed_slice = detail::vector_slice(*this, start, stop, step);
@@ -272,11 +285,13 @@ public:
         return ed_slice;
     }
 
+    /** @brief Removes the edit operations selected by the slice `[start:stop:step]` */
     void remove_slice(int start, int stop, int step = 1)
     {
         detail::vector_remove_slice(*this, start, stop, step);
     }
 
+    /** @brief Returns the edit operations in reversed order */
     Editops reverse() const
     {
         Editops reversed = *this;
@@ -284,23 +299,28 @@ public:
         return reversed;
     }
 
+    /** @brief Returns the length of the source string */
     size_t get_src_len() const noexcept
     {
         return src_len;
     }
+    /** @brief Sets the length of the source string */
     void set_src_len(size_t len) noexcept
     {
         src_len = len;
     }
+    /** @brief Returns the length of the destination string */
     size_t get_dest_len() const noexcept
     {
         return dest_len;
     }
+    /** @brief Sets the length of the destination string */
     void set_dest_len(size_t len) noexcept
     {
         dest_len = len;
     }
 
+    /** @brief Returns the edit operations that turn the destination string back into the source string */
     Editops inverse() const
     {
         Editops inv_ops = *this;
@@ -317,6 +337,10 @@ public:
         return inv_ops;
     }
 
+    /**
+     * @brief Returns the edit operations that remain after removing `subsequence`
+     * @throws std::invalid_argument if `subsequence` is not a subsequence of the edit operations
+     */
     Editops remove_subsequence(const Editops& subsequence) const
     {
         Editops result;
@@ -408,6 +432,13 @@ inline void swap(Editops& lhs, Editops& rhs) noexcept(noexcept(lhs.swap(rhs)))
     lhs.swap(rhs);
 }
 
+/**
+ * @brief List of Opcode that describes how to turn a source string into a destination string
+ * @ingroup EditOperations
+ *
+ * It behaves like a `std::vector<Opcode>`, offers the same `slice`, `reverse` and `inverse` as Editops and
+ * stores the lengths of the source and destination string. It can be converted to and from Editops.
+ */
 class Opcodes : private std::vector<Opcode> {
 public:
     using std::vector<Opcode>::size_type;
@@ -480,6 +511,7 @@ public:
         std::vector<Opcode>::swap(rhs);
     }
 
+    /** @brief Returns the opcodes selected by the slice `[start:stop:step]` (same semantics as in Python) */
     Opcodes slice(int start, int stop, int step = 1) const
     {
         Opcodes ed_slice = detail::vector_slice(*this, start, stop, step);
@@ -488,6 +520,7 @@ public:
         return ed_slice;
     }
 
+    /** @brief Returns the opcodes in reversed order */
     Opcodes reverse() const
     {
         Opcodes reversed = *this;
@@ -495,23 +528,28 @@ public:
         return reversed;
     }
 
+    /** @brief Returns the length of the source string */
     size_t get_src_len() const noexcept
     {
         return src_len;
     }
+    /** @brief Sets the length of the source string */
     void set_src_len(size_t len) noexcept
     {
         src_len = len;
     }
+    /** @brief Returns the length of the destination string */
     size_t get_dest_len() const noexcept
     {
         return dest_len;
     }
+    /** @brief Sets the length of the destination string */
     void set_dest_len(size_t len) noexcept
     {
         dest_len = len;
     }
 
+    /** @brief Returns the opcodes that turn the destination string back into the source string */
     Opcodes inverse() const
     {
         Opcodes inv_ops = *this;
@@ -670,6 +708,10 @@ inline Opcodes::Opcodes(const Editops& other)
     }
 }
 
+/**
+ * @brief Score of an alignment together with the parts of both sequences that it covers
+ * @ingroup Types
+ */
 template <typename T>
 struct ScoreAlignment {
     T score;           /**< resulting score of the algorithm */

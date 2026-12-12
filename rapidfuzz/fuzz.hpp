@@ -26,6 +26,13 @@ inline double ratio_from_norm_sim(double norm_sim, double score_cutoff)
  */
 
 /**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
+
+/**
  * @brief calculates a simple ratio between two strings
  *
  * @details
@@ -52,15 +59,12 @@ inline double ratio_from_norm_sim(double norm_sim, double score_cutoff)
 template <typename Sentence1, typename Sentence2>
 double ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
-
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
 struct MultiRatio {
 public:
-    MultiRatio(size_t count) : input_count(count), scorer(count)
+    explicit MultiRatio(size_t count) : input_count(count), scorer(count)
     {}
 
     size_t result_count() const
@@ -104,21 +108,45 @@ private:
 } /* namespace experimental */
 #endif
 
-// TODO documentation
+/**
+ * @brief Cached version of fuzz::ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedRatio(InputIt1 first1, InputIt1 last1) : cached_indel(first1, last1)
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1 sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
-    CachedRatio(const Sentence1& s1) : cached_indel(s1)
+    explicit CachedRatio(const Sentence1& s1) : cached_indel(s1)
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -134,19 +162,47 @@ template <typename InputIt1>
 CachedRatio(InputIt1 first1, InputIt1 last1) -> CachedRatio<iter_value_t<InputIt1>>;
 #endif
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
 template <typename InputIt1, typename InputIt2>
 ScoreAlignment<double> partial_ratio_alignment(InputIt1 first1, InputIt1 last1, InputIt2 first2,
                                                InputIt2 last2, double score_cutoff = 0);
 
+/**
+ * @brief calculates the fuzz::partial_ratio and the position of the best alignment
+ *
+ * @tparam Sentence1 This is a string that can be converted to
+ * basic_string_view<char_type>
+ * @tparam Sentence2 This is a string that can be converted to
+ * basic_string_view<char_type>
+ *
+ * @param s1 string to compare with s2
+ * @param s2 string to compare with s1
+ * @param score_cutoff Optional argument for a score threshold between 0% and
+ * 100%. Matches with a lower score than this number will not be returned.
+ * Defaults to 0.
+ *
+ * @return the ratio as `score` and the aligned part of s1 (`src_start`, `src_end`)
+ * and of s2 (`dest_start`, `dest_end`), or 0 as score when ratio < score_cutoff
+ */
 template <typename Sentence1, typename Sentence2>
 ScoreAlignment<double> partial_ratio_alignment(const Sentence1& s1, const Sentence2& s2,
                                                double score_cutoff = 0);
 
 /**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double partial_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                     double score_cutoff = 0);
+
+/**
  * @brief calculates the fuzz::ratio of the optimal string alignment
  *
  * @details
- * test @cite hyrro_2004 @cite wagner_fischer_1974
  * @code{.cpp}
  * // score is 100
  * double score = partial_ratio("this is a test", "this is a test!")
@@ -170,27 +226,48 @@ ScoreAlignment<double> partial_ratio_alignment(const Sentence1& s1, const Senten
 template <typename Sentence1, typename Sentence2>
 double partial_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double partial_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                     double score_cutoff = 0);
-
+/**
+ * @brief Cached version of fuzz::partial_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedPartialRatio {
     template <typename>
     friend struct CachedWRatio;
 
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedPartialRatio(InputIt1 first1, InputIt1 last1);
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedPartialRatio(const Sentence1& s1_)
         : CachedPartialRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -207,6 +284,14 @@ explicit CachedPartialRatio(const Sentence1& s1) -> CachedPartialRatio<char_type
 template <typename InputIt1>
 CachedPartialRatio(InputIt1 first1, InputIt1 last1) -> CachedPartialRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double token_sort_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                        double score_cutoff = 0);
 
 /**
  * @brief Sorts the words in the strings and calculates the fuzz::ratio between
@@ -237,16 +322,12 @@ CachedPartialRatio(InputIt1 first1, InputIt1 last1) -> CachedPartialRatio<iter_v
 template <typename Sentence1, typename Sentence2>
 double token_sort_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double token_sort_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                        double score_cutoff = 0);
-
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
 struct MultiTokenSortRatio {
 public:
-    MultiTokenSortRatio(size_t count) : scorer(count)
+    explicit MultiTokenSortRatio(size_t count) : scorer(count)
     {}
 
     size_t result_count() const
@@ -286,23 +367,47 @@ private:
 #endif
 
 // todo CachedRatio speed for equal strings vs original implementation
-// TODO documentation
+/**
+ * @brief Cached version of fuzz::token_sort_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedTokenSortRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedTokenSortRatio(InputIt1 first1, InputIt1 last1)
         : s1_sorted(detail::sorted_split(first1, last1).join()), cached_ratio(s1_sorted)
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1 sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedTokenSortRatio(const Sentence1& s1)
         : CachedTokenSortRatio(detail::to_begin(s1), detail::to_end(s1))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -318,6 +423,14 @@ explicit CachedTokenSortRatio(const Sentence1& s1) -> CachedTokenSortRatio<char_
 template <typename InputIt1>
 CachedTokenSortRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenSortRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double partial_token_sort_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                                double score_cutoff = 0);
 
 /**
  * @brief Sorts the words in the strings and calculates the fuzz::partial_ratio
@@ -342,27 +455,47 @@ CachedTokenSortRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenSortRatio<it
 template <typename Sentence1, typename Sentence2>
 double partial_token_sort_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double partial_token_sort_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                                double score_cutoff = 0);
-
-// TODO documentation
+/**
+ * @brief Cached version of fuzz::partial_token_sort_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedPartialTokenSortRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedPartialTokenSortRatio(InputIt1 first1, InputIt1 last1)
         : s1_sorted(detail::sorted_split(first1, last1).join()), cached_partial_ratio(s1_sorted)
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1 sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedPartialTokenSortRatio(const Sentence1& s1)
         : CachedPartialTokenSortRatio(detail::to_begin(s1), detail::to_end(s1))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -380,6 +513,14 @@ template <typename InputIt1>
 CachedPartialTokenSortRatio(InputIt1 first1, InputIt1 last1)
     -> CachedPartialTokenSortRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double token_set_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                       double score_cutoff = 0);
 
 /**
  * @brief Compares the words in the strings based on unique and common words
@@ -412,27 +553,47 @@ CachedPartialTokenSortRatio(InputIt1 first1, InputIt1 last1)
 template <typename Sentence1, typename Sentence2>
 double token_set_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double token_set_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                       double score_cutoff = 0);
-
-// TODO documentation
+/**
+ * @brief Cached version of fuzz::token_set_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedTokenSetRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedTokenSetRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1), tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size()))
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedTokenSetRatio(const Sentence1& s1_)
         : CachedTokenSetRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -448,6 +609,14 @@ explicit CachedTokenSetRatio(const Sentence1& s1) -> CachedTokenSetRatio<char_ty
 template <typename InputIt1>
 CachedTokenSetRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenSetRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double partial_token_set_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                               double score_cutoff = 0);
 
 /**
  * @brief Compares the words in the strings based on unique and common words
@@ -471,27 +640,47 @@ CachedTokenSetRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenSetRatio<iter
 template <typename Sentence1, typename Sentence2>
 double partial_token_set_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double partial_token_set_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                               double score_cutoff = 0);
-
-// TODO documentation
+/**
+ * @brief Cached version of fuzz::partial_token_set_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedPartialTokenSetRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedPartialTokenSetRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1), tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size()))
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedPartialTokenSetRatio(const Sentence1& s1_)
         : CachedPartialTokenSetRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -508,6 +697,13 @@ template <typename InputIt1>
 CachedPartialTokenSetRatio(InputIt1 first1, InputIt1 last1)
     -> CachedPartialTokenSetRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
 
 /**
  * @brief Helper method that returns the maximum of fuzz::token_set_ratio and
@@ -531,11 +727,16 @@ CachedPartialTokenSetRatio(InputIt1 first1, InputIt1 last1)
 template <typename Sentence1, typename Sentence2>
 double token_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
-
+/**
+ * @brief Cached version of fuzz::token_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedTokenRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedTokenRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1),
@@ -544,15 +745,32 @@ struct CachedTokenRatio {
           cached_ratio_s1_sorted(s1_sorted)
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedTokenRatio(const Sentence1& s1_)
         : CachedTokenRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -570,6 +788,14 @@ explicit CachedTokenRatio(const Sentence1& s1) -> CachedTokenRatio<char_type<Sen
 template <typename InputIt1>
 CachedTokenRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double partial_token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                           double score_cutoff = 0);
 
 /**
  * @brief Helper method that returns the maximum of
@@ -594,12 +820,16 @@ CachedTokenRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenRatio<iter_value
 template <typename Sentence1, typename Sentence2>
 double partial_token_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double partial_token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                           double score_cutoff = 0);
-
+/**
+ * @brief Cached version of fuzz::partial_token_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedPartialTokenRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedPartialTokenRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1),
@@ -607,15 +837,32 @@ struct CachedPartialTokenRatio {
           s1_sorted(tokens_s1.join())
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedPartialTokenRatio(const Sentence1& s1_)
         : CachedPartialTokenRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -634,10 +881,14 @@ CachedPartialTokenRatio(InputIt1 first1, InputIt1 last1) -> CachedPartialTokenRa
 #endif
 
 /**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double WRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
+
+/**
  * @brief Calculates a weighted ratio based on the other ratio algorithms
- *
- * @details
- * @todo add a detailed description
  *
  * @tparam Sentence1 This is a string that can be converted to
  * basic_string_view<char_type>
@@ -657,22 +908,44 @@ CachedPartialTokenRatio(InputIt1 first1, InputIt1 last1) -> CachedPartialTokenRa
 template <typename Sentence1, typename Sentence2>
 double WRatio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double WRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
-
+/**
+ * @brief Cached version of fuzz::WRatio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedWRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
-    explicit CachedWRatio(InputIt1 first1, InputIt1 last1);
+    CachedWRatio(InputIt1 first1, InputIt1 last1);
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
-    CachedWRatio(const Sentence1& s1_) : CachedWRatio(detail::to_begin(s1_), detail::to_end(s1_))
+    explicit CachedWRatio(const Sentence1& s1_) : CachedWRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -695,10 +968,14 @@ CachedWRatio(InputIt1 first1, InputIt1 last1) -> CachedWRatio<iter_value_t<Input
 #endif
 
 /**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double QRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
+
+/**
  * @brief Calculates a quick ratio between two strings using fuzz.ratio
- *
- * @details
- * @todo add a detailed description
  *
  * @tparam Sentence1 This is a string that can be converted to
  * basic_string_view<char_type>
@@ -718,15 +995,12 @@ CachedWRatio(InputIt1 first1, InputIt1 last1) -> CachedWRatio<iter_value_t<Input
 template <typename Sentence1, typename Sentence2>
 double QRatio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double QRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
-
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
 struct MultiQRatio {
 public:
-    MultiQRatio(size_t count) : scorer(count)
+    explicit MultiQRatio(size_t count) : scorer(count)
     {}
 
     size_t result_count() const
@@ -778,20 +1052,45 @@ private:
 } /* namespace experimental */
 #endif
 
+/**
+ * @brief Cached version of fuzz::QRatio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedQRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedQRatio(InputIt1 first1, InputIt1 last1) : s1(first1, last1), cached_ratio(first1, last1)
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedQRatio(const Sentence1& s1_) : CachedQRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 

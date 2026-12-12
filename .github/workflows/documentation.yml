@@ -9,10 +9,14 @@ jobs:
   build_docs:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
     - run: sudo apt-get install -y doxygen
-    - run: doxygen ./Doxyfile
+    - run: pip install -r docs/requirements.txt
+    - run: sphinx-build -W -b html docs docs/_build/html
     - uses: peaceiris/actions-gh-pages@v3
       with:
         github_token: ${{ secrets.GITHUB_TOKEN }}
-        publish_dir: ./doxygen/html
+        publish_dir: ./docs/_build/html
