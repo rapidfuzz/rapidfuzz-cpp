@@ -901,7 +901,7 @@ template&lt;typename InputIt1, typename InputIt2&gt; </div>
 
 <p>Calculates the score of the best local alignment of two sequences according to Smith and Waterman. </p>
 <p>A local alignment aligns a part of each sequence, so both of them can start and end with characters that are not aligned. The algorithm is described by <b>[smith_waterman_1981]</b>. Gaps have a cost that is linear in their length. The time complexity is <span class="tt">O(N * M)</span> and the memory usage is <span class="tt">O(N)</span>.</p>
-<p>The distance and the normalized functions use the score of an alignment that matches all of the shorter sequence as maximum, which is <span class="tt">weights.match * min(len1, len2)</span>. So a sequence that is part of the other one has a normalized similarity of 1.0. When exactly one of the sequences is empty the maximum is <span class="tt">weights.match</span>, so their normalized similarity is 0.0.</p>
+<p>The distance and the normalized functions use the score of an alignment that matches all of the shorter sequence as maximum, which is <span class="tt">weights.match * min(len1, len2)</span>. So a sequence that is part of the other one has a normalized similarity of 1.0. When exactly one of the sequences is empty, the maximum and the distance are 0, while the normalized similarity is 0.0 and the normalized distance 1.0.</p>
 <dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">InputIt1</td><td>iterator of the first sequence </td></tr>
