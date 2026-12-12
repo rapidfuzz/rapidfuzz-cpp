@@ -1316,12 +1316,11 @@ void levenshtein_align(Editops& editops, const Range<InputIt1>& s1, const Range<
     }
 }
 
-template <typename InputIt1, typename InputIt2>
-LevenshteinResult<false, true> levenshtein_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
-                                               size_t max, size_t stop_row)
+template <typename InputIt2>
+LevenshteinResult<false, true> levenshtein_row(const BlockPatternMatchVector& PM, size_t len1,
+                                               const Range<InputIt2>& s2, size_t max, size_t stop_row)
 {
-    return levenshtein_hyrroe2003_block<false, true>(BlockPatternMatchVector(s1), s1.size(), s2, max,
-                                                     stop_row);
+    return levenshtein_hyrroe2003_block<false, true>(PM, len1, s2, max, stop_row);
 }
 
 template <typename InputIt1, typename InputIt2>
@@ -1366,6 +1365,10 @@ struct HirschbergPos {
     size_t s2_mid;
 };
 
+/**
+ * @param max initial upper bound for the distance. When the distance is larger, the bound is doubled until
+ * it is large enough, so max only affects the runtime and not the result.
+ */
 template <typename InputIt1, typename InputIt2>
 HirschbergPos find_hirschberg_pos(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
                                   size_t max = std::numeric_limits<size_t>::max())
@@ -1373,25 +1376,45 @@ HirschbergPos find_hirschberg_pos(const Range<InputIt1>& s1, const Range<InputIt
     assert(s1.size() > 1);
     assert(s2.size() > 1);
 
-    HirschbergPos hpos = {};
     size_t left_size = s2.size() / 2;
     size_t right_size = s2.size() - left_size;
-    hpos.s2_mid = left_size;
     size_t s1_len = s1.size();
-    size_t best_score = std::numeric_limits<size_t>::max();
-    size_t right_first_pos = 0;
-    size_t right_last_pos = 0;
+
+    /* the pattern match vectors do not depend on max, so they are reused when max needs to be increased */
+    BlockPatternMatchVector PM_left(s1);
+    BlockPatternMatchVector PM_right(s1.reversed());
+    auto s2_rev = s2.reversed();
+
     // todo: we could avoid this allocation by counting up the right score twice
     // not sure whats faster though
     std::vector<size_t> right_scores;
-    {
-        auto right_row = levenshtein_row(s1.reversed(), s2.reversed(), max, right_size - 1);
-        if (right_row.dist > max) return find_hirschberg_pos(s1, s2, max * 2);
 
-        right_first_pos = right_row.first_block * 64;
-        right_last_pos = std::min(s1_len, right_row.last_block * 64 + 64);
+    /* upper bound of the distance, so there is no need for a larger band */
+    size_t upper_bound = std::max(s1_len, s2.size());
 
-        right_scores.resize(right_last_pos - right_first_pos + 1, 0);
+    while (true) {
+        max = std::min(max, upper_bound);
+
+        HirschbergPos hpos = {};
+        hpos.s2_mid = left_size;
+        size_t best_score = std::numeric_limits<size_t>::max();
+
+        auto right_row = levenshtein_row(PM_right, s1_len, s2_rev, max, right_size - 1);
+        if (right_row.dist > max) {
+            max *= 2;
+            continue;
+        }
+
+        auto left_row = levenshtein_row(PM_left, s1_len, s2, max, left_size - 1);
+        if (left_row.dist > max) {
+            max *= 2;
+            continue;
+        }
+
+        size_t right_first_pos = right_row.first_block * 64;
+        size_t right_last_pos = std::min(s1_len, right_row.last_block * 64 + 64);
+
+        right_scores.assign(right_last_pos - right_first_pos + 1, 0);
         assume(right_scores.size() != 0);
         assume(right_scores.data() != nullptr);
         right_scores[0] = right_row.prev_score;
@@ -1405,59 +1428,61 @@ HirschbergPos find_hirschberg_pos(const Range<InputIt1>& s1, const Range<InputIt
             right_scores[i - right_first_pos + 1] -= bool(right_row.vecs[col_word].VN & col_mask);
             right_scores[i - right_first_pos + 1] += bool(right_row.vecs[col_word].VP & col_mask);
         }
-    }
 
-    auto left_row = levenshtein_row(s1, s2, max, left_size - 1);
-    if (left_row.dist > max) return find_hirschberg_pos(s1, s2, max * 2);
+        auto left_first_pos = left_row.first_block * 64;
+        auto left_last_pos = std::min(s1_len, left_row.last_block * 64 + 64);
 
-    auto left_first_pos = left_row.first_block * 64;
-    auto left_last_pos = std::min(s1_len, left_row.last_block * 64 + 64);
-
-    size_t left_score = left_row.prev_score;
-    // take boundary into account
-    if (s1_len >= left_first_pos + right_first_pos) {
-        size_t right_index = s1_len - left_first_pos - right_first_pos;
-        if (right_index < right_scores.size()) {
-            best_score = right_scores[right_index] + left_score;
-            hpos.left_score = left_score;
-            hpos.right_score = right_scores[right_index];
-            hpos.s1_mid = left_first_pos;
+        size_t left_score = left_row.prev_score;
+        // take boundary into account
+        if (s1_len >= left_first_pos + right_first_pos) {
+            size_t right_index = s1_len - left_first_pos - right_first_pos;
+            if (right_index < right_scores.size()) {
+                best_score = right_scores[right_index] + left_score;
+                hpos.left_score = left_score;
+                hpos.right_score = right_scores[right_index];
+                hpos.s1_mid = left_first_pos;
+            }
         }
-    }
 
-    for (size_t i = left_first_pos; i < left_last_pos; ++i) {
-        size_t col_pos = i % 64;
-        size_t col_word = i / 64;
-        uint64_t col_mask = UINT64_C(1) << col_pos;
+        for (size_t i = left_first_pos; i < left_last_pos; ++i) {
+            size_t col_pos = i % 64;
+            size_t col_word = i / 64;
+            uint64_t col_mask = UINT64_C(1) << col_pos;
 
-        left_score -= bool(left_row.vecs[col_word].VN & col_mask);
-        left_score += bool(left_row.vecs[col_word].VP & col_mask);
+            left_score -= bool(left_row.vecs[col_word].VN & col_mask);
+            left_score += bool(left_row.vecs[col_word].VP & col_mask);
 
-        if (s1_len < i + 1 + right_first_pos) continue;
+            if (s1_len < i + 1 + right_first_pos) continue;
 
-        size_t right_index = s1_len - i - 1 - right_first_pos;
-        if (right_index >= right_scores.size()) continue;
+            size_t right_index = s1_len - i - 1 - right_first_pos;
+            if (right_index >= right_scores.size()) continue;
 
-        if (right_scores[right_index] + left_score < best_score) {
-            best_score = right_scores[right_index] + left_score;
-            hpos.left_score = left_score;
-            hpos.right_score = right_scores[right_index];
-            hpos.s1_mid = i + 1;
+            if (right_scores[right_index] + left_score < best_score) {
+                best_score = right_scores[right_index] + left_score;
+                hpos.left_score = left_score;
+                hpos.right_score = right_scores[right_index];
+                hpos.s1_mid = i + 1;
+            }
         }
-    }
 
-    if (hpos.left_score + hpos.right_score > max)
-        return find_hirschberg_pos(s1, s2, max * 2);
-    else {
-        assert(levenshtein_distance(s1, s2) == hpos.left_score + hpos.right_score);
+        if (best_score > max) {
+            max *= 2;
+            continue;
+        }
+
+        assert(levenshtein_distance(s1, s2) == best_score);
         return hpos;
     }
 }
 
+/**
+ * @param max upper bound for the distance. When it is smaller than the distance, it is increased
+ * until it is large enough, so it only affects the runtime. Below the top level it is exact.
+ */
 template <typename InputIt1, typename InputIt2>
 void levenshtein_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<InputIt2> s2,
                                   size_t src_pos = 0, size_t dest_pos = 0, size_t editop_pos = 0,
-                                  size_t max = std::numeric_limits<size_t>::max())
+                                  size_t max = std::numeric_limits<size_t>::max(), bool max_is_guess = false)
 {
     /* prefix and suffix are no-ops, which do not need to be added to the editops */
     StringAffix affix = remove_common_affix(s1, s2);
@@ -1468,7 +1493,10 @@ void levenshtein_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<In
     size_t full_band = std::min(s1.size(), 2 * max + 1);
 
     size_t matrix_size = 2 * full_band * s2.size() / 8;
-    if (matrix_size < 1024 * 1024 || s1.size() < 65 || s2.size() < 10) {
+    /* While max is only a guess a failed attempt to record the matrix is expensive, since the matrix is
+     * allocated up front. Hirschbergs algorithm is able to find the real distance cheaply by increasing
+     * max */
+    if (!max_is_guess && (matrix_size < 1024 * 1024 || s1.size() < 65 || s2.size() < 10)) {
         levenshtein_align(editops, s1, s2, max, src_pos, dest_pos, editop_pos);
     }
     /* Hirschbergs algorithm */
@@ -1477,8 +1505,8 @@ void levenshtein_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<In
 
         if (editops.size() == 0) editops.resize(hpos.left_score + hpos.right_score);
 
-        levenshtein_align_hirschberg(editops, s1.subseq(0, hpos.s1_mid), s2.subseq(0, hpos.s2_mid), src_pos,
-                                     dest_pos, editop_pos, hpos.left_score);
+        levenshtein_align_hirschberg(editops, s1.subseq(0, hpos.s1_mid), s2.subseq(0, hpos.s2_mid),
+                                     src_pos, dest_pos, editop_pos, hpos.left_score);
         levenshtein_align_hirschberg(editops, s1.subseq(hpos.s1_mid), s2.subseq(hpos.s2_mid),
                                      src_pos + hpos.s1_mid, dest_pos + hpos.s2_mid,
                                      editop_pos + hpos.left_score, hpos.right_score);
@@ -1511,18 +1539,29 @@ Editops levenshtein_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2
     Editops editops;
     if (score_hint < 31) score_hint = 31;
 
-    size_t score_cutoff = std::max(s1.size(), s2.size());
-    /* score_hint currently leads to calculating the levenshtein distance twice
-     * 1) to find the real distance
-     * 2) to find the alignment
-     * this is only worth it when at least 50% of the runtime could be saved
-     * todo: maybe there is a way to join these two calculations in the future
-     * so it is worth it in more cases
-     */
-    if (std::numeric_limits<size_t>::max() / 2 > score_hint && 2 * score_hint < score_cutoff)
-        score_cutoff = Levenshtein::distance(s1, s2, {1, 1, 1}, score_cutoff, score_hint);
+    size_t max = std::max(s1.size(), s2.size());
+    /* A useful score_hint is only used as a guess for the band, which Hirschbergs algorithm grows when it
+     * is too small. A hint close to the maximum is ignored, since it saves too little runtime. For short
+     * strings the full matrix is faster than searching for the band, so the hint must be much smaller
+     * (and is ignored below full_matrix_len). Below pre_pass_len calculating the distance first is faster
+     * than guessing. The constants are based on benchmarks. */
+    static constexpr size_t full_matrix_len = 256;
+    static constexpr size_t short_len = 1000;
+    static constexpr size_t pre_pass_len = 750;
+    size_t hint_ratio = max < short_len ? 8 : 2;
+    bool max_is_guess = false;
+    if (max >= full_matrix_len && score_hint <= (max - 1) / hint_ratio) {
+        if (max < pre_pass_len) {
+            /* the real distance is cheap to find for short strings, so there is no need to guess it */
+            max = Levenshtein::distance(s1, s2, {1, 1, 1}, max, score_hint);
+        }
+        else {
+            max = score_hint;
+            max_is_guess = true;
+        }
+    }
 
-    levenshtein_align_hirschberg(editops, s1, s2, 0, 0, 0, score_cutoff);
+    levenshtein_align_hirschberg(editops, s1, s2, 0, 0, 0, max, max_is_guess);
 
     editops.set_src_len(s1.size());
     editops.set_dest_len(s2.size());
