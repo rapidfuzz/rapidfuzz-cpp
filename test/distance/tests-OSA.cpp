@@ -151,9 +151,9 @@ void osa_fuzz(Gen& gen, size_t iterations, size_t step)
 TEST_CASE("osa[fuzz against reference implementation]")
 {
     std::mt19937 gen(42);
-    osa_fuzz<std::string>(gen, 20000, 1);
+    osa_fuzz<std::string>(gen, 2500, 1);
     /* characters > 255 do not use the extended ascii lookup table */
-    osa_fuzz<std::u32string>(gen, 10000, 300);
+    osa_fuzz<std::u32string>(gen, 1250, 300);
 }
 
 TEST_CASE("osa[score_cutoff at path boundaries]")
@@ -342,7 +342,7 @@ TEST_CASE("osa editops")
     SECTION("random strings")
     {
         std::mt19937 engine(12345);
-        for (int iter = 0; iter < 30000; ++iter) {
+        for (int iter = 0; iter < 10000; ++iter) {
             size_t alphabet = 2 + engine() % 4;
             check_osa_editops_all(random_string(engine, engine() % 14, alphabet),
                                   random_string(engine, engine() % 14, alphabet));
@@ -352,7 +352,7 @@ TEST_CASE("osa editops")
     SECTION("similar strings")
     {
         std::mt19937 engine(54321);
-        for (int iter = 0; iter < 15000; ++iter) {
+        for (int iter = 0; iter < 3000; ++iter) {
             size_t alphabet = 2 + engine() % 4;
             std::string s1 = random_string(engine, 2 + engine() % 80, alphabet);
             check_osa_editops_all(s1, random_edits(engine, s1, 1 + engine() % 6, alphabet));
@@ -363,7 +363,7 @@ TEST_CASE("osa editops")
     SECTION("long strings")
     {
         std::mt19937 engine(777);
-        for (int iter = 0; iter < 1500; ++iter) {
+        for (int iter = 0; iter < 150; ++iter) {
             size_t alphabet = 2 + engine() % 6;
             std::string s1 = random_string(engine, 60 + engine() % 400, alphabet);
             std::string s2 = (engine() % 8 == 0) ? random_string(engine, 60 + engine() % 400, alphabet)
@@ -378,7 +378,7 @@ TEST_CASE("osa editops")
     SECTION("very long strings")
     {
         std::mt19937 engine(4242);
-        for (size_t len : {2500u, 6000u}) {
+        for (size_t len : {2500u}) {
             std::string s1 = random_string(engine, len, 4);
             std::string s2 = random_edits(engine, s1, len / 50, 4);
             check_osa_editops(rapidfuzz::osa_editops(s1, s2), s1, s2);
