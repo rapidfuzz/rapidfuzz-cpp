@@ -127,6 +127,12 @@ Functions</h2></td></tr>
 <tr class="memitem:ga5b86526b97801cedb3945cfe7beb3f12" id="r_ga5b86526b97801cedb3945cfe7beb3f12"><td class="memTemplParams" colspan="2">template&lt;typename InputIt1, typename InputIt2&gt; </td></tr>
 <tr class="memitem:ga5b86526b97801cedb3945cfe7beb3f12 template"><td class="memItemLeft" align="right" valign="top">Editops&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga5b86526b97801cedb3945cfe7beb3f12">rapidfuzz::osa_editops</a> (InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, size_t score_hint=std::numeric_limits&lt; size_t &gt;::max())</td></tr>
 <tr class="memdesc:ga5b86526b97801cedb3945cfe7beb3f12"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calculates the edit operations required to turn s1 into s2 with the minimal number of insertions, deletions, substitutions and transpositions of adjacent characters, where no substring is edited more than once (optimal string alignment).  <br /></td></tr>
+<tr class="memitem:ga1e3074c1b6c6ccad4d2861a767d6f8c0" id="r_ga1e3074c1b6c6ccad4d2861a767d6f8c0"><td class="memTemplParams" colspan="2">template&lt;typename InputIt1, typename InputIt2&gt; </td></tr>
+<tr class="memitem:ga1e3074c1b6c6ccad4d2861a767d6f8c0 template"><td class="memItemLeft" align="right" valign="top">size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ga1e3074c1b6c6ccad4d2861a767d6f8c0">rapidfuzz::smith_waterman_similarity</a> (InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, <a class="el" href="structrapidfuzz_1_1SmithWatermanWeightTable.html">SmithWatermanWeightTable</a> weights={1, -1, -1}, size_t score_cutoff=0)</td></tr>
+<tr class="memdesc:ga1e3074c1b6c6ccad4d2861a767d6f8c0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calculates the score of the best local alignment of two sequences according to Smith and Waterman.  <br /></td></tr>
+<tr class="memitem:gab664bf3ddcdb5a8f9480d58f8ab65844" id="r_gab664bf3ddcdb5a8f9480d58f8ab65844"><td class="memTemplParams" colspan="2">template&lt;typename InputIt1, typename InputIt2&gt; </td></tr>
+<tr class="memitem:gab664bf3ddcdb5a8f9480d58f8ab65844 template"><td class="memItemLeft" align="right" valign="top">ScoreAlignment&lt; size_t &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#gab664bf3ddcdb5a8f9480d58f8ab65844">rapidfuzz::smith_waterman_alignment</a> (InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, <a class="el" href="structrapidfuzz_1_1SmithWatermanWeightTable.html">SmithWatermanWeightTable</a> weights={1, -1, -1}, size_t score_cutoff=0)</td></tr>
+<tr class="memdesc:gab664bf3ddcdb5a8f9480d58f8ab65844"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calculates the best local alignment of two sequences as its score and the part of each sequence that it covers.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <p>String distance and similarity measurements. </p>
@@ -779,6 +785,142 @@ template&lt;typename InputIt1, typename InputIt2&gt; </div>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Normalized hamming distance between s1 and s2 as a float between 0 and 1.0 </dd></dl>
+
+</div>
+</div>
+<a id="gab664bf3ddcdb5a8f9480d58f8ab65844" name="gab664bf3ddcdb5a8f9480d58f8ab65844"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#gab664bf3ddcdb5a8f9480d58f8ab65844">&#9670;&#160;</a></span>smith_waterman_alignment()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename InputIt1, typename InputIt2&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">ScoreAlignment&lt; size_t &gt; rapidfuzz::smith_waterman_alignment </td>
+          <td>(</td>
+          <td class="paramtype">InputIt1</td>          <td class="paramname"><span class="paramname"><em>first1</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt1</td>          <td class="paramname"><span class="paramname"><em>last1</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt2</td>          <td class="paramname"><span class="paramname"><em>first2</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt2</td>          <td class="paramname"><span class="paramname"><em>last2</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structrapidfuzz_1_1SmithWatermanWeightTable.html">SmithWatermanWeightTable</a></td>          <td class="paramname"><span class="paramname"><em>weights</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{1,&#160;-1,&#160;-1}</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>score_cutoff</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p><code>#include &lt;SmithWaterman.hpp&gt;</code></p>
+
+<p>Calculates the best local alignment of two sequences as its score and the part of each sequence that it covers. </p>
+<p>The score is the similarity. When no characters match, it is 0 and both parts are empty.</p>
+<p>When multiple alignments have the best score, the one that ends first in the second sequence and then in the first sequence is returned. It starts where a traceback from this end to the first cell with a score of 0 would stop, when that prefers aligning two characters over skipping one of the first sequence over skipping one of the second sequence. This depends on the order of the sequences, so swapping them does not always swap the two parts of the result.</p>
+<dl class="tparams"><dt>Template Parameters</dt><dd>
+  <table class="tparams">
+    <tr><td class="paramname">InputIt1</td><td>iterator of the first sequence </td></tr>
+    <tr><td class="paramname">InputIt2</td><td>iterator of the second sequence</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">first1</td><td>start of the first sequence </td></tr>
+    <tr><td class="paramname">last1</td><td>end of the first sequence </td></tr>
+    <tr><td class="paramname">first2</td><td>start of the second sequence </td></tr>
+    <tr><td class="paramname">last2</td><td>end of the second sequence </td></tr>
+    <tr><td class="paramname">weights</td><td>The scores in the form (match, mismatch, gap). Default is {1, -1, -1}. match has to be positive, while mismatch and gap can't be. Otherwise std::invalid_argument is thrown. </td></tr>
+    <tr><td class="paramname">score_cutoff</td><td>Optional argument for a score threshold. For a score &lt; score_cutoff an empty alignment with a score of 0 is returned instead. Default is 0, which deactivates this behaviour.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>the score, the part of the first sequence as src_start and src_end and the part of the second sequence as dest_start and dest_end </dd></dl>
+
+</div>
+</div>
+<a id="ga1e3074c1b6c6ccad4d2861a767d6f8c0" name="ga1e3074c1b6c6ccad4d2861a767d6f8c0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ga1e3074c1b6c6ccad4d2861a767d6f8c0">&#9670;&#160;</a></span>smith_waterman_similarity()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename InputIt1, typename InputIt2&gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">size_t rapidfuzz::smith_waterman_similarity </td>
+          <td>(</td>
+          <td class="paramtype">InputIt1</td>          <td class="paramname"><span class="paramname"><em>first1</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt1</td>          <td class="paramname"><span class="paramname"><em>last1</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt2</td>          <td class="paramname"><span class="paramname"><em>first2</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">InputIt2</td>          <td class="paramname"><span class="paramname"><em>last2</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structrapidfuzz_1_1SmithWatermanWeightTable.html">SmithWatermanWeightTable</a></td>          <td class="paramname"><span class="paramname"><em>weights</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{1,&#160;-1,&#160;-1}</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>score_cutoff</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0</span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p><code>#include &lt;SmithWaterman.hpp&gt;</code></p>
+
+<p>Calculates the score of the best local alignment of two sequences according to Smith and Waterman. </p>
+<p>A local alignment aligns a part of each sequence, so both of them can start and end with characters that are not aligned. The algorithm is described by <b>[smith_waterman_1981]</b>. Gaps have a cost that is linear in their length. The time complexity is <span class="tt">O(N * M)</span> and the memory usage is <span class="tt">O(N)</span>.</p>
+<p>The distance and the normalized functions use the score of an alignment that matches all of the shorter sequence as maximum, which is <span class="tt">weights.match * min(len1, len2)</span>. So a sequence that is part of the other one has a normalized similarity of 1.0. When exactly one of the sequences is empty the maximum is <span class="tt">weights.match</span>, so their normalized similarity is 0.0.</p>
+<dl class="tparams"><dt>Template Parameters</dt><dd>
+  <table class="tparams">
+    <tr><td class="paramname">InputIt1</td><td>iterator of the first sequence </td></tr>
+    <tr><td class="paramname">InputIt2</td><td>iterator of the second sequence</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">first1</td><td>start of the first sequence </td></tr>
+    <tr><td class="paramname">last1</td><td>end of the first sequence </td></tr>
+    <tr><td class="paramname">first2</td><td>start of the second sequence </td></tr>
+    <tr><td class="paramname">last2</td><td>end of the second sequence </td></tr>
+    <tr><td class="paramname">weights</td><td>The scores in the form (match, mismatch, gap). Default is {1, -1, -1}, so the similarity is the number of matches minus the number of mismatches and skipped characters. match has to be positive, while mismatch and gap can't be. Otherwise std::invalid_argument is thrown. </td></tr>
+    <tr><td class="paramname">score_cutoff</td><td>Optional argument for a score threshold. For a similarity &lt; score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>score of the best local alignment of the two sequences </dd></dl>
 
 </div>
 </div>

@@ -1,6 +1,5 @@
 var searchData=
 [
-  ['token_5fratio_0',['token_ratio',['../group__Fuzz.html#ga6c3d4f9ebf3a92334b97e0fb3a204cf7',1,'rapidfuzz::fuzz']]],
-  ['token_5fset_5fratio_1',['token_set_ratio',['../group__Fuzz.html#ga806f12bbb364f60488cb20fd6011bed1',1,'rapidfuzz::fuzz']]],
-  ['token_5fsort_5fratio_2',['token_sort_ratio',['../group__Fuzz.html#gad11b4e6223b7e258ac1df2549a476fdd',1,'rapidfuzz::fuzz']]]
+  ['smith_5fwaterman_5falignment_0',['smith_waterman_alignment',['../group__Distance.html#gab664bf3ddcdb5a8f9480d58f8ab65844',1,'rapidfuzz']]],
+  ['smith_5fwaterman_5fsimilarity_1',['smith_waterman_similarity',['../group__Distance.html#ga1e3074c1b6c6ccad4d2861a767d6f8c0',1,'rapidfuzz']]]
 ];
