@@ -2,8 +2,6 @@
 /* Copyright © 2020 Max Bachmann */
 
 #pragma once
-#include "rapidfuzz/details/types.hpp"
-
 #include <iterator>
 #include <utility>
 

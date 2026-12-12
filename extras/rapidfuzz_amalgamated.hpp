@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-12 22:54:49.292175
+//  Generated: 2026-12-12 23:22:52.650418
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -429,6 +429,393 @@ private:
 #    endif
 #endif
 
+#include <iterator>
+#include <utility>
+
+namespace rapidfuzz {
+
+namespace detail {
+template <typename T>
+auto inner_type(T const*) -> T;
+
+template <typename T>
+auto inner_type(T const&) -> typename T::value_type;
+} // namespace detail
+
+template <typename T>
+using char_type = decltype(detail::inner_type(std::declval<T const&>()));
+
+/* backport of std::iter_value_t from C++20
+ * This does not cover the complete functionality, but should be enough for
+ * the use cases in this library
+ */
+template <typename T>
+using iter_value_t = typename std::iterator_traits<T>::value_type;
+
+// taken from
+// https://stackoverflow.com/questions/16893992/check-if-type-can-be-explicitly-converted
+template <typename From, typename To>
+struct is_explicitly_convertible {
+    template <typename T>
+    static void f(T);
+
+    template <typename F, typename T>
+    static constexpr auto test(int /*unused*/) -> decltype(f(static_cast<T>(std::declval<F>())), true)
+    {
+        return true;
+    }
+
+    template <typename F, typename T>
+    static constexpr auto test(...) -> bool
+    {
+        return false;
+    }
+
+    static bool const value = test<From, To>(0);
+};
+
+template <bool B, class T = void>
+using rf_enable_if_t = typename std::enable_if<B, T>::type;
+
+} // namespace rapidfuzz
+
+namespace rapidfuzz {
+namespace detail {
+
+static inline void assume(bool b)
+{
+#if defined(__clang__)
+    __builtin_assume(b);
+#elif defined(__GNUC__) || defined(__GNUG__)
+    if (!b) __builtin_unreachable();
+#elif defined(_MSC_VER)
+    __assume(b);
+#endif
+}
+
+/* backport of std::void_t from C++17 */
+template <typename...>
+struct make_void {
+    using type = void;
+};
+
+template <typename T>
+using remove_cvref_t = typename std::remove_cv<typename std::remove_reference<T>::type>::type;
+
+/*
+ * Containers with contiguous storage (std::string, std::vector, std::array, std::string_view, ...) are
+ * converted to pointers, since algorithms can compare multiple characters at once for pointers.
+ *
+ * This is detected through function overload SFINAE (instead of class template partial specialization),
+ * since clang does not treat access errors (e.g. the protected, deleted std::vector<bool>::data) as
+ * substitution failures in the latter.
+ */
+template <typename T>
+auto has_contiguous_data_test(int) -> std::integral_constant<
+    bool,
+    std::is_pointer<decltype(std::declval<T&>().data())>::value &&
+        std::is_same<remove_cvref_t<typename std::remove_pointer<decltype(std::declval<T&>().data())>::type>,
+                     remove_cvref_t<typename T::value_type>>::value>;
+
+template <typename T>
+auto has_contiguous_data_test(long) -> std::false_type;
+
+template <typename T>
+struct has_contiguous_data : decltype(has_contiguous_data_test<T>(0)) {};
+
+namespace to_begin_detail {
+using std::begin;
+
+template <typename CharT>
+CharT* to_begin(CharT* s)
+{
+    return s;
+}
+
+template <typename T>
+auto to_begin(T& x) -> rapidfuzz::rf_enable_if_t<has_contiguous_data<T>::value, decltype(x.data())>
+{
+    return x.data();
+}
+
+template <typename T>
+auto to_begin(T& x) -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value, decltype(begin(x))>
+{
+    return begin(x);
+}
+} // namespace to_begin_detail
+
+using to_begin_detail::to_begin;
+
+namespace to_end_detail {
+using std::end;
+
+template <typename CharT>
+CharT* to_end(CharT* s)
+{
+    assume(s != nullptr);
+    while (*s != 0)
+        ++s;
+
+    return s;
+}
+
+template <typename T>
+auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<has_contiguous_data<T>::value, decltype(x.data())>
+{
+    return x.data() + static_cast<ptrdiff_t>(x.size());
+}
+
+template <typename T>
+auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value, decltype(end(x))>
+{
+    return end(x);
+}
+} // namespace to_end_detail
+
+using to_end_detail::to_end;
+
+/*
+ * Ranges are read-only, so `T*` and `const T*` behave identically. To make
+ * sure the algorithms are only instantiated once for both (e.g. for the
+ * cached scorers, which hold their string in a `const` member, and for the
+ * uncached functions called with `T*`), a Range over a raw pointer always
+ * uses `const T*` (enforced by a static_assert in Range). Use MutableRange
+ * for output buffers.
+ */
+template <typename Iter>
+struct canonical_iterator {
+    using type = Iter;
+};
+
+template <typename T>
+struct canonical_iterator<T*> {
+    using type = const T*;
+};
+
+template <typename Iter>
+using canonical_iterator_t = typename canonical_iterator<Iter>::type;
+
+template <typename Iter>
+class Range {
+    static_assert(std::is_same<Iter, canonical_iterator_t<Iter>>::value,
+                  "Range over a raw pointer has to use a pointer to const (use MutableRange for output "
+                  "buffers). This avoids instantiating every algorithm twice for T* and const T*");
+
+    Iter _first;
+    Iter _last;
+    size_t _size;
+
+public:
+    using value_type = typename std::iterator_traits<Iter>::value_type;
+    using iterator = Iter;
+    using reverse_iterator = std::reverse_iterator<iterator>;
+
+    Range(Iter first, Iter last) : _first(first), _last(last)
+    {
+        assert(std::distance(_first, _last) >= 0);
+        _size = static_cast<size_t>(std::distance(_first, _last));
+    }
+
+    Range(Iter first, Iter last, size_t size) : _first(first), _last(last), _size(size)
+    {}
+
+    template <typename T>
+    Range(T& x) : Range(to_begin(x), to_end(x))
+    {}
+
+    iterator begin() const noexcept
+    {
+        return _first;
+    }
+    iterator end() const noexcept
+    {
+        return _last;
+    }
+
+    reverse_iterator rbegin() const noexcept
+    {
+        return reverse_iterator(end());
+    }
+    reverse_iterator rend() const noexcept
+    {
+        return reverse_iterator(begin());
+    }
+
+    size_t size() const
+    {
+        return _size;
+    }
+
+    bool empty() const
+    {
+        return size() == 0;
+    }
+    explicit operator bool() const
+    {
+        return !empty();
+    }
+
+    template <typename... Dummy, typename IterCopy = Iter,
+              typename = rapidfuzz::rf_enable_if_t<
+                  std::is_base_of<std::random_access_iterator_tag,
+                                  typename std::iterator_traits<IterCopy>::iterator_category>::value>>
+    auto operator[](size_t n) const -> decltype(*_first)
+    {
+        return _first[static_cast<ptrdiff_t>(n)];
+    }
+
+    void remove_prefix(size_t n)
+    {
+        std::advance(_first, static_cast<ptrdiff_t>(n));
+        _size -= n;
+    }
+
+    void remove_suffix(size_t n)
+    {
+        std::advance(_last, -static_cast<ptrdiff_t>(n));
+        _size -= n;
+    }
+
+    Range subseq(size_t pos = 0, size_t count = std::numeric_limits<size_t>::max())
+    {
+        if (pos > size()) throw std::out_of_range("Index out of range in Range::substr");
+
+        Range res = *this;
+        res.remove_prefix(pos);
+        if (count < res.size()) res.remove_suffix(res.size() - count);
+
+        return res;
+    }
+
+    const value_type& front() const
+    {
+        return *_first;
+    }
+
+    const value_type& back() const
+    {
+        return *(_last - 1);
+    }
+
+    Range<reverse_iterator> reversed() const
+    {
+        return {rbegin(), rend(), _size};
+    }
+
+    friend std::ostream& operator<<(std::ostream& os, const Range& seq)
+    {
+        os << "[";
+        for (auto x : seq)
+            os << static_cast<uint64_t>(x) << ", ";
+        os << "]";
+        return os;
+    }
+};
+
+#ifdef RAPIDFUZZ_DEDUCTION_GUIDES
+template <typename T>
+Range(T*, T*) -> Range<const T*>;
+
+template <typename T>
+Range(T&) -> Range<canonical_iterator_t<decltype(to_begin(std::declval<T&>()))>>;
+#endif
+
+template <typename T>
+class MutableRange {
+    T* _first;
+    size_t _size;
+
+public:
+    MutableRange(T* first, size_t size) : _first(first), _size(size)
+    {}
+
+    T* begin() const noexcept
+    {
+        return _first;
+    }
+    T* end() const noexcept
+    {
+        return _first + _size;
+    }
+    size_t size() const noexcept
+    {
+        return _size;
+    }
+    T& operator[](size_t n) const
+    {
+        return _first[n];
+    }
+};
+
+template <typename Iter>
+auto make_range(Iter first, Iter last) -> Range<canonical_iterator_t<Iter>>
+{
+    return Range<canonical_iterator_t<Iter>>(first, last);
+}
+
+#if defined(__cpp_lib_concepts) && defined(__cpp_concepts)
+/* iterators into contiguous storage (e.g. of std::vector or std::string) are converted to pointers */
+template <std::contiguous_iterator Iter>
+    requires(!std::is_pointer_v<Iter>)
+auto make_range(Iter first, Iter last)
+{
+    auto first_ptr = std::to_address(first);
+    using Ptr = canonical_iterator_t<decltype(first_ptr)>;
+    return Range<Ptr>(first_ptr, first_ptr + (last - first));
+}
+#endif
+
+template <typename T>
+auto make_range(T& x) -> Range<canonical_iterator_t<decltype(to_begin(x))>>
+{
+    return {to_begin(x), to_end(x)};
+}
+
+template <typename InputIt1, typename InputIt2>
+inline bool operator==(const Range<InputIt1>& a, const Range<InputIt2>& b)
+{
+    if (a.size() != b.size()) return false;
+
+    return std::equal(a.begin(), a.end(), b.begin());
+}
+
+template <typename InputIt1, typename InputIt2>
+inline bool operator!=(const Range<InputIt1>& a, const Range<InputIt2>& b)
+{
+    return !(a == b);
+}
+
+template <typename InputIt1, typename InputIt2>
+inline bool operator<(const Range<InputIt1>& a, const Range<InputIt2>& b)
+{
+    return (std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end()));
+}
+
+template <typename InputIt1, typename InputIt2>
+inline bool operator>(const Range<InputIt1>& a, const Range<InputIt2>& b)
+{
+    return b < a;
+}
+
+template <typename InputIt1, typename InputIt2>
+inline bool operator<=(const Range<InputIt1>& a, const Range<InputIt2>& b)
+{
+    return !(b < a);
+}
+
+template <typename InputIt1, typename InputIt2>
+inline bool operator>=(const Range<InputIt1>& a, const Range<InputIt2>& b)
+{
+    return !(a < b);
+}
+
+template <typename InputIt>
+using RangeVec = std::vector<Range<InputIt>>;
+
+} // namespace detail
+} // namespace rapidfuzz
+
 #if ((defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) || __cplusplus >= 201703L)
 #    define RAPIDFUZZ_DEDUCTION_GUIDES
 #endif
@@ -498,37 +885,7 @@ private:
 
 namespace rapidfuzz {
 
-/** @defgroup Types Types */
 /** @defgroup EditOperations Edit operations */
-
-struct StringAffix {
-    size_t prefix_len;
-    size_t suffix_len;
-};
-
-/**
- * @brief Costs of the edit operations used by the Levenshtein distance
- * @ingroup Types
- */
-struct LevenshteinWeightTable {
-    size_t insert_cost;  /**< cost of inserting a character */
-    size_t delete_cost;  /**< cost of deleting a character */
-    size_t replace_cost; /**< cost of replacing a character by another one */
-};
-
-/**
- * @brief Scores used by the Smith-Waterman algorithm
- *
- * match has to be positive, while mismatch and gap can't be. They are 32 bit, so the score of two sequences,
- * which is calculated as int64_t, can't overflow as long as the shorter one has less than 2^32 elements.
- * It is returned as size_t, so match * min(len1, len2) has to fit into size_t as well.
- * @ingroup Types
- */
-struct SmithWatermanWeightTable {
-    int32_t match;    /**< score of two matching characters, has to be positive */
-    int32_t mismatch; /**< score of two different characters, can't be positive */
-    int32_t gap;      /**< score of a gap in one of the sequences, can't be positive */
-};
 
 /**
  * @brief Edit operation types used by the Levenshtein distance
@@ -1233,424 +1590,165 @@ inline Opcodes::Opcodes(const Editops& other)
     }
 }
 
-/**
- * @brief Score of an alignment together with the parts of both sequences that it covers
- * @ingroup Types
- */
-template <typename T>
-struct ScoreAlignment {
-    T score;           /**< resulting score of the algorithm */
-    size_t src_start;  /**< index into the source string */
-    size_t src_end;    /**< index into the source string */
-    size_t dest_start; /**< index into the destination string */
-    size_t dest_end;   /**< index into the destination string */
-
-    ScoreAlignment() : score(T()), src_start(0), src_end(0), dest_start(0), dest_end(0)
-    {}
-
-    ScoreAlignment(T score_, size_t src_start_, size_t src_end_, size_t dest_start_, size_t dest_end_)
-        : score(score_),
-          src_start(src_start_),
-          src_end(src_end_),
-          dest_start(dest_start_),
-          dest_end(dest_end_)
-    {}
-};
-
-template <typename T>
-inline bool operator==(const ScoreAlignment<T>& a, const ScoreAlignment<T>& b)
+namespace detail {
+template <typename ReturnType, typename InputIt1, typename InputIt2>
+ReturnType editops_apply_impl(const Editops& ops, InputIt1 first1, InputIt1 last1, InputIt2 first2,
+                              InputIt2 last2)
 {
-    return (a.score == b.score) && (a.src_start == b.src_start) && (a.src_end == b.src_end) &&
-           (a.dest_start == b.dest_start) && (a.dest_end == b.dest_end);
+    auto len1 = static_cast<size_t>(std::distance(first1, last1));
+    auto len2 = static_cast<size_t>(std::distance(first2, last2));
+
+    /* result is at most len1 + ops.size(): every source character is copied at most once and every
+     * Insert adds one character from the destination string */
+    ReturnType res_str;
+    res_str.resize(len1 + ops.size());
+    size_t src_pos = 0;
+    size_t dest_pos = 0;
+
+    /* A Transpose exchanges the characters at pending_src1 and pending_src2 of the source string. The
+     * character from pending_src2 is written when the Transpose is reached. The one from pending_src1 is
+     * written once the source position pending_src2 is reached, so the characters between them are
+     * handled by their own operations (or are just copied if they were removed from the editops). */
+    bool pending = false;
+    size_t pending_src1 = 0;
+    size_t pending_src2 = 0;
+
+    auto skip_source = [&]() {
+        if (pending && src_pos == pending_src2) pending = false;
+        src_pos++;
+    };
+    auto copy_source = [&]() {
+        size_t pos = (pending && src_pos == pending_src2) ? pending_src1 : src_pos;
+        res_str[dest_pos++] =
+            static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(pos)]);
+        skip_source();
+    };
+
+    for (const auto& op : ops) {
+        /* matches between last and current editop */
+        if (src_pos < op.src_pos) {
+            if (op.src_pos > len1) throw std::out_of_range("editops do not fit the source string");
+            while (src_pos < op.src_pos)
+                copy_source();
+        }
+
+        switch (op.type) {
+        case EditType::None:
+        case EditType::Replace:
+            if (op.dest_pos >= len2) throw std::out_of_range("editops do not fit the destination string");
+            res_str[dest_pos] =
+                static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(op.dest_pos)]);
+            skip_source();
+            dest_pos++;
+            break;
+        case EditType::Insert:
+            if (op.dest_pos >= len2) throw std::out_of_range("editops do not fit the destination string");
+            res_str[dest_pos] =
+                static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(op.dest_pos)]);
+            dest_pos++;
+            break;
+        case EditType::Delete: skip_source(); break;
+        case EditType::Transpose:
+            if (op.src_pos2 <= op.src_pos || op.src_pos2 >= len1)
+                throw std::out_of_range("editops do not fit the source string");
+            if (pending || src_pos != op.src_pos)
+                throw std::invalid_argument("editops are not sorted or transpositions overlap");
+
+            res_str[dest_pos++] =
+                static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(op.src_pos2)]);
+            pending = true;
+            pending_src1 = op.src_pos;
+            pending_src2 = op.src_pos2;
+            src_pos++;
+            break;
+        }
+    }
+
+    /* matches after the last editop */
+    while (src_pos < len1)
+        copy_source();
+
+    res_str.resize(dest_pos);
+    return res_str;
 }
 
-} // namespace rapidfuzz
+template <typename ReturnType, typename InputIt1, typename InputIt2>
+ReturnType opcodes_apply_impl(const Opcodes& ops, InputIt1 first1, InputIt1 last1, InputIt2 first2,
+                              InputIt2 last2)
+{
+    auto len1 = static_cast<size_t>(std::distance(first1, last1));
+    auto len2 = static_cast<size_t>(std::distance(first2, last2));
 
-#include <iterator>
-#include <utility>
+    ReturnType res_str;
+    res_str.resize(len1 + len2);
+    size_t dest_pos = 0;
 
-namespace rapidfuzz {
+    /* opcodes generated by the library never overlap, so len1 + len2 is sufficient for them. User
+     * constructed opcodes might overlap, so the buffer grows when required. */
+    auto ensure_space = [&](size_t count) {
+        if (count > res_str.size() - dest_pos) res_str.resize(std::max(res_str.size() * 2, dest_pos + count));
+    };
 
-namespace detail {
-template <typename T>
-auto inner_type(T const*) -> T;
+    for (const auto& op : ops) {
+        switch (op.type) {
+        case EditType::None:
+            if (op.src_end > len1) throw std::out_of_range("opcodes do not fit the source string");
+            if (op.src_begin < op.src_end) {
+                ensure_space(op.src_end - op.src_begin);
+                for (auto i = op.src_begin; i < op.src_end; ++i) {
+                    res_str[dest_pos++] =
+                        static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(i)]);
+                }
+            }
+            break;
+        case EditType::Replace:
+        case EditType::Insert:
+        case EditType::Transpose:
+            if (op.dest_end > len2) throw std::out_of_range("opcodes do not fit the destination string");
+            if (op.dest_begin < op.dest_end) {
+                ensure_space(op.dest_end - op.dest_begin);
+                for (auto i = op.dest_begin; i < op.dest_end; ++i) {
+                    res_str[dest_pos++] =
+                        static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(i)]);
+                }
+            }
+            break;
+        case EditType::Delete: break;
+        }
+    }
 
-template <typename T>
-auto inner_type(T const&) -> typename T::value_type;
+    res_str.resize(dest_pos);
+    return res_str;
+}
+
 } // namespace detail
 
-template <typename T>
-using char_type = decltype(detail::inner_type(std::declval<T const&>()));
-
-/* backport of std::iter_value_t from C++20
- * This does not cover the complete functionality, but should be enough for
- * the use cases in this library
- */
-template <typename T>
-using iter_value_t = typename std::iterator_traits<T>::value_type;
-
-// taken from
-// https://stackoverflow.com/questions/16893992/check-if-type-can-be-explicitly-converted
-template <typename From, typename To>
-struct is_explicitly_convertible {
-    template <typename T>
-    static void f(T);
-
-    template <typename F, typename T>
-    static constexpr auto test(int /*unused*/) -> decltype(f(static_cast<T>(std::declval<F>())), true)
-    {
-        return true;
-    }
-
-    template <typename F, typename T>
-    static constexpr auto test(...) -> bool
-    {
-        return false;
-    }
-
-    static bool const value = test<From, To>(0);
-};
-
-template <bool B, class T = void>
-using rf_enable_if_t = typename std::enable_if<B, T>::type;
-
-} // namespace rapidfuzz
-
-namespace rapidfuzz {
-namespace detail {
-
-static inline void assume(bool b)
+template <typename ReturnType, typename InputIt1, typename InputIt2>
+ReturnType Editops::apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const
 {
-#if defined(__clang__)
-    __builtin_assume(b);
-#elif defined(__GNUC__) || defined(__GNUG__)
-    if (!b) __builtin_unreachable();
-#elif defined(_MSC_VER)
-    __assume(b);
-#endif
+    return detail::editops_apply_impl<ReturnType>(*this, first1, last1, first2, last2);
 }
 
-/* backport of std::void_t from C++17 */
-template <typename...>
-struct make_void {
-    using type = void;
-};
-
-template <typename T>
-using remove_cvref_t = typename std::remove_cv<typename std::remove_reference<T>::type>::type;
-
-/*
- * Containers with contiguous storage (std::string, std::vector, std::array, std::string_view, ...) are
- * converted to pointers, since algorithms can compare multiple characters at once for pointers.
- *
- * This is detected through function overload SFINAE (instead of class template partial specialization),
- * since clang does not treat access errors (e.g. the protected, deleted std::vector<bool>::data) as
- * substitution failures in the latter.
- */
-template <typename T>
-auto has_contiguous_data_test(int) -> std::integral_constant<
-    bool,
-    std::is_pointer<decltype(std::declval<T&>().data())>::value &&
-        std::is_same<remove_cvref_t<typename std::remove_pointer<decltype(std::declval<T&>().data())>::type>,
-                     remove_cvref_t<typename T::value_type>>::value>;
-
-template <typename T>
-auto has_contiguous_data_test(long) -> std::false_type;
-
-template <typename T>
-struct has_contiguous_data : decltype(has_contiguous_data_test<T>(0)) {};
-
-namespace to_begin_detail {
-using std::begin;
-
-template <typename CharT>
-CharT* to_begin(CharT* s)
+template <typename ReturnType, typename Sentence1, typename Sentence2>
+ReturnType Editops::apply(const Sentence1& s1, const Sentence2& s2) const
 {
-    return s;
+    return detail::editops_apply_impl<ReturnType>(*this, detail::to_begin(s1), detail::to_end(s1),
+                                                  detail::to_begin(s2), detail::to_end(s2));
 }
 
-template <typename T>
-auto to_begin(T& x) -> rapidfuzz::rf_enable_if_t<has_contiguous_data<T>::value, decltype(x.data())>
+template <typename ReturnType, typename InputIt1, typename InputIt2>
+ReturnType Opcodes::apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const
 {
-    return x.data();
+    return detail::opcodes_apply_impl<ReturnType>(*this, first1, last1, first2, last2);
 }
 
-template <typename T>
-auto to_begin(T& x) -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value, decltype(begin(x))>
+template <typename ReturnType, typename Sentence1, typename Sentence2>
+ReturnType Opcodes::apply(const Sentence1& s1, const Sentence2& s2) const
 {
-    return begin(x);
-}
-} // namespace to_begin_detail
-
-using to_begin_detail::to_begin;
-
-namespace to_end_detail {
-using std::end;
-
-template <typename CharT>
-CharT* to_end(CharT* s)
-{
-    assume(s != nullptr);
-    while (*s != 0)
-        ++s;
-
-    return s;
+    return detail::opcodes_apply_impl<ReturnType>(*this, detail::to_begin(s1), detail::to_end(s1),
+                                                  detail::to_begin(s2), detail::to_end(s2));
 }
 
-template <typename T>
-auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<has_contiguous_data<T>::value, decltype(x.data())>
-{
-    return x.data() + static_cast<ptrdiff_t>(x.size());
-}
-
-template <typename T>
-auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value, decltype(end(x))>
-{
-    return end(x);
-}
-} // namespace to_end_detail
-
-using to_end_detail::to_end;
-
-/*
- * Ranges are read-only, so `T*` and `const T*` behave identically. To make
- * sure the algorithms are only instantiated once for both (e.g. for the
- * cached scorers, which hold their string in a `const` member, and for the
- * uncached functions called with `T*`), a Range over a raw pointer always
- * uses `const T*` (enforced by a static_assert in Range). Use MutableRange
- * for output buffers.
- */
-template <typename Iter>
-struct canonical_iterator {
-    using type = Iter;
-};
-
-template <typename T>
-struct canonical_iterator<T*> {
-    using type = const T*;
-};
-
-template <typename Iter>
-using canonical_iterator_t = typename canonical_iterator<Iter>::type;
-
-template <typename Iter>
-class Range {
-    static_assert(std::is_same<Iter, canonical_iterator_t<Iter>>::value,
-                  "Range over a raw pointer has to use a pointer to const (use MutableRange for output "
-                  "buffers). This avoids instantiating every algorithm twice for T* and const T*");
-
-    Iter _first;
-    Iter _last;
-    size_t _size;
-
-public:
-    using value_type = typename std::iterator_traits<Iter>::value_type;
-    using iterator = Iter;
-    using reverse_iterator = std::reverse_iterator<iterator>;
-
-    Range(Iter first, Iter last) : _first(first), _last(last)
-    {
-        assert(std::distance(_first, _last) >= 0);
-        _size = static_cast<size_t>(std::distance(_first, _last));
-    }
-
-    Range(Iter first, Iter last, size_t size) : _first(first), _last(last), _size(size)
-    {}
-
-    template <typename T>
-    Range(T& x) : Range(to_begin(x), to_end(x))
-    {}
-
-    iterator begin() const noexcept
-    {
-        return _first;
-    }
-    iterator end() const noexcept
-    {
-        return _last;
-    }
-
-    reverse_iterator rbegin() const noexcept
-    {
-        return reverse_iterator(end());
-    }
-    reverse_iterator rend() const noexcept
-    {
-        return reverse_iterator(begin());
-    }
-
-    size_t size() const
-    {
-        return _size;
-    }
-
-    bool empty() const
-    {
-        return size() == 0;
-    }
-    explicit operator bool() const
-    {
-        return !empty();
-    }
-
-    template <typename... Dummy, typename IterCopy = Iter,
-              typename = rapidfuzz::rf_enable_if_t<
-                  std::is_base_of<std::random_access_iterator_tag,
-                                  typename std::iterator_traits<IterCopy>::iterator_category>::value>>
-    auto operator[](size_t n) const -> decltype(*_first)
-    {
-        return _first[static_cast<ptrdiff_t>(n)];
-    }
-
-    void remove_prefix(size_t n)
-    {
-        std::advance(_first, static_cast<ptrdiff_t>(n));
-        _size -= n;
-    }
-
-    void remove_suffix(size_t n)
-    {
-        std::advance(_last, -static_cast<ptrdiff_t>(n));
-        _size -= n;
-    }
-
-    Range subseq(size_t pos = 0, size_t count = std::numeric_limits<size_t>::max())
-    {
-        if (pos > size()) throw std::out_of_range("Index out of range in Range::substr");
-
-        Range res = *this;
-        res.remove_prefix(pos);
-        if (count < res.size()) res.remove_suffix(res.size() - count);
-
-        return res;
-    }
-
-    const value_type& front() const
-    {
-        return *_first;
-    }
-
-    const value_type& back() const
-    {
-        return *(_last - 1);
-    }
-
-    Range<reverse_iterator> reversed() const
-    {
-        return {rbegin(), rend(), _size};
-    }
-
-    friend std::ostream& operator<<(std::ostream& os, const Range& seq)
-    {
-        os << "[";
-        for (auto x : seq)
-            os << static_cast<uint64_t>(x) << ", ";
-        os << "]";
-        return os;
-    }
-};
-
-#ifdef RAPIDFUZZ_DEDUCTION_GUIDES
-template <typename T>
-Range(T*, T*) -> Range<const T*>;
-
-template <typename T>
-Range(T&) -> Range<canonical_iterator_t<decltype(to_begin(std::declval<T&>()))>>;
-#endif
-
-template <typename T>
-class MutableRange {
-    T* _first;
-    size_t _size;
-
-public:
-    MutableRange(T* first, size_t size) : _first(first), _size(size)
-    {}
-
-    T* begin() const noexcept
-    {
-        return _first;
-    }
-    T* end() const noexcept
-    {
-        return _first + _size;
-    }
-    size_t size() const noexcept
-    {
-        return _size;
-    }
-    T& operator[](size_t n) const
-    {
-        return _first[n];
-    }
-};
-
-template <typename Iter>
-auto make_range(Iter first, Iter last) -> Range<canonical_iterator_t<Iter>>
-{
-    return Range<canonical_iterator_t<Iter>>(first, last);
-}
-
-#if defined(__cpp_lib_concepts) && defined(__cpp_concepts)
-/* iterators into contiguous storage (e.g. of std::vector or std::string) are converted to pointers */
-template <std::contiguous_iterator Iter>
-    requires(!std::is_pointer_v<Iter>)
-auto make_range(Iter first, Iter last)
-{
-    auto first_ptr = std::to_address(first);
-    using Ptr = canonical_iterator_t<decltype(first_ptr)>;
-    return Range<Ptr>(first_ptr, first_ptr + (last - first));
-}
-#endif
-
-template <typename T>
-auto make_range(T& x) -> Range<canonical_iterator_t<decltype(to_begin(x))>>
-{
-    return {to_begin(x), to_end(x)};
-}
-
-template <typename InputIt1, typename InputIt2>
-inline bool operator==(const Range<InputIt1>& a, const Range<InputIt2>& b)
-{
-    if (a.size() != b.size()) return false;
-
-    return std::equal(a.begin(), a.end(), b.begin());
-}
-
-template <typename InputIt1, typename InputIt2>
-inline bool operator!=(const Range<InputIt1>& a, const Range<InputIt2>& b)
-{
-    return !(a == b);
-}
-
-template <typename InputIt1, typename InputIt2>
-inline bool operator<(const Range<InputIt1>& a, const Range<InputIt2>& b)
-{
-    return (std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end()));
-}
-
-template <typename InputIt1, typename InputIt2>
-inline bool operator>(const Range<InputIt1>& a, const Range<InputIt2>& b)
-{
-    return b < a;
-}
-
-template <typename InputIt1, typename InputIt2>
-inline bool operator<=(const Range<InputIt1>& a, const Range<InputIt2>& b)
-{
-    return !(b < a);
-}
-
-template <typename InputIt1, typename InputIt2>
-inline bool operator>=(const Range<InputIt1>& a, const Range<InputIt2>& b)
-{
-    return !(a < b);
-}
-
-template <typename InputIt>
-using RangeVec = std::vector<Range<InputIt>>;
-
-} // namespace detail
 } // namespace rapidfuzz
 
 #include <algorithm>
@@ -2021,6 +2119,78 @@ RAPIDFUZZ_CONSTEXPR_CXX14 RAPIDFUZZ_FORCE_INLINE void unroll(F&& f)
 }
 
 } // namespace detail
+} // namespace rapidfuzz
+
+#include <algorithm>
+#include <stddef.h>
+#include <stdexcept>
+#include <stdint.h>
+#include <vector>
+
+namespace rapidfuzz {
+
+/** @defgroup Types Types */
+
+struct StringAffix {
+    size_t prefix_len;
+    size_t suffix_len;
+};
+
+/**
+ * @brief Costs of the edit operations used by the Levenshtein distance
+ * @ingroup Types
+ */
+struct LevenshteinWeightTable {
+    size_t insert_cost;  /**< cost of inserting a character */
+    size_t delete_cost;  /**< cost of deleting a character */
+    size_t replace_cost; /**< cost of replacing a character by another one */
+};
+
+/**
+ * @brief Scores used by the Smith-Waterman algorithm
+ *
+ * match has to be positive, while mismatch and gap can't be. They are 32 bit, so the score of two sequences,
+ * which is calculated as int64_t, can't overflow as long as the shorter one has less than 2^32 elements.
+ * It is returned as size_t, so match * min(len1, len2) has to fit into size_t as well.
+ * @ingroup Types
+ */
+struct SmithWatermanWeightTable {
+    int32_t match;    /**< score of two matching characters, has to be positive */
+    int32_t mismatch; /**< score of two different characters, can't be positive */
+    int32_t gap;      /**< score of a gap in one of the sequences, can't be positive */
+};
+
+/**
+ * @brief Score of an alignment together with the parts of both sequences that it covers
+ * @ingroup Types
+ */
+template <typename T>
+struct ScoreAlignment {
+    T score;           /**< resulting score of the algorithm */
+    size_t src_start;  /**< index into the source string */
+    size_t src_end;    /**< index into the source string */
+    size_t dest_start; /**< index into the destination string */
+    size_t dest_end;   /**< index into the destination string */
+
+    ScoreAlignment() : score(T()), src_start(0), src_end(0), dest_start(0), dest_end(0)
+    {}
+
+    ScoreAlignment(T score_, size_t src_start_, size_t src_end_, size_t dest_start_, size_t dest_end_)
+        : score(score_),
+          src_start(src_start_),
+          src_end(src_end_),
+          dest_start(dest_start_),
+          dest_end(dest_end_)
+    {}
+};
+
+template <typename T>
+inline bool operator==(const ScoreAlignment<T>& a, const ScoreAlignment<T>& b)
+{
+    return (a.score == b.score) && (a.src_start == b.src_start) && (a.src_end == b.src_end) &&
+           (a.dest_start == b.dest_start) && (a.dest_end == b.dest_end);
+}
+
 } // namespace rapidfuzz
 
 #include <algorithm>
@@ -14030,171 +14200,6 @@ template <typename InputIt1>
 CachedSmithWaterman(InputIt1 first1, InputIt1 last1, SmithWatermanWeightTable aWeights = {1, -1, -1})
     -> CachedSmithWaterman<iter_value_t<InputIt1>>;
 #endif
-
-} // namespace rapidfuzz
-
-#include <stdexcept>
-
-namespace rapidfuzz {
-
-namespace detail {
-template <typename ReturnType, typename InputIt1, typename InputIt2>
-ReturnType editops_apply_impl(const Editops& ops, InputIt1 first1, InputIt1 last1, InputIt2 first2,
-                              InputIt2 last2)
-{
-    auto len1 = static_cast<size_t>(std::distance(first1, last1));
-    auto len2 = static_cast<size_t>(std::distance(first2, last2));
-
-    /* result is at most len1 + ops.size(): every source character is copied at most once and every
-     * Insert adds one character from the destination string */
-    ReturnType res_str;
-    res_str.resize(len1 + ops.size());
-    size_t src_pos = 0;
-    size_t dest_pos = 0;
-
-    /* A Transpose exchanges the characters at pending_src1 and pending_src2 of the source string. The
-     * character from pending_src2 is written when the Transpose is reached. The one from pending_src1 is
-     * written once the source position pending_src2 is reached, so the characters between them are
-     * handled by their own operations (or are just copied if they were removed from the editops). */
-    bool pending = false;
-    size_t pending_src1 = 0;
-    size_t pending_src2 = 0;
-
-    auto skip_source = [&]() {
-        if (pending && src_pos == pending_src2) pending = false;
-        src_pos++;
-    };
-    auto copy_source = [&]() {
-        size_t pos = (pending && src_pos == pending_src2) ? pending_src1 : src_pos;
-        res_str[dest_pos++] =
-            static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(pos)]);
-        skip_source();
-    };
-
-    for (const auto& op : ops) {
-        /* matches between last and current editop */
-        if (src_pos < op.src_pos) {
-            if (op.src_pos > len1) throw std::out_of_range("editops do not fit the source string");
-            while (src_pos < op.src_pos)
-                copy_source();
-        }
-
-        switch (op.type) {
-        case EditType::None:
-        case EditType::Replace:
-            if (op.dest_pos >= len2) throw std::out_of_range("editops do not fit the destination string");
-            res_str[dest_pos] =
-                static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(op.dest_pos)]);
-            skip_source();
-            dest_pos++;
-            break;
-        case EditType::Insert:
-            if (op.dest_pos >= len2) throw std::out_of_range("editops do not fit the destination string");
-            res_str[dest_pos] =
-                static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(op.dest_pos)]);
-            dest_pos++;
-            break;
-        case EditType::Delete: skip_source(); break;
-        case EditType::Transpose:
-            if (op.src_pos2 <= op.src_pos || op.src_pos2 >= len1)
-                throw std::out_of_range("editops do not fit the source string");
-            if (pending || src_pos != op.src_pos)
-                throw std::invalid_argument("editops are not sorted or transpositions overlap");
-
-            res_str[dest_pos++] =
-                static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(op.src_pos2)]);
-            pending = true;
-            pending_src1 = op.src_pos;
-            pending_src2 = op.src_pos2;
-            src_pos++;
-            break;
-        }
-    }
-
-    /* matches after the last editop */
-    while (src_pos < len1)
-        copy_source();
-
-    res_str.resize(dest_pos);
-    return res_str;
-}
-
-template <typename ReturnType, typename InputIt1, typename InputIt2>
-ReturnType opcodes_apply_impl(const Opcodes& ops, InputIt1 first1, InputIt1 last1, InputIt2 first2,
-                              InputIt2 last2)
-{
-    auto len1 = static_cast<size_t>(std::distance(first1, last1));
-    auto len2 = static_cast<size_t>(std::distance(first2, last2));
-
-    ReturnType res_str;
-    res_str.resize(len1 + len2);
-    size_t dest_pos = 0;
-
-    /* opcodes generated by the library never overlap, so len1 + len2 is sufficient for them. User
-     * constructed opcodes might overlap, so the buffer grows when required. */
-    auto ensure_space = [&](size_t count) {
-        if (count > res_str.size() - dest_pos) res_str.resize(std::max(res_str.size() * 2, dest_pos + count));
-    };
-
-    for (const auto& op : ops) {
-        switch (op.type) {
-        case EditType::None:
-            if (op.src_end > len1) throw std::out_of_range("opcodes do not fit the source string");
-            if (op.src_begin < op.src_end) {
-                ensure_space(op.src_end - op.src_begin);
-                for (auto i = op.src_begin; i < op.src_end; ++i) {
-                    res_str[dest_pos++] =
-                        static_cast<typename ReturnType::value_type>(first1[static_cast<ptrdiff_t>(i)]);
-                }
-            }
-            break;
-        case EditType::Replace:
-        case EditType::Insert:
-        case EditType::Transpose:
-            if (op.dest_end > len2) throw std::out_of_range("opcodes do not fit the destination string");
-            if (op.dest_begin < op.dest_end) {
-                ensure_space(op.dest_end - op.dest_begin);
-                for (auto i = op.dest_begin; i < op.dest_end; ++i) {
-                    res_str[dest_pos++] =
-                        static_cast<typename ReturnType::value_type>(first2[static_cast<ptrdiff_t>(i)]);
-                }
-            }
-            break;
-        case EditType::Delete: break;
-        }
-    }
-
-    res_str.resize(dest_pos);
-    return res_str;
-}
-
-} // namespace detail
-
-template <typename ReturnType, typename InputIt1, typename InputIt2>
-ReturnType Editops::apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const
-{
-    return detail::editops_apply_impl<ReturnType>(*this, first1, last1, first2, last2);
-}
-
-template <typename ReturnType, typename Sentence1, typename Sentence2>
-ReturnType Editops::apply(const Sentence1& s1, const Sentence2& s2) const
-{
-    return detail::editops_apply_impl<ReturnType>(*this, detail::to_begin(s1), detail::to_end(s1),
-                                                  detail::to_begin(s2), detail::to_end(s2));
-}
-
-template <typename ReturnType, typename InputIt1, typename InputIt2>
-ReturnType Opcodes::apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const
-{
-    return detail::opcodes_apply_impl<ReturnType>(*this, first1, last1, first2, last2);
-}
-
-template <typename ReturnType, typename Sentence1, typename Sentence2>
-ReturnType Opcodes::apply(const Sentence1& s1, const Sentence2& s2) const
-{
-    return detail::opcodes_apply_impl<ReturnType>(*this, detail::to_begin(s1), detail::to_end(s1),
-                                                  detail::to_begin(s2), detail::to_end(s2));
-}
 
 } // namespace rapidfuzz
 

@@ -1,0 +1,5 @@
+Diagnostics:
+  Includes:
+    # config.hpp defines the RAPIDFUZZ_* feature macros and is needed everywhere, even where
+    # clangd cannot see a use of it. Never report it as unused or missing.
+    IgnoreHeader: ["(.*/)?rapidfuzz/details/config\\.hpp"]

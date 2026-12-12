@@ -2,6 +2,7 @@
 /* Copyright © 2021 Max Bachmann */
 
 #pragma once
+#include "rapidfuzz/details/Editops.hpp"
 #include "rapidfuzz/details/Range.hpp"
 #include "rapidfuzz/details/SplittedSentenceView.hpp"
 #include "rapidfuzz/details/intrinsics.hpp"
