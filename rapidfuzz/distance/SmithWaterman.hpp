@@ -43,7 +43,8 @@ size_t smith_waterman_distance(const Sentence1& s1, const Sentence2& s2,
  * The distance and the normalized functions use the score of an alignment that matches all of
  * the shorter sequence as maximum, which is ``weights.match * min(len1, len2)``. So a sequence
  * that is part of the other one has a normalized similarity of 1.0. When exactly one of the
- * sequences is empty the maximum is ``weights.match``, so their normalized similarity is 0.0.
+ * sequences is empty, the maximum and the distance are 0, while the normalized similarity is
+ * 0.0 and the normalized distance 1.0.
  *
  * @tparam InputIt1 iterator of the first sequence
  * @tparam InputIt2 iterator of the second sequence
@@ -192,6 +193,17 @@ private:
     size_t _similarity(const detail::Range<InputIt2>& s2, size_t score_cutoff, size_t) const
     {
         return detail::smith_waterman_similarity(detail::make_range(s1), s2, weights, score_cutoff);
+    }
+
+    /* see detail::SmithWaterman::_normalized_distance */
+    template <typename InputIt2>
+    double _normalized_distance(const detail::Range<InputIt2>& s2, double score_cutoff,
+                                double score_hint) const
+    {
+        if (maximum(s2) == 0 && s1.empty() != s2.empty()) return 1.0;
+
+        return detail::CachedNormalizedMetricBase<CachedSmithWaterman<CharT1>>::_normalized_distance(
+            s2, score_cutoff, score_hint);
     }
 
     std::vector<CharT1> s1;

@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-12 13:42:16.355602
+//  Generated: 2026-12-12 14:04:53.405675
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -4646,16 +4646,16 @@ struct NormalizedMetricBase {
     static double normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                       Args... args, double score_cutoff, double score_hint)
     {
-        return _normalized_distance(make_range(first1, last1), make_range(first2, last2),
-                                    std::forward<Args>(args)..., score_cutoff, score_hint);
+        return T::_normalized_distance(make_range(first1, last1), make_range(first2, last2),
+                                       std::forward<Args>(args)..., score_cutoff, score_hint);
     }
 
     template <typename Sentence1, typename Sentence2>
     static double normalized_distance(const Sentence1& s1, const Sentence2& s2, Args... args,
                                       double score_cutoff, double score_hint)
     {
-        return _normalized_distance(make_range(s1), make_range(s2), std::forward<Args>(args)..., score_cutoff,
-                                    score_hint);
+        return T::_normalized_distance(make_range(s1), make_range(s2), std::forward<Args>(args)...,
+                                       score_cutoff, score_hint);
     }
 
     template <typename InputIt1, typename InputIt2,
@@ -4695,7 +4695,7 @@ protected:
         double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
         double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
         double norm_dist =
-            _normalized_distance(s1, s2, std::forward<Args>(args)..., cutoff_score, hint_score);
+            T::_normalized_distance(s1, s2, std::forward<Args>(args)..., cutoff_score, hint_score);
         double norm_sim = 1.0 - norm_dist;
         return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
     }
@@ -4839,13 +4839,15 @@ struct CachedNormalizedMetricBase {
     double normalized_distance(InputIt2 first2, InputIt2 last2, double score_cutoff = 1.0,
                                double score_hint = 1.0) const
     {
-        return _normalized_distance(make_range(first2, last2), score_cutoff, score_hint);
+        const T& derived = static_cast<const T&>(*this);
+        return derived._normalized_distance(make_range(first2, last2), score_cutoff, score_hint);
     }
 
     template <typename Sentence2>
     double normalized_distance(const Sentence2& s2, double score_cutoff = 1.0, double score_hint = 1.0) const
     {
-        return _normalized_distance(make_range(s2), score_cutoff, score_hint);
+        const T& derived = static_cast<const T&>(*this);
+        return derived._normalized_distance(make_range(s2), score_cutoff, score_hint);
     }
 
     template <typename InputIt2>
@@ -4880,7 +4882,8 @@ protected:
     {
         double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
         double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
-        double norm_dist = _normalized_distance(s2, cutoff_score, hint_score);
+        const T& derived = static_cast<const T&>(*this);
+        double norm_dist = derived._normalized_distance(s2, cutoff_score, hint_score);
         double norm_sim = 1.0 - norm_dist;
         return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
     }
@@ -12884,17 +12887,15 @@ static inline void smith_waterman_check_weights(SmithWatermanWeightTable weights
 /**
  * @brief score of an alignment that matches all of the shorter sequence
  *
- * When only one of the sequences is empty this is the score of one match, so they are completely different
- * like for the other metrics.
+ * When only one of the sequences is empty this is 0 as when both are, so the normalized distance handles that
+ * case on its own.
  *
  * Every function calculates this before anything else, so this is where the weights are checked.
  */
 static inline size_t smith_waterman_maximum(size_t len1, size_t len2, SmithWatermanWeightTable weights)
 {
     smith_waterman_check_weights(weights);
-
-    size_t len = (len1 == len2) ? len1 : std::max(std::min(len1, len2), size_t(1));
-    return len * static_cast<size_t>(weights.match);
+    return std::min(len1, len2) * static_cast<size_t>(weights.match);
 }
 
 /**
@@ -13018,6 +13019,20 @@ class SmithWaterman : public SimilarityBase<SmithWaterman, size_t, 0, std::numer
     {
         return smith_waterman_similarity(s1, s2, weights, score_cutoff);
     }
+
+    /* NormalizedMetricBase returns 0.0 for a maximum of 0, which is only right when both sequences are empty.
+     * When just one of them is, they are completely different */
+    template <typename InputIt1, typename InputIt2>
+    static double _normalized_distance(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                       SmithWatermanWeightTable weights, double score_cutoff,
+                                       double score_hint)
+    {
+        if (smith_waterman_maximum(s1.size(), s2.size(), weights) == 0 && s1.empty() != s2.empty())
+            return 1.0;
+
+        return NormalizedMetricBase<SmithWaterman, SmithWatermanWeightTable>::_normalized_distance(
+            s1, s2, weights, score_cutoff, score_hint);
+    }
 };
 
 } // namespace detail
@@ -13062,7 +13077,8 @@ size_t smith_waterman_distance(const Sentence1& s1, const Sentence2& s2,
  * The distance and the normalized functions use the score of an alignment that matches all of
  * the shorter sequence as maximum, which is ``weights.match * min(len1, len2)``. So a sequence
  * that is part of the other one has a normalized similarity of 1.0. When exactly one of the
- * sequences is empty the maximum is ``weights.match``, so their normalized similarity is 0.0.
+ * sequences is empty, the maximum and the distance are 0, while the normalized similarity is
+ * 0.0 and the normalized distance 1.0.
  *
  * @tparam InputIt1 iterator of the first sequence
  * @tparam InputIt2 iterator of the second sequence
@@ -13211,6 +13227,17 @@ private:
     size_t _similarity(const detail::Range<InputIt2>& s2, size_t score_cutoff, size_t) const
     {
         return detail::smith_waterman_similarity(detail::make_range(s1), s2, weights, score_cutoff);
+    }
+
+    /* see detail::SmithWaterman::_normalized_distance */
+    template <typename InputIt2>
+    double _normalized_distance(const detail::Range<InputIt2>& s2, double score_cutoff,
+                                double score_hint) const
+    {
+        if (maximum(s2) == 0 && s1.empty() != s2.empty()) return 1.0;
+
+        return detail::CachedNormalizedMetricBase<CachedSmithWaterman<CharT1>>::_normalized_distance(
+            s2, score_cutoff, score_hint);
     }
 
     std::vector<CharT1> s1;
