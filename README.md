@@ -164,8 +164,8 @@ rapidfuzz::Editops ops = rapidfuzz::levenshtein_editops("kitten", "sitting");
 
 | Header | Contents |
 | --- | --- |
-| `rapidfuzz/fuzz.hpp` | Fuzzy ratios (`ratio`, `partial_ratio`, `token_sort_ratio`, `WRatio`, ...) and their cached versions |
-| `rapidfuzz/distance.hpp` | Levenshtein, Damerau-Levenshtein, OSA, Indel, LCSseq, Hamming, Jaro, Jaro-Winkler, Prefix and Postfix: distances, similarities and edit operations, each with a cached version |
+| [`rapidfuzz/fuzz.hpp`](https://rapidfuzz.github.io/rapidfuzz-cpp/fuzz.html) | Fuzzy ratios (`ratio`, `partial_ratio`, `token_sort_ratio`, `WRatio`, ...) and their cached versions |
+| [`rapidfuzz/distance.hpp`](https://rapidfuzz.github.io/rapidfuzz-cpp/distance/index.html) | Levenshtein, Damerau-Levenshtein, OSA, Indel, LCSseq, Hamming, Jaro, Jaro-Winkler, Smith-Waterman, Prefix and Postfix: distances, similarities and edit operations, each with a cached version |
 
 The full API is described in the [documentation](https://rapidfuzz.github.io/rapidfuzz-cpp).
 
