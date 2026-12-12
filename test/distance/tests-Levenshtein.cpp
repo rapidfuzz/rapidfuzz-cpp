@@ -312,6 +312,39 @@ TEST_CASE("Levenshtein_editops[fuzzing_regressions]")
     }
 }
 
+TEST_CASE("Levenshtein_editops[score_hint with a tiny string]")
+{
+    /* A score_hint much smaller than the distance is only a guess, which has to be corrected. This must work
+     * when one of the strings is too short for Hirschbergs algorithm, e.g. when s1 is empty. */
+    auto check = [](const std::string& s1, const std::string& s2) {
+        size_t dist = rapidfuzz::levenshtein_distance(s1, s2);
+        for (size_t score_hint : {size_t(0), size_t(31), size_t(64), dist ? dist - 1 : 0, dist}) {
+            rapidfuzz::Editops ops = rapidfuzz::levenshtein_editops(s1, s2, score_hint);
+            REQUIRE(ops.size() == dist);
+            REQUIRE(s2 == rapidfuzz::editops_apply_str<char>(ops, s1, s2));
+        }
+    };
+
+    /* input of the fuzzer crash: an empty s1 and "\x00\x14" repeated 1024 times */
+    std::string long_str = str_multiply(std::string("\x00\x14", 2), 1024);
+    check("", long_str);
+    check(long_str, "");
+
+    /* one or a few characters (but fewer than 65) against a long string */
+    for (const std::string& tiny : {std::string("a"), std::string("ab"), std::string(64, 'a')}) {
+        std::string s = str_multiply(std::string("abcdefg"), 400);
+        check(tiny, s);
+        check(s, tiny);
+    }
+
+    /* more than 64 characters, but fewer than 10 in the other string */
+    {
+        std::string s = str_multiply(std::string("abcdefg"), 400);
+        check(std::string("abcdefghi"), s);
+        check(s, std::string("abcdefghi"));
+    }
+}
+
 TEST_CASE("Levenshtein small band")
 {
     {

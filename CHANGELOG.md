@@ -28,6 +28,7 @@
   the length of long strings. This is significantly faster for long strings that are similar
 - `Indel` calculated the LCS using a `score_cutoff` that was twice as loose as required,
   which doubled the width of the calculated band
+- improved handling for score hints in ``levenshtein_editops``
 
 ## [3.4.0] - 2026-12-09
 ### Fixed

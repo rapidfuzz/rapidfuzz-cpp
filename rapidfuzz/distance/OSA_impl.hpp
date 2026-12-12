@@ -757,6 +757,10 @@ struct OSAHirschbergPos {
     bool transpose;
 };
 
+/**
+ * @param max initial upper bound for the distance. When the distance is larger, the bound is doubled until
+ * it is large enough, so max only affects the runtime and not the result.
+ */
 template <typename InputIt1, typename InputIt2>
 OSAHirschbergPos osa_find_hirschberg_pos(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
                                          size_t max = std::numeric_limits<size_t>::max())
@@ -768,72 +772,91 @@ OSAHirschbergPos osa_find_hirschberg_pos(const Range<InputIt1>& s1, const Range<
     const size_t left_size = s2.size() / 2;
     const size_t right_size = s2.size() - left_size;
 
-    /* The alignment has to either contain a cell in the row left_size, or a transposition that jumps from
-     * the row left_size - 1 to the row left_size + 1. Therefore both of these rows are required for the
-     * left and the right side. */
-    auto left_row =
-        osa_hyrroe2003_block<false, true>(BlockPatternMatchVector(s1), len1, s2, max, left_size - 1);
-    if (left_row.dist > max) return osa_find_hirschberg_pos(s1, s2, max ? max * 2 : 1);
-
+    /* the pattern match vectors do not depend on max, so they are reused when max needs to be increased */
     auto s1_rev = s1.reversed();
     auto s2_rev = s2.reversed();
-    auto right_row =
-        osa_hyrroe2003_block<false, true>(BlockPatternMatchVector(s1_rev), len1, s2_rev, max, right_size - 1);
-    if (right_row.dist > max) return osa_find_hirschberg_pos(s1, s2, max ? max * 2 : 1);
+    BlockPatternMatchVector PM_left(s1);
+    BlockPatternMatchVector PM_right(s1_rev);
 
-    OSAScores left = osa_row_scores(left_row.row, len1);
-    OSAScores left_prev = osa_row_scores(left_row.prev_row, len1);
-    OSAScores right = osa_row_scores(right_row.row, len1);
-    OSAScores right_prev = osa_row_scores(right_row.prev_row, len1);
+    /* upper bound of the distance, so there is no need for a larger band */
+    const size_t upper_bound = std::max(len1, s2.size());
 
-    OSAHirschbergPos hpos = {};
-    size_t best_score = std::numeric_limits<size_t>::max();
+    while (true) {
+        max = std::min(max, upper_bound);
 
-    /* the alignment contains the cell (i, left_size) */
-    for (size_t i = 0; i < left.scores.size(); ++i) {
-        size_t pos = left.first_pos + i;
-        size_t right_score;
-        if (!right.get(len1 - pos, right_score)) continue;
-
-        if (left.scores[i] + right_score < best_score) {
-            best_score = left.scores[i] + right_score;
-            hpos.left_score = left.scores[i];
-            hpos.right_score = right_score;
-            hpos.left_s1 = hpos.right_s1 = pos;
-            hpos.left_s2 = hpos.right_s2 = left_size;
-            hpos.transpose = false;
-        }
-    }
-
-    /* the alignment transposes s1[pos - 2] and s1[pos - 1] with s2[left_size - 1] and s2[left_size] */
-    for (size_t pos = 2; pos <= len1; ++pos) {
-        if (s1[pos - 2] != s2[left_size] || s1[pos - 1] != s2[left_size - 1] || s1[pos - 2] == s1[pos - 1])
+        /* The alignment has to either contain a cell in the row left_size, or a transposition that jumps
+         * from the row left_size - 1 to the row left_size + 1. Therefore both of these rows are required
+         * for the left and the right side. */
+        auto left_row = osa_hyrroe2003_block<false, true>(PM_left, len1, s2, max, left_size - 1);
+        if (left_row.dist > max) {
+            max = max ? max * 2 : 1;
             continue;
-
-        size_t left_score, right_score;
-        if (!left_prev.get(pos - 2, left_score) || !right_prev.get(len1 - pos, right_score)) continue;
-
-        if (left_score + 1 + right_score < best_score) {
-            best_score = left_score + 1 + right_score;
-            hpos.left_score = left_score;
-            hpos.right_score = right_score;
-            hpos.left_s1 = pos - 2;
-            hpos.right_s1 = pos;
-            hpos.left_s2 = left_size - 1;
-            hpos.right_s2 = left_size + 1;
-            hpos.transpose = true;
         }
+
+        auto right_row = osa_hyrroe2003_block<false, true>(PM_right, len1, s2_rev, max, right_size - 1);
+        if (right_row.dist > max) {
+            max = max ? max * 2 : 1;
+            continue;
+        }
+
+        OSAScores left = osa_row_scores(left_row.row, len1);
+        OSAScores left_prev = osa_row_scores(left_row.prev_row, len1);
+        OSAScores right = osa_row_scores(right_row.row, len1);
+        OSAScores right_prev = osa_row_scores(right_row.prev_row, len1);
+
+        OSAHirschbergPos hpos = {};
+        size_t best_score = std::numeric_limits<size_t>::max();
+
+        /* the alignment contains the cell (i, left_size) */
+        for (size_t i = 0; i < left.scores.size(); ++i) {
+            size_t pos = left.first_pos + i;
+            size_t right_score;
+            if (!right.get(len1 - pos, right_score)) continue;
+
+            if (left.scores[i] + right_score < best_score) {
+                best_score = left.scores[i] + right_score;
+                hpos.left_score = left.scores[i];
+                hpos.right_score = right_score;
+                hpos.left_s1 = hpos.right_s1 = pos;
+                hpos.left_s2 = hpos.right_s2 = left_size;
+                hpos.transpose = false;
+            }
+        }
+
+        /* the alignment transposes s1[pos - 2] and s1[pos - 1] with s2[left_size - 1] and s2[left_size] */
+        for (size_t pos = 2; pos <= len1; ++pos) {
+            if (s1[pos - 2] != s2[left_size] || s1[pos - 1] != s2[left_size - 1] ||
+                s1[pos - 2] == s1[pos - 1])
+                continue;
+
+            size_t left_score, right_score;
+            if (!left_prev.get(pos - 2, left_score) || !right_prev.get(len1 - pos, right_score)) continue;
+
+            if (left_score + 1 + right_score < best_score) {
+                best_score = left_score + 1 + right_score;
+                hpos.left_score = left_score;
+                hpos.right_score = right_score;
+                hpos.left_s1 = pos - 2;
+                hpos.right_s1 = pos;
+                hpos.left_s2 = left_size - 1;
+                hpos.right_s2 = left_size + 1;
+                hpos.transpose = true;
+            }
+        }
+
+        if (best_score > max) {
+            max = max ? max * 2 : 1;
+            continue;
+        }
+
+        return hpos;
     }
-
-    if (best_score > max) return osa_find_hirschberg_pos(s1, s2, max ? max * 2 : 1);
-
-    return hpos;
 }
 
 template <typename InputIt1, typename InputIt2>
 void osa_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<InputIt2> s2, size_t src_pos = 0,
                           size_t dest_pos = 0, size_t editop_pos = 0,
-                          size_t max = std::numeric_limits<size_t>::max())
+                          size_t max = std::numeric_limits<size_t>::max(), bool max_is_guess = false)
 {
     /* prefix and suffix are no-ops, which do not need to be added to the editops */
     StringAffix affix = remove_common_affix(s1, s2);
@@ -844,7 +867,11 @@ void osa_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<InputIt2> 
     size_t full_band = std::min(s1.size(), 2 * max + 1);
 
     size_t matrix_size = 2 * full_band * s2.size() / 8;
-    if (matrix_size < 1024 * 1024 || s1.size() < 65 || s2.size() < 10) {
+    if (s1.size() < 65 || s2.size() < 10) {
+        /* a band does not help for tiny inputs, so a guess is not required */
+        osa_align(editops, s1, s2, std::max(s1.size(), s2.size()), src_pos, dest_pos, editop_pos);
+    }
+    else if (!max_is_guess && matrix_size < 1024 * 1024) {
         osa_align(editops, s1, s2, max, src_pos, dest_pos, editop_pos);
     }
     /* Hirschbergs algorithm */
@@ -910,16 +937,19 @@ Editops osa_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t
     Editops editops;
     if (score_hint < 31) score_hint = 31;
 
-    size_t score_cutoff = std::max(s1.size(), s2.size());
-    /* score_hint currently leads to calculating the OSA distance twice
-     * 1) to find the real distance
-     * 2) to find the alignment
-     * this is only worth it when at least 50% of the runtime could be saved
-     */
-    if (std::numeric_limits<size_t>::max() / 2 > score_hint && 2 * score_hint < score_cutoff)
-        score_cutoff = OSA::distance(s1, s2, score_cutoff, score_hint);
+    size_t max = std::max(s1.size(), s2.size());
+    /* A useful score_hint is only used as a guess for the band, which Hirschbergs algorithm grows when it
+     * is too small. A hint close to the maximum is ignored, since it saves too little runtime. For short
+     * strings recording the full matrix is faster than searching for the band, so the hint is ignored
+     * below full_matrix_len. */
+    static constexpr size_t full_matrix_len = 768;
+    bool max_is_guess = false;
+    if (max >= full_matrix_len && score_hint <= (max - 1) / 2) {
+        max = score_hint;
+        max_is_guess = true;
+    }
 
-    osa_align_hirschberg(editops, s1, s2, 0, 0, 0, score_cutoff);
+    osa_align_hirschberg(editops, s1, s2, 0, 0, 0, max, max_is_guess);
 
     editops.set_src_len(s1.size());
     editops.set_dest_len(s2.size());

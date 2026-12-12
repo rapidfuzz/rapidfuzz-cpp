@@ -1475,10 +1475,6 @@ HirschbergPos find_hirschberg_pos(const Range<InputIt1>& s1, const Range<InputIt
     }
 }
 
-/**
- * @param max upper bound for the distance. When it is smaller than the distance, it is increased
- * until it is large enough, so it only affects the runtime. Below the top level it is exact.
- */
 template <typename InputIt1, typename InputIt2>
 void levenshtein_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<InputIt2> s2,
                                   size_t src_pos = 0, size_t dest_pos = 0, size_t editop_pos = 0,
@@ -1493,10 +1489,11 @@ void levenshtein_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<In
     size_t full_band = std::min(s1.size(), 2 * max + 1);
 
     size_t matrix_size = 2 * full_band * s2.size() / 8;
-    /* While max is only a guess a failed attempt to record the matrix is expensive, since the matrix is
-     * allocated up front. Hirschbergs algorithm is able to find the real distance cheaply by increasing
-     * max */
-    if (!max_is_guess && (matrix_size < 1024 * 1024 || s1.size() < 65 || s2.size() < 10)) {
+    if (s1.size() < 65 || s2.size() < 10) {
+        /* a band does not help for tiny inputs, so a guess is not required */
+        levenshtein_align(editops, s1, s2, std::max(s1.size(), s2.size()), src_pos, dest_pos, editop_pos);
+    }
+    else if (!max_is_guess && matrix_size < 1024 * 1024) {
         levenshtein_align(editops, s1, s2, max, src_pos, dest_pos, editop_pos);
     }
     /* Hirschbergs algorithm */
