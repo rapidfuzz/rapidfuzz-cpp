@@ -5,6 +5,7 @@
 #    include <catch2/matchers/catch_matchers_floating_point.hpp>
 #endif
 
+#include <algorithm>
 #include <limits>
 #include <random>
 #include <rapidfuzz/details/types.hpp>
@@ -133,11 +134,14 @@ TEST_CASE("smith_waterman[simple]")
     REQUIRE(smith_waterman_distance(empty, empty) == 0);
     REQUIRE(smith_waterman_normalized_similarity(empty, empty) == 1.0);
     REQUIRE(smith_waterman_normalized_distance(empty, empty) == 0.0);
+    /* the maximum is 0 as well, but the sequences are completely different */
     REQUIRE(smith_waterman_similarity(empty, abc) == 0);
-    REQUIRE(smith_waterman_distance(empty, abc) == 1);
+    REQUIRE(smith_waterman_distance(empty, abc) == 0);
+    REQUIRE(smith_waterman_distance(abc, empty) == 0);
     REQUIRE(smith_waterman_normalized_similarity(empty, abc) == 0.0);
     REQUIRE(smith_waterman_normalized_similarity(abc, empty) == 0.0);
     REQUIRE(smith_waterman_normalized_distance(empty, abc) == 1.0);
+    REQUIRE(smith_waterman_normalized_distance(abc, empty) == 1.0);
     REQUIRE(smith_waterman_similarity(abc, std::string("xyz")) == 0);
 
     /* the shorter string is part of the longer one */
@@ -173,6 +177,14 @@ TEST_CASE("smith_waterman[score_cutoff]")
     REQUIRE_THAT(smith_waterman_normalized_distance(team, typo, {1, -1, -1}, 0.2),
                  WithinAbs(2.0 / 13.0, 0.0001));
     REQUIRE(smith_waterman_normalized_distance(team, typo, {1, -1, -1}, 0.1) == 1.0);
+
+    /* two empty sequences are equal and exactly one is completely different, also with a score_cutoff */
+    std::string empty = "";
+    REQUIRE(smith_waterman_distance(empty, team, {1, -1, -1}, 0) == 0);
+    REQUIRE(smith_waterman_normalized_similarity(empty, team, {1, -1, -1}, 0.5) == 0.0);
+    REQUIRE(smith_waterman_normalized_distance(empty, team, {1, -1, -1}, 1.0) == 1.0);
+    REQUIRE(smith_waterman_normalized_similarity(empty, empty, {1, -1, -1}, 1.0) == 1.0);
+    REQUIRE(smith_waterman_normalized_distance(empty, empty, {1, -1, -1}, 0.0) == 0.0);
 }
 
 TEST_CASE("smith_waterman[alignment]")
@@ -233,6 +245,9 @@ TEST_CASE("smith_waterman[weights]")
                       std::invalid_argument);
     /* also when there is nothing to calculate */
     REQUIRE_THROWS_AS(rapidfuzz::smith_waterman_similarity(empty, empty, costs), std::invalid_argument);
+    REQUIRE_THROWS_AS(rapidfuzz::smith_waterman_normalized_distance(empty, ab, costs), std::invalid_argument);
+    REQUIRE_THROWS_AS(rapidfuzz::smith_waterman_normalized_similarity(ab, empty, costs),
+                      std::invalid_argument);
 
     REQUIRE_THROWS_AS(rapidfuzz::smith_waterman_similarity(ab, ba, {0, -1, -1}), std::invalid_argument);
     REQUIRE_THROWS_AS(rapidfuzz::smith_waterman_similarity(ab, ba, {-1, -1, -1}), std::invalid_argument);
@@ -271,6 +286,14 @@ TEST_CASE("smith_waterman[random]")
         REQUIRE(::smith_waterman_similarity(s1, s2, w) == sim);
         REQUIRE(::smith_waterman_similarity(s1, s2, w, sim) == sim);
         REQUIRE(::smith_waterman_similarity(s1, s2, w, sim + 1) == 0);
+
+        /* the maximum matches all of the shorter string. For a maximum of 0 only equal lengths are similar */
+        size_t maximum = static_cast<size_t>(w.match) * std::min(s1.size(), s2.size());
+        double norm_sim = (maximum != 0) ? static_cast<double>(sim) / static_cast<double>(maximum)
+                                         : ((s1.size() == s2.size()) ? 1.0 : 0.0);
+        REQUIRE(::smith_waterman_distance(s1, s2, w) == maximum - sim);
+        REQUIRE_THAT(::smith_waterman_normalized_similarity(s1, s2, w), WithinAbs(norm_sim, 0.0001));
+        REQUIRE_THAT(::smith_waterman_normalized_distance(s1, s2, w), WithinAbs(1.0 - norm_sim, 0.0001));
 
         /* the returned parts have to result in the same score */
         auto res = ::smith_waterman_alignment(s1, s2, w);

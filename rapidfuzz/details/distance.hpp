@@ -19,16 +19,16 @@ struct NormalizedMetricBase {
     static double normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                       Args... args, double score_cutoff, double score_hint)
     {
-        return _normalized_distance(make_range(first1, last1), make_range(first2, last2),
-                                    std::forward<Args>(args)..., score_cutoff, score_hint);
+        return T::_normalized_distance(make_range(first1, last1), make_range(first2, last2),
+                                       std::forward<Args>(args)..., score_cutoff, score_hint);
     }
 
     template <typename Sentence1, typename Sentence2>
     static double normalized_distance(const Sentence1& s1, const Sentence2& s2, Args... args,
                                       double score_cutoff, double score_hint)
     {
-        return _normalized_distance(make_range(s1), make_range(s2), std::forward<Args>(args)..., score_cutoff,
-                                    score_hint);
+        return T::_normalized_distance(make_range(s1), make_range(s2), std::forward<Args>(args)...,
+                                       score_cutoff, score_hint);
     }
 
     template <typename InputIt1, typename InputIt2,
@@ -68,7 +68,7 @@ protected:
         double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
         double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
         double norm_dist =
-            _normalized_distance(s1, s2, std::forward<Args>(args)..., cutoff_score, hint_score);
+            T::_normalized_distance(s1, s2, std::forward<Args>(args)..., cutoff_score, hint_score);
         double norm_sim = 1.0 - norm_dist;
         return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
     }
@@ -212,13 +212,15 @@ struct CachedNormalizedMetricBase {
     double normalized_distance(InputIt2 first2, InputIt2 last2, double score_cutoff = 1.0,
                                double score_hint = 1.0) const
     {
-        return _normalized_distance(make_range(first2, last2), score_cutoff, score_hint);
+        const T& derived = static_cast<const T&>(*this);
+        return derived._normalized_distance(make_range(first2, last2), score_cutoff, score_hint);
     }
 
     template <typename Sentence2>
     double normalized_distance(const Sentence2& s2, double score_cutoff = 1.0, double score_hint = 1.0) const
     {
-        return _normalized_distance(make_range(s2), score_cutoff, score_hint);
+        const T& derived = static_cast<const T&>(*this);
+        return derived._normalized_distance(make_range(s2), score_cutoff, score_hint);
     }
 
     template <typename InputIt2>
@@ -253,7 +255,8 @@ protected:
     {
         double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
         double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
-        double norm_dist = _normalized_distance(s2, cutoff_score, hint_score);
+        const T& derived = static_cast<const T&>(*this);
+        double norm_dist = derived._normalized_distance(s2, cutoff_score, hint_score);
         double norm_sim = 1.0 - norm_dist;
         return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
     }

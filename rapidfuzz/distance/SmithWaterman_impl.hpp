@@ -22,17 +22,15 @@ static inline void smith_waterman_check_weights(SmithWatermanWeightTable weights
 /**
  * @brief score of an alignment that matches all of the shorter sequence
  *
- * When only one of the sequences is empty this is the score of one match, so they are completely different
- * like for the other metrics.
+ * When only one of the sequences is empty this is 0 as when both are, so the normalized distance handles that
+ * case on its own.
  *
  * Every function calculates this before anything else, so this is where the weights are checked.
  */
 static inline size_t smith_waterman_maximum(size_t len1, size_t len2, SmithWatermanWeightTable weights)
 {
     smith_waterman_check_weights(weights);
-
-    size_t len = (len1 == len2) ? len1 : std::max(std::min(len1, len2), size_t(1));
-    return len * static_cast<size_t>(weights.match);
+    return std::min(len1, len2) * static_cast<size_t>(weights.match);
 }
 
 /**
@@ -155,6 +153,20 @@ class SmithWaterman : public SimilarityBase<SmithWaterman, size_t, 0, std::numer
                               SmithWatermanWeightTable weights, size_t score_cutoff, size_t)
     {
         return smith_waterman_similarity(s1, s2, weights, score_cutoff);
+    }
+
+    /* NormalizedMetricBase returns 0.0 for a maximum of 0, which is only right when both sequences are empty.
+     * When just one of them is, they are completely different */
+    template <typename InputIt1, typename InputIt2>
+    static double _normalized_distance(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                       SmithWatermanWeightTable weights, double score_cutoff,
+                                       double score_hint)
+    {
+        if (smith_waterman_maximum(s1.size(), s2.size(), weights) == 0 && s1.empty() != s2.empty())
+            return 1.0;
+
+        return NormalizedMetricBase<SmithWaterman, SmithWatermanWeightTable>::_normalized_distance(
+            s1, s2, weights, score_cutoff, score_hint);
     }
 };
 
