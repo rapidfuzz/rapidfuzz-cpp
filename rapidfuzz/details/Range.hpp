@@ -22,6 +22,7 @@
 #    endif
 #endif
 
+#include "rapidfuzz/details/config.hpp"
 #include "rapidfuzz/details/type_traits.hpp"
 
 namespace rapidfuzz {
