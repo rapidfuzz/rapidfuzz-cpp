@@ -1,20 +1,13 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-12 02:24:05.806657
+//  Generated: 2026-12-12 02:36:44.653610
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
 //  ----------------------------------------------------------
 #ifndef RAPIDFUZZ_AMALGAMATED_HPP_INCLUDED
 #define RAPIDFUZZ_AMALGAMATED_HPP_INCLUDED
-
-#include <algorithm>
-
-#include <cassert>
-#include <cstddef>
-#include <limits>
-#include <numeric>
 
 #include <algorithm>
 #include <array>
@@ -436,8 +429,6 @@ private:
 #    endif
 #endif
 
-#include <algorithm>
-
 #if ((defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) || __cplusplus >= 201703L)
 #    define RAPIDFUZZ_DEDUCTION_GUIDES
 #endif
@@ -499,6 +490,7 @@ private:
 #    define RAPIDFUZZ_BIG_ENDIAN
 #endif
 
+#include <algorithm>
 #include <stddef.h>
 #include <stdexcept>
 #include <vector>
@@ -1567,11 +1559,6 @@ using RangeVec = std::vector<Range<InputIt>>;
 } // namespace rapidfuzz
 
 #include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <limits>
-
-#include <algorithm>
 
 namespace rapidfuzz {
 namespace detail {
@@ -1941,6 +1928,10 @@ RAPIDFUZZ_CONSTEXPR_CXX14 RAPIDFUZZ_FORCE_INLINE void unroll(F&& f)
 } // namespace detail
 } // namespace rapidfuzz
 
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <limits>
 #include <type_traits>
 
 #if defined(__APPLE__) && !defined(_LIBCPP_HAS_C11_FEATURES)
@@ -2092,12 +2083,6 @@ static inline void rf_aligned_free(void* ptr)
 
 } // namespace detail
 } // namespace rapidfuzz
-
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstring>
-#include <iterator>
 
 /* RAPIDFUZZ_LTO_HACK is used to differentiate functions between different
  * translation units to avoid warnings when using lto */
@@ -4257,6 +4242,11 @@ private:
 
 #    endif
 #endif
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <iterator>
 #include <type_traits>
 
 namespace rapidfuzz {
@@ -5206,6 +5196,11 @@ protected:
 } // namespace detail
 } // namespace rapidfuzz
 
+#include <cassert>
+#include <cstddef>
+#include <limits>
+#include <numeric>
+
 namespace rapidfuzz {
 namespace detail {
 
@@ -5628,6 +5623,7 @@ class DamerauLevenshtein
 
 } // namespace detail
 } // namespace rapidfuzz
+#include <algorithm>
 
 namespace rapidfuzz {
 
@@ -5799,8 +5795,6 @@ CachedDamerauLevenshtein(InputIt1 first1, InputIt1 last1) -> CachedDamerauLevens
 
 } // namespace rapidfuzz
 
-#include <limits>
-
 #include <stdexcept>
 
 namespace rapidfuzz {
@@ -5857,6 +5851,8 @@ Editops hamming_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2, bo
 
 } // namespace detail
 } // namespace rapidfuzz
+
+#include <limits>
 
 namespace rapidfuzz {
 
@@ -6028,8 +6024,6 @@ CachedHamming(InputIt1 first1, InputIt1 last1, bool pad_ = true) -> CachedHammin
 /**@}*/
 
 } // namespace rapidfuzz
-
-#include <limits>
 
 #include <array>
 #include <stdint.h>
@@ -7611,6 +7605,8 @@ class Indel : public DistanceBase<Indel, size_t, 0, std::numeric_limits<int64_t>
 
 } // namespace detail
 } // namespace rapidfuzz
+
+#include <limits>
 
 namespace rapidfuzz {
 
@@ -9243,8 +9239,6 @@ CachedJaroWinkler(InputIt1 first1, InputIt1 last1, double _prefix_weight = 0.1)
 
 } // namespace rapidfuzz
 
-#include <limits>
-
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -10768,6 +10762,8 @@ Editops levenshtein_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2
 } // namespace detail
 } // namespace rapidfuzz
 
+#include <limits>
+
 namespace rapidfuzz {
 
 /**
@@ -11295,8 +11291,6 @@ CachedLevenshtein(InputIt1 first1, InputIt1 last1, LevenshteinWeightTable aWeigh
 /** @} */
 
 } // namespace rapidfuzz
-
-#include <limits>
 
 #include <cstdint>
 
@@ -12217,6 +12211,8 @@ Editops osa_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t
 } // namespace detail
 } // namespace rapidfuzz
 
+#include <limits>
+
 namespace rapidfuzz {
 
 /**
@@ -12533,8 +12529,6 @@ CachedOSA(InputIt1 first1, InputIt1 last1) -> CachedOSA<iter_value_t<InputIt1>>;
 
 } // namespace rapidfuzz
 
-#include <limits>
-
 namespace rapidfuzz {
 namespace detail {
 
@@ -12558,6 +12552,8 @@ class Postfix : public SimilarityBase<Postfix, size_t, 0, std::numeric_limits<in
 
 } // namespace detail
 } // namespace rapidfuzz
+
+#include <limits>
 
 namespace rapidfuzz {
 
@@ -12662,8 +12658,6 @@ CachedPostfix(InputIt1 first1, InputIt1 last1) -> CachedPostfix<iter_value_t<Inp
 
 } // namespace rapidfuzz
 
-#include <limits>
-
 namespace rapidfuzz {
 namespace detail {
 
@@ -12687,6 +12681,8 @@ class Prefix : public SimilarityBase<Prefix, size_t, 0, std::numeric_limits<int6
 
 } // namespace detail
 } // namespace rapidfuzz
+
+#include <limits>
 
 namespace rapidfuzz {
 
@@ -13871,8 +13867,6 @@ CachedQRatio(InputIt1 first1, InputIt1 last1) -> CachedQRatio<iter_value_t<Input
 } // namespace fuzz
 } // namespace rapidfuzz
 
-#include <limits>
-
 /*
  * Semi-local LCS (seaweed combing, Tiskin 2008, "Semi-local string comparison: algorithmic
  * techniques and applications", Algorithm 5.1) of s1 against every prefix, window of length
@@ -14495,6 +14489,8 @@ private:
 
 } // namespace detail
 } // namespace rapidfuzz
+
+#include <limits>
 
 #include <algorithm>
 #include <cmath>

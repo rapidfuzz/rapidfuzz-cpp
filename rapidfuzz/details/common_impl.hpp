@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright © 2020 Max Bachmann */
 
+#include "rapidfuzz/details/simd.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
-#include <rapidfuzz/details/simd.hpp>
 #include <type_traits>
 
 namespace rapidfuzz {

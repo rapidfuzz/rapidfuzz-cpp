@@ -23,11 +23,11 @@
  *   5. SeaweedLcs             combs and turns the strands into LCS tables
  */
 
-#include <rapidfuzz/details/Range.hpp>
-#include <rapidfuzz/details/config.hpp>
-#include <rapidfuzz/details/intrinsics.hpp>
-#include <rapidfuzz/details/simd.hpp>
-#include <rapidfuzz/details/type_traits.hpp>
+#include "rapidfuzz/details/Range.hpp"
+#include "rapidfuzz/details/config.hpp"
+#include "rapidfuzz/details/intrinsics.hpp"
+#include "rapidfuzz/details/simd.hpp"
+#include "rapidfuzz/details/type_traits.hpp"
 
 #include <algorithm>
 #include <cstddef>

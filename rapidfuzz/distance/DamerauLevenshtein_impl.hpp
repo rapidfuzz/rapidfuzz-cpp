@@ -1,15 +1,15 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright © 2022-present Max Bachmann */
 
+#include "rapidfuzz/details/GrowingHashmap.hpp"
+#include "rapidfuzz/details/Matrix.hpp"
+#include "rapidfuzz/details/Range.hpp"
+#include "rapidfuzz/details/common.hpp"
+#include "rapidfuzz/details/distance.hpp"
 #include <cassert>
 #include <cstddef>
 #include <limits>
 #include <numeric>
-#include <rapidfuzz/details/GrowingHashmap.hpp>
-#include <rapidfuzz/details/Matrix.hpp>
-#include <rapidfuzz/details/Range.hpp>
-#include <rapidfuzz/details/common.hpp>
-#include <rapidfuzz/details/distance.hpp>
 
 namespace rapidfuzz {
 namespace detail {

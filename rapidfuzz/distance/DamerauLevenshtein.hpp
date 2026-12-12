@@ -2,8 +2,8 @@
 /* Copyright © 2022-present Max Bachmann */
 
 #pragma once
+#include "rapidfuzz/distance/DamerauLevenshtein_impl.hpp"
 #include <algorithm>
-#include <rapidfuzz/distance/DamerauLevenshtein_impl.hpp>
 
 namespace rapidfuzz {
 

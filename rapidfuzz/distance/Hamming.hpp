@@ -2,9 +2,9 @@
 /* Copyright © 2021 Max Bachmann */
 
 #pragma once
+#include "rapidfuzz/details/common.hpp"
+#include "rapidfuzz/distance/Hamming_impl.hpp"
 #include <limits>
-#include <rapidfuzz/details/common.hpp>
-#include <rapidfuzz/distance/Hamming_impl.hpp>
 
 namespace rapidfuzz {
 

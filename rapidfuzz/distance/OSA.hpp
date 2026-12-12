@@ -3,9 +3,9 @@
 
 #pragma once
 
+#include "rapidfuzz/details/common.hpp"
+#include "rapidfuzz/distance/OSA_impl.hpp"
 #include <limits>
-#include <rapidfuzz/details/common.hpp>
-#include <rapidfuzz/distance/OSA_impl.hpp>
 
 namespace rapidfuzz {
 

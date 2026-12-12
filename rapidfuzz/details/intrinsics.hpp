@@ -3,11 +3,11 @@
 
 #pragma once
 
+#include "rapidfuzz/details/config.hpp"
 #include <bitset>
 #include <cassert>
 #include <cstddef>
 #include <limits>
-#include <rapidfuzz/details/config.hpp>
 #include <stdint.h>
 #include <type_traits>
 

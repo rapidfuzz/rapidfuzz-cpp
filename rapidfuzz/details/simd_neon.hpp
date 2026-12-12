@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: MIT */
 #pragma once
 
+#include "rapidfuzz/details/intrinsics.hpp"
 #include <arm_neon.h>
 #include <array>
 #include <bitset>
 #include <limits>
 #include <ostream>
-#include <rapidfuzz/details/intrinsics.hpp>
 #include <stdint.h>
 
 /* 128 bit NEON implementation for AArch64 (little endian).

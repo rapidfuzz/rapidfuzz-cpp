@@ -2,11 +2,11 @@
 /* Copyright © 2021-present Max Bachmann */
 /* Copyright © 2011 Adam Cohen */
 
+#include "rapidfuzz/details/CharSet.hpp"
 #include "rapidfuzz/details/Range.hpp"
+#include "rapidfuzz/details/seaweed.hpp"
+#include "rapidfuzz/details/simd.hpp"
 #include <limits>
-#include <rapidfuzz/details/CharSet.hpp>
-#include <rapidfuzz/details/seaweed.hpp>
-#include <rapidfuzz/details/simd.hpp>
 
 #include <algorithm>
 #include <cmath>

@@ -3,14 +3,14 @@
 /* Copyright © 2022-present Max Bachmann */
 
 #pragma once
+#include "rapidfuzz/details/Matrix.hpp"
+#include "rapidfuzz/details/PatternMatchVector.hpp"
+#include "rapidfuzz/details/Range.hpp"
+#include "rapidfuzz/details/common.hpp"
+#include "rapidfuzz/details/distance.hpp"
+#include "rapidfuzz/details/intrinsics.hpp"
+#include "rapidfuzz/details/simd.hpp"
 #include <cstdint>
-#include <rapidfuzz/details/Matrix.hpp>
-#include <rapidfuzz/details/PatternMatchVector.hpp>
-#include <rapidfuzz/details/Range.hpp>
-#include <rapidfuzz/details/common.hpp>
-#include <rapidfuzz/details/distance.hpp>
-#include <rapidfuzz/details/intrinsics.hpp>
-#include <rapidfuzz/details/simd.hpp>
 
 namespace rapidfuzz {
 namespace detail {

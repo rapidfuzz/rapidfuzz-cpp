@@ -2,12 +2,12 @@
 /* Copyright © 2022 Max Bachmann */
 #pragma once
 
+#include "rapidfuzz/details/intrinsics.hpp"
 #include <array>
 #include <bitset>
 #include <immintrin.h>
 #include <limits>
 #include <ostream>
-#include <rapidfuzz/details/intrinsics.hpp>
 #include <stdint.h>
 
 namespace rapidfuzz {

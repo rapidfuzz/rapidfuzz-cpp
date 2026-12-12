@@ -2,15 +2,15 @@
 /* Copyright © 2021 Max Bachmann */
 
 #pragma once
+#include "rapidfuzz/details/Range.hpp"
+#include "rapidfuzz/details/SplittedSentenceView.hpp"
+#include "rapidfuzz/details/intrinsics.hpp"
+#include "rapidfuzz/details/type_traits.hpp"
+#include "rapidfuzz/details/types.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
-#include <rapidfuzz/details/Range.hpp>
-#include <rapidfuzz/details/SplittedSentenceView.hpp>
-#include <rapidfuzz/details/intrinsics.hpp>
-#include <rapidfuzz/details/type_traits.hpp>
-#include <rapidfuzz/details/types.hpp>
 #include <type_traits>
 
 #if defined(__APPLE__) && !defined(_LIBCPP_HAS_C11_FEATURES)
@@ -163,4 +163,4 @@ static inline void rf_aligned_free(void* ptr)
 } // namespace detail
 } // namespace rapidfuzz
 
-#include <rapidfuzz/details/common_impl.hpp>
+#include "rapidfuzz/details/common_impl.hpp"
