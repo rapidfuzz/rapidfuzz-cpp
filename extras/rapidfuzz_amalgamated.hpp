@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-12 01:55:00.557179
+//  Generated: 2026-12-12 02:24:05.806657
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1668,6 +1668,19 @@ auto SplittedSentenceView<InputIt>::join() const -> std::vector<CharT>
 #    include <intrin.h>
 #endif
 
+#if defined(__has_builtin)
+#    if __has_builtin(__builtin_addcll)
+#        define RAPIDFUZZ_HAS_BUILTIN_ADDCLL 1
+#    endif
+#endif
+
+#if !defined(RAPIDFUZZ_HAS_BUILTIN_ADDCLL) && (defined(__x86_64__) || defined(_M_X64))
+#    if !defined(_MSC_VER) || defined(__clang__)
+#        include <immintrin.h>
+#    endif
+#    define RAPIDFUZZ_HAS_ADDCARRY_U64 1
+#endif
+
 namespace rapidfuzz {
 namespace detail {
 
@@ -1705,14 +1718,25 @@ constexpr uint64_t shl64(uint64_t a, U shift)
     return (shift < 64) ? a << shift : 0;
 }
 
-RAPIDFUZZ_CONSTEXPR_CXX14 uint64_t addc64(uint64_t a, uint64_t b, uint64_t carryin, uint64_t* carryout)
+inline uint64_t addc64(uint64_t a, uint64_t b, uint64_t carryin, uint64_t* carryout)
 {
-    /* todo should use _addcarry_u64 when available */
+#if defined(RAPIDFUZZ_HAS_BUILTIN_ADDCLL)
+    unsigned long long carry;
+    unsigned long long res = __builtin_addcll(a, b, carryin, &carry);
+    *carryout = carry;
+    return res;
+#elif defined(RAPIDFUZZ_HAS_ADDCARRY_U64)
+    unsigned long long res;
+    *carryout = _addcarry_u64(static_cast<unsigned char>(carryin), a, b, &res);
+    return res;
+#else
+    // this isn't detected as add carry chain by many compilers
     a += carryin;
     *carryout = a < carryin;
     a += b;
     *carryout |= a < b;
     return a;
+#endif
 }
 
 template <typename T, typename U>
