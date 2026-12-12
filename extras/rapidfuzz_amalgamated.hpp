@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-12 00:29:33.391580
+//  Generated: 2026-12-12 01:55:00.557179
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1354,8 +1354,6 @@ class Range {
 
     Iter _first;
     Iter _last;
-    // todo we might not want to cache the size for iterators
-    // that can can retrieve the size in O(1) time
     size_t _size;
 
 public:
