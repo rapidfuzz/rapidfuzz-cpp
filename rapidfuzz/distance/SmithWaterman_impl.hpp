@@ -30,7 +30,9 @@ static inline void smith_waterman_check_weights(SmithWatermanWeightTable weights
 static inline size_t smith_waterman_maximum(size_t len1, size_t len2, SmithWatermanWeightTable weights)
 {
     smith_waterman_check_weights(weights);
-    return std::min(len1, len2) * static_cast<size_t>(weights.match);
+
+    size_t len = (len1 == len2) ? len1 : std::max(std::min(len1, len2), size_t(1));
+    return len * static_cast<size_t>(weights.match);
 }
 
 /**
