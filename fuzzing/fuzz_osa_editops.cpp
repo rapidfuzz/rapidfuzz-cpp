@@ -31,13 +31,13 @@ static void validate_editops(const rapidfuzz::Editops& ops, const std::vector<ui
             fail(s1, s2, "transposition of characters that are not adjacent");
     }
 
-    if (s2 != rapidfuzz::editops_apply_vec<uint8_t>(ops, s1, s2)) fail(s1, s2, "editops_apply");
+    if (s2 != ops.apply<std::vector<uint8_t>>(s1, s2)) fail(s1, s2, "editops_apply");
 
     /* the inverse describes how to get back */
-    if (s1 != rapidfuzz::editops_apply_vec<uint8_t>(ops.inverse(), s2, s1)) fail(s1, s2, "inverse");
+    if (s1 != ops.inverse().apply<std::vector<uint8_t>>(s2, s1)) fail(s1, s2, "inverse");
 
     rapidfuzz::Opcodes opcodes(ops);
-    if (s2 != rapidfuzz::opcodes_apply_vec<uint8_t>(opcodes, s1, s2)) fail(s1, s2, "opcodes_apply");
+    if (s2 != opcodes.apply<std::vector<uint8_t>>(s1, s2)) fail(s1, s2, "opcodes_apply");
     if (rapidfuzz::Editops(opcodes) != ops) fail(s1, s2, "opcodes round trip");
 }
 

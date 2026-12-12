@@ -218,7 +218,7 @@ void check_osa_editops(const rapidfuzz::Editops& ops, const std::string& s1, con
     REQUIRE(ops.size() == rapidfuzz_reference::osa_distance(s1, s2));
     REQUIRE(ops.get_src_len() == s1.size());
     REQUIRE(ops.get_dest_len() == s2.size());
-    REQUIRE(rapidfuzz::editops_apply_str<char>(ops, s1, s2) == s2);
+    REQUIRE(ops.apply<std::basic_string<char>>(s1, s2) == s2);
 
     for (size_t i = 0; i < ops.size(); ++i) {
         /* editops are sorted */
@@ -234,9 +234,9 @@ void check_osa_editops(const rapidfuzz::Editops& ops, const std::string& s1, con
     }
 
     rapidfuzz::Opcodes opcodes(ops);
-    REQUIRE(rapidfuzz::opcodes_apply_str<char>(opcodes, s1, s2) == s2);
+    REQUIRE(opcodes.apply<std::basic_string<char>>(s1, s2) == s2);
     REQUIRE(rapidfuzz::Editops(opcodes) == ops);
-    REQUIRE(rapidfuzz::editops_apply_str<char>(ops.inverse(), s2, s1) == s1);
+    REQUIRE(ops.inverse().apply<std::basic_string<char>>(s2, s1) == s1);
 }
 
 /* alignment without hirschbergs algorithm */

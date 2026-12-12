@@ -1,10 +1,14 @@
 ## Changelog
 
-## [3.5.0] -
+## [4.0.0] -
+### Removed
+- remove `editops_apply_str`, `editops_apply_vec`, `opcodes_apply_str` and `opcodes_apply_vec`. Use `Editops::apply` / `Opcodes::apply` instead, e.g. `ops.apply<std::string>(s1, s2)` instead of `editops_apply_str<char>(ops, s1, s2)`
+
 ### Added
 - add Smith Waterman algorithm
 - add `osa_editops`, which returns an optimal alignment including transpositions (based on the bitparallel OSA algorithm, the alignment recovery of Hyyrö and Hirschbergs algorithm)
 - add `damerau_levenshtein_editops`, which returns an optimal alignment including transpositions in linear space (based on LS_TRACE2 from Zhao and Sahni)
+- add `Editops::apply` and `Opcodes::apply`, which apply the operations to a sequence and return the result as the requested container (e.g. `ops.apply<std::string>(s1, s2)`)
 
 ### Changed
 - add Transpositions to Editops and Opcodes

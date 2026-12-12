@@ -150,132 +150,30 @@ ReturnType opcodes_apply_impl(const Opcodes& ops, InputIt1 first1, InputIt1 last
 
 } // namespace detail
 
-/**
- * @defgroup Distance Distance Algorithms
- * @brief String distance and similarity measurements.
- * @{
- */
-
-/**
- * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
- * @ingroup EditOperations
- */
-template <typename CharT, typename InputIt1, typename InputIt2>
-std::basic_string<CharT> editops_apply_str(const Editops& ops, InputIt1 first1, InputIt1 last1,
-                                           InputIt2 first2, InputIt2 last2)
+template <typename ReturnType, typename InputIt1, typename InputIt2>
+ReturnType Editops::apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const
 {
-    return detail::editops_apply_impl<std::basic_string<CharT>>(ops, first1, last1, first2, last2);
+    return detail::editops_apply_impl<ReturnType>(*this, first1, last1, first2, last2);
 }
 
-/**
- * @brief Applies the editops to `s1` and returns the result as `std::basic_string<CharT>`.
- *
- * Characters that are inserted or replaced are taken from `s2`.
- *
- * @ingroup EditOperations
- * @tparam CharT character type of the result
- * @param ops Editops that turn `s1` into `s2`
- * @param s1 source sequence
- * @param s2 destination sequence
- * @return the result of applying `ops` to `s1`
- */
-template <typename CharT, typename Sentence1, typename Sentence2>
-std::basic_string<CharT> editops_apply_str(const Editops& ops, const Sentence1& s1, const Sentence2& s2)
+template <typename ReturnType, typename Sentence1, typename Sentence2>
+ReturnType Editops::apply(const Sentence1& s1, const Sentence2& s2) const
 {
-    return detail::editops_apply_impl<std::basic_string<CharT>>(ops, detail::to_begin(s1), detail::to_end(s1),
-                                                                detail::to_begin(s2), detail::to_end(s2));
+    return detail::editops_apply_impl<ReturnType>(*this, detail::to_begin(s1), detail::to_end(s1),
+                                                  detail::to_begin(s2), detail::to_end(s2));
 }
 
-/**
- * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
- * @ingroup EditOperations
- */
-template <typename CharT, typename InputIt1, typename InputIt2>
-std::basic_string<CharT> opcodes_apply_str(const Opcodes& ops, InputIt1 first1, InputIt1 last1,
-                                           InputIt2 first2, InputIt2 last2)
+template <typename ReturnType, typename InputIt1, typename InputIt2>
+ReturnType Opcodes::apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const
 {
-    return detail::opcodes_apply_impl<std::basic_string<CharT>>(ops, first1, last1, first2, last2);
+    return detail::opcodes_apply_impl<ReturnType>(*this, first1, last1, first2, last2);
 }
 
-/**
- * @brief Applies the opcodes to `s1` and returns the result as `std::basic_string<CharT>`.
- *
- * Characters that are inserted or replaced are taken from `s2`.
- *
- * @ingroup EditOperations
- * @tparam CharT character type of the result
- * @param ops Opcodes that turn `s1` into `s2`
- * @param s1 source sequence
- * @param s2 destination sequence
- * @return the result of applying `ops` to `s1`
- */
-template <typename CharT, typename Sentence1, typename Sentence2>
-std::basic_string<CharT> opcodes_apply_str(const Opcodes& ops, const Sentence1& s1, const Sentence2& s2)
+template <typename ReturnType, typename Sentence1, typename Sentence2>
+ReturnType Opcodes::apply(const Sentence1& s1, const Sentence2& s2) const
 {
-    return detail::opcodes_apply_impl<std::basic_string<CharT>>(ops, detail::to_begin(s1), detail::to_end(s1),
-                                                                detail::to_begin(s2), detail::to_end(s2));
+    return detail::opcodes_apply_impl<ReturnType>(*this, detail::to_begin(s1), detail::to_end(s1),
+                                                  detail::to_begin(s2), detail::to_end(s2));
 }
-
-/**
- * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
- * @ingroup EditOperations
- */
-template <typename CharT, typename InputIt1, typename InputIt2>
-std::vector<CharT> editops_apply_vec(const Editops& ops, InputIt1 first1, InputIt1 last1, InputIt2 first2,
-                                     InputIt2 last2)
-{
-    return detail::editops_apply_impl<std::vector<CharT>>(ops, first1, last1, first2, last2);
-}
-
-/**
- * @brief Applies the editops to `s1` and returns the result as `std::vector<CharT>`.
- *
- * Characters that are inserted or replaced are taken from `s2`.
- *
- * @ingroup EditOperations
- * @tparam CharT character type of the result
- * @param ops Editops that turn `s1` into `s2`
- * @param s1 source sequence
- * @param s2 destination sequence
- * @return the result of applying `ops` to `s1`
- */
-template <typename CharT, typename Sentence1, typename Sentence2>
-std::vector<CharT> editops_apply_vec(const Editops& ops, const Sentence1& s1, const Sentence2& s2)
-{
-    return detail::editops_apply_impl<std::vector<CharT>>(ops, detail::to_begin(s1), detail::to_end(s1),
-                                                          detail::to_begin(s2), detail::to_end(s2));
-}
-
-/**
- * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
- * @ingroup EditOperations
- */
-template <typename CharT, typename InputIt1, typename InputIt2>
-std::vector<CharT> opcodes_apply_vec(const Opcodes& ops, InputIt1 first1, InputIt1 last1, InputIt2 first2,
-                                     InputIt2 last2)
-{
-    return detail::opcodes_apply_impl<std::vector<CharT>>(ops, first1, last1, first2, last2);
-}
-
-/**
- * @brief Applies the opcodes to `s1` and returns the result as `std::vector<CharT>`.
- *
- * Characters that are inserted or replaced are taken from `s2`.
- *
- * @ingroup EditOperations
- * @tparam CharT character type of the result
- * @param ops Opcodes that turn `s1` into `s2`
- * @param s1 source sequence
- * @param s2 destination sequence
- * @return the result of applying `ops` to `s1`
- */
-template <typename CharT, typename Sentence1, typename Sentence2>
-std::vector<CharT> opcodes_apply_vec(const Opcodes& ops, const Sentence1& s1, const Sentence2& s2)
-{
-    return detail::opcodes_apply_impl<std::vector<CharT>>(ops, detail::to_begin(s1), detail::to_end(s1),
-                                                          detail::to_begin(s2), detail::to_end(s2));
-}
-
-/** @} */
 
 } // namespace rapidfuzz

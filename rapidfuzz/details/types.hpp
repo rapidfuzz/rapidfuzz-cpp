@@ -320,6 +320,25 @@ public:
         dest_len = len;
     }
 
+    /**
+     * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+     */
+    template <typename ReturnType, typename InputIt1, typename InputIt2>
+    ReturnType apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const;
+
+    /**
+     * @brief Applies the edit operations to `s1` and returns the result.
+     *
+     * Characters that are inserted or replaced are taken from `s2`.
+     *
+     * @tparam ReturnType container type of the result, e.g. `std::string` or `std::vector<uint8_t>`
+     * @param s1 source sequence the edit operations were calculated for
+     * @param s2 destination sequence the edit operations were calculated for
+     * @return the result of applying the edit operations to `s1`
+     */
+    template <typename ReturnType, typename Sentence1, typename Sentence2>
+    ReturnType apply(const Sentence1& s1, const Sentence2& s2) const;
+
     /** @brief Returns the edit operations that turn the destination string back into the source string */
     Editops inverse() const
     {
@@ -548,6 +567,25 @@ public:
     {
         dest_len = len;
     }
+
+    /**
+     * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+     */
+    template <typename ReturnType, typename InputIt1, typename InputIt2>
+    ReturnType apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const;
+
+    /**
+     * @brief Applies the opcodes to `s1` and returns the result.
+     *
+     * Characters that are inserted or replaced are taken from `s2`.
+     *
+     * @tparam ReturnType container type of the result, e.g. `std::string` or `std::vector<uint8_t>`
+     * @param s1 source sequence the opcodes were calculated for
+     * @param s2 destination sequence the opcodes were calculated for
+     * @return the result of applying the opcodes to `s1`
+     */
+    template <typename ReturnType, typename Sentence1, typename Sentence2>
+    ReturnType apply(const Sentence1& s1, const Sentence2& s2) const;
 
     /** @brief Returns the opcodes that turn the destination string back into the source string */
     Opcodes inverse() const

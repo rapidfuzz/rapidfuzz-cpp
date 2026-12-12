@@ -293,7 +293,7 @@ TEST_CASE("DamerauLevenshtein editops")
         REQUIRE(ops.size() == rapidfuzz_reference::damerau_levenshtein_distance(s1, s2));
         REQUIRE(ops.get_src_len() == s1.size());
         REQUIRE(ops.get_dest_len() == s2.size());
-        REQUIRE(rapidfuzz::editops_apply_str<char>(ops, s1, s2) == s2);
+        REQUIRE(ops.apply<std::basic_string<char>>(s1, s2) == s2);
 
         /* editops are sorted */
         for (size_t i = 1; i < ops.size(); ++i) {
@@ -302,9 +302,9 @@ TEST_CASE("DamerauLevenshtein editops")
         }
 
         rapidfuzz::Opcodes opcodes(ops);
-        REQUIRE(rapidfuzz::opcodes_apply_str<char>(opcodes, s1, s2) == s2);
+        REQUIRE(opcodes.apply<std::basic_string<char>>(s1, s2) == s2);
         REQUIRE(rapidfuzz::Editops(opcodes) == ops);
-        REQUIRE(rapidfuzz::editops_apply_str<char>(ops.inverse(), s2, s1) == s1);
+        REQUIRE(ops.inverse().apply<std::basic_string<char>>(s2, s1) == s1);
     };
 
     SECTION("examples")

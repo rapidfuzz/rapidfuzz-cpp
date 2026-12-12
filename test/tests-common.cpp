@@ -66,8 +66,8 @@ TEST_CASE("apply editops / opcodes that do not fit the strings")
 
         std::string s1 = "aaaa";
         std::string s2 = "b";
-        REQUIRE(rapidfuzz::editops_apply_str<char>(ops, s1, s2) == "babababa");
-        REQUIRE(rapidfuzz::editops_apply_vec<uint32_t>(ops, s1, s2).size() == 8);
+        REQUIRE(ops.apply<std::basic_string<char>>(s1, s2) == "babababa");
+        REQUIRE(ops.apply<std::vector<uint32_t>>(s1, s2).size() == 8);
     }
 
     /* repeated ranges that are all valid, but make the result longer than len1 + len2 */
@@ -80,8 +80,8 @@ TEST_CASE("apply editops / opcodes that do not fit the strings")
 
         std::string s1 = "ab";
         std::string s2 = "cd";
-        REQUIRE(rapidfuzz::opcodes_apply_str<char>(ops, s1, s2) == "ababababab");
-        REQUIRE(rapidfuzz::opcodes_apply_vec<uint32_t>(ops, s1, s2).size() == 10);
+        REQUIRE(ops.apply<std::basic_string<char>>(s1, s2) == "ababababab");
+        REQUIRE(ops.apply<std::vector<uint32_t>>(s1, s2).size() == 10);
     }
 
     /* positions outside of the passed strings */
@@ -93,25 +93,25 @@ TEST_CASE("apply editops / opcodes that do not fit the strings")
         insert_ops.set_src_len(0);
         insert_ops.set_dest_len(10);
         insert_ops.emplace_back(EditType::Insert, 0, 5);
-        REQUIRE_THROWS_AS(rapidfuzz::editops_apply_str<char>(insert_ops, s1, s2), std::out_of_range);
+        REQUIRE_THROWS_AS(insert_ops.apply<std::basic_string<char>>(s1, s2), std::out_of_range);
 
         rapidfuzz::Editops replace_ops;
         replace_ops.set_src_len(100);
         replace_ops.set_dest_len(100);
         replace_ops.emplace_back(EditType::Replace, 50, 0);
-        REQUIRE_THROWS_AS(rapidfuzz::editops_apply_vec<uint32_t>(replace_ops, s1, s2), std::out_of_range);
+        REQUIRE_THROWS_AS(replace_ops.apply<std::vector<uint32_t>>(s1, s2), std::out_of_range);
 
         rapidfuzz::Opcodes equal_ops;
         equal_ops.set_src_len(100);
         equal_ops.set_dest_len(100);
         equal_ops.emplace_back(EditType::None, 0, 100, 0, 100);
-        REQUIRE_THROWS_AS(rapidfuzz::opcodes_apply_str<char>(equal_ops, s1, s2), std::out_of_range);
+        REQUIRE_THROWS_AS(equal_ops.apply<std::basic_string<char>>(s1, s2), std::out_of_range);
 
         rapidfuzz::Opcodes insert_opcodes;
         insert_opcodes.set_src_len(0);
         insert_opcodes.set_dest_len(100);
         insert_opcodes.emplace_back(EditType::Insert, 0, 0, 0, 100);
-        REQUIRE_THROWS_AS(rapidfuzz::opcodes_apply_vec<uint32_t>(insert_opcodes, s1, s2), std::out_of_range);
+        REQUIRE_THROWS_AS(insert_opcodes.apply<std::vector<uint32_t>>(s1, s2), std::out_of_range);
     }
 }
 
@@ -219,8 +219,8 @@ TEST_CASE("transpose editops")
 
         std::string s1 = "abcd";
         std::string s2 = "acbd";
-        REQUIRE(rapidfuzz::editops_apply_str<char>(ops, s1, s2) == s2);
-        REQUIRE(rapidfuzz::editops_apply_str<char>(ops.inverse(), s2, s1) == s1);
+        REQUIRE(ops.apply<std::basic_string<char>>(s1, s2) == s2);
+        REQUIRE(ops.inverse().apply<std::basic_string<char>>(s2, s1) == s1);
     }
 
     SECTION("comparison only uses the second position for Transpose")
@@ -241,7 +241,7 @@ TEST_CASE("transpose editops")
         ops.set_src_len(4);
         ops.set_dest_len(2);
         ops.emplace_back(EditType::Transpose, 0, 0, 3, 1);
-        REQUIRE(rapidfuzz::editops_apply_str<char>(ops, "abcd", "dc") == "dbca");
+        REQUIRE(ops.apply<std::basic_string<char>>("abcd", "dc") == "dbca");
     }
 
     SECTION("other operations between the transposed characters are applied independently")
@@ -252,7 +252,7 @@ TEST_CASE("transpose editops")
         ops.emplace_back(EditType::Transpose, 0, 0, 3, 3);
         ops.emplace_back(EditType::Replace, 1, 1);
         ops.emplace_back(EditType::Delete, 2, 2);
-        REQUIRE(rapidfuzz::editops_apply_str<char>(ops, "abcd", "dXba") == "dXa");
+        REQUIRE(ops.apply<std::basic_string<char>>("abcd", "dXba") == "dXa");
         /* opcodes can only describe transpositions with deleted / inserted characters between them */
         REQUIRE_THROWS_AS(rapidfuzz::Opcodes(ops), std::invalid_argument);
     }
@@ -264,16 +264,16 @@ TEST_CASE("transpose editops")
 
         rapidfuzz::Editops outside;
         outside.emplace_back(EditType::Transpose, 2, 2, 4, 4);
-        REQUIRE_THROWS_AS(rapidfuzz::editops_apply_str<char>(outside, s1, s2), std::out_of_range);
+        REQUIRE_THROWS_AS(outside.apply<std::basic_string<char>>(s1, s2), std::out_of_range);
 
         rapidfuzz::Editops reversed;
         reversed.emplace_back(EditType::Transpose, 2, 2, 1, 1);
-        REQUIRE_THROWS_AS(rapidfuzz::editops_apply_str<char>(reversed, s1, s2), std::out_of_range);
+        REQUIRE_THROWS_AS(reversed.apply<std::basic_string<char>>(s1, s2), std::out_of_range);
 
         rapidfuzz::Editops overlapping;
         overlapping.emplace_back(EditType::Transpose, 0, 0, 2, 2);
         overlapping.emplace_back(EditType::Transpose, 1, 1, 3, 3);
-        REQUIRE_THROWS_AS(rapidfuzz::editops_apply_str<char>(overlapping, s1, s2), std::invalid_argument);
+        REQUIRE_THROWS_AS(overlapping.apply<std::basic_string<char>>(s1, s2), std::invalid_argument);
 
         /* the opcode of a transposition contains the characters between the transposed ones */
         rapidfuzz::Editops incomplete;
@@ -290,16 +290,16 @@ TEST_CASE("transpose editops")
             Alignment al = random_alignment(engine);
             INFO("s1 = " << al.s1 << ", s2 = " << al.s2);
 
-            REQUIRE(rapidfuzz::editops_apply_str<char>(al.ops, al.s1, al.s2) == al.s2);
+            REQUIRE(al.ops.apply<std::basic_string<char>>(al.s1, al.s2) == al.s2);
 
             /* inverse */
             auto inv = al.ops.inverse();
-            REQUIRE(rapidfuzz::editops_apply_str<char>(inv, al.s2, al.s1) == al.s1);
+            REQUIRE(inv.apply<std::basic_string<char>>(al.s2, al.s1) == al.s1);
             REQUIRE(inv.inverse() == al.ops);
 
             /* opcodes */
             rapidfuzz::Opcodes opcodes(al.ops);
-            REQUIRE(rapidfuzz::opcodes_apply_str<char>(opcodes, al.s1, al.s2) == al.s2);
+            REQUIRE(opcodes.apply<std::basic_string<char>>(al.s1, al.s2) == al.s2);
             REQUIRE(rapidfuzz::Editops(opcodes) == al.ops);
 
             /* every subset of the operations can be applied first, with the remaining operations
@@ -314,10 +314,10 @@ TEST_CASE("transpose editops")
                 for (size_t i = 0; i < n; ++i)
                     if (mask & (size_t(1) << i)) subsequence.push_back(al.ops[i]);
 
-                std::string mid = rapidfuzz::editops_apply_str<char>(subsequence, al.s1, al.s2);
+                std::string mid = subsequence.apply<std::basic_string<char>>(al.s1, al.s2);
                 auto rest = al.ops.remove_subsequence(subsequence);
                 INFO("mask = " << mask << ", mid = " << mid);
-                REQUIRE(rapidfuzz::editops_apply_str<char>(rest, mid, al.s2) == al.s2);
+                REQUIRE(rest.apply<std::basic_string<char>>(mid, al.s2) == al.s2);
             }
         }
     }
