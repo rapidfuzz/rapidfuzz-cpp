@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="512" height="512" viewBox="0 0 64 64" xmlns:c2pa="http://c2pa.org/manifest">
+<title>RapidFuzz</title>
+<g id="mark" inkscape:groupmode="layer" inkscape:label="Mark">
+  <rect id="tile" inkscape:label="Tile" x="0" y="0" width="64" height="64" rx="14" fill="#0B1B3F"/>
+  <rect id="tile-edge" inkscape:label="Tile edge (shows on dark backgrounds)" x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2"/>
+  <polyline id="edit-path" inkscape:label="Edit path" points="12,12 32,32 42,32 52,42 52,52" fill="none" stroke="#4F8CFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle id="match" inkscape:label="Match dot" cx="52" cy="52" r="6" fill="#FFFFFF"/>
+</g>
+</svg>
