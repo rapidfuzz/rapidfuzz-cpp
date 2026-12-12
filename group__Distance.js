@@ -8,5 +8,6 @@ var group__Distance =
     [ "rapidfuzz::levenshtein_editops", "group__Distance.html#ga1195011db65fe45bcf3949483a204373", null ],
     [ "rapidfuzz::levenshtein_normalized_similarity", "group__Distance.html#ga4890c1a8963f2d15463ce782848acb42", null ],
     [ "rapidfuzz::osa_distance", "group__Distance.html#ga265f94009a4cfc31749da8ab8eebc056", null ],
+    [ "rapidfuzz::osa_editops", "group__Distance.html#ga5b86526b97801cedb3945cfe7beb3f12", null ],
     [ "rapidfuzz::osa_normalized_similarity", "group__Distance.html#gaa842344d4a65ddaaa7320896acc2ff2c", null ]
 ];
