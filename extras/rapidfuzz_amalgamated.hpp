@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-12 14:04:53.405675
+//  Generated: 2026-12-12 22:54:49.292175
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -498,15 +498,22 @@ private:
 
 namespace rapidfuzz {
 
+/** @defgroup Types Types */
+/** @defgroup EditOperations Edit operations */
+
 struct StringAffix {
     size_t prefix_len;
     size_t suffix_len;
 };
 
+/**
+ * @brief Costs of the edit operations used by the Levenshtein distance
+ * @ingroup Types
+ */
 struct LevenshteinWeightTable {
-    size_t insert_cost;
-    size_t delete_cost;
-    size_t replace_cost;
+    size_t insert_cost;  /**< cost of inserting a character */
+    size_t delete_cost;  /**< cost of deleting a character */
+    size_t replace_cost; /**< cost of replacing a character by another one */
 };
 
 /**
@@ -515,15 +522,17 @@ struct LevenshteinWeightTable {
  * match has to be positive, while mismatch and gap can't be. They are 32 bit, so the score of two sequences,
  * which is calculated as int64_t, can't overflow as long as the shorter one has less than 2^32 elements.
  * It is returned as size_t, so match * min(len1, len2) has to fit into size_t as well.
+ * @ingroup Types
  */
 struct SmithWatermanWeightTable {
-    int32_t match;
-    int32_t mismatch;
-    int32_t gap;
+    int32_t match;    /**< score of two matching characters, has to be positive */
+    int32_t mismatch; /**< score of two different characters, can't be positive */
+    int32_t gap;      /**< score of a gap in one of the sequences, can't be positive */
 };
 
 /**
  * @brief Edit operation types used by the Levenshtein distance
+ * @ingroup EditOperations
  */
 enum class EditType {
     None = 0,     /**< No Operation required */
@@ -534,16 +543,14 @@ enum class EditType {
 };
 
 /**
- * @brief Edit operations used by the Levenshtein distance
+ * @brief A single edit operation of type `type`, which is applied to the source string
+ * @ingroup EditOperations
  *
- * This represents an edit operation of type type which is applied to
- * the source string
- *
- * Replace:   replace character at src_pos with character at dest_pos
- * Insert:    insert character from dest_pos at src_pos
- * Delete:    delete character at src_pos
- * Transpose: exchange the characters at src_pos and src_pos2, which end up at dest_pos2 and dest_pos.
- *            Characters between them are handled by their own operations
+ * - `Replace`: replace the character at `src_pos` with the character at `dest_pos`
+ * - `Insert`: insert the character from `dest_pos` at `src_pos`
+ * - `Delete`: delete the character at `src_pos`
+ * - `Transpose`: exchange the characters at `src_pos` and `src_pos2`, which end up at `dest_pos2` and
+ *   `dest_pos`. Characters between them are handled by their own operations
  */
 struct EditOp {
     EditType type;    /**< type of the edit operation */
@@ -577,20 +584,17 @@ inline bool operator!=(EditOp a, EditOp b)
 }
 
 /**
- * @brief Edit operations used by the Levenshtein distance
+ * @brief A single edit operation of type `type`, which is applied to ranges of the source string
+ * @ingroup EditOperations
  *
- * This represents an edit operation of type type which is applied to
- * the source string
- *
- * None:    s1[src_begin:src_end] == s1[dest_begin:dest_end]
- * Replace: s1[i1:i2] should be replaced by s2[dest_begin:dest_end]
- * Insert:  s2[dest_begin:dest_end] should be inserted at s1[src_begin:src_begin].
- *          Note that src_begin==src_end in this case.
- * Delete:  s1[src_begin:src_end] should be deleted.
- *          Note that dest_begin==dest_end in this case.
- * Transpose: the first and last character of s1[src_begin:src_end] exchange their places, so it
- *          becomes s2[dest_begin:dest_end]. Characters in between are deleted ("axb" -> "ba") or
- *          inserted ("ab" -> "bxa"), so at most one of the two ranges is longer than 2.
+ * - `None`: `s1[src_begin:src_end] == s2[dest_begin:dest_end]`
+ * - `Replace`: `s1[src_begin:src_end]` should be replaced by `s2[dest_begin:dest_end]`
+ * - `Insert`: `s2[dest_begin:dest_end]` should be inserted at `s1[src_begin:src_begin]`. Note that
+ *   `src_begin == src_end` in this case.
+ * - `Delete`: `s1[src_begin:src_end]` should be deleted. Note that `dest_begin == dest_end` in this case.
+ * - `Transpose`: the first and last character of `s1[src_begin:src_end]` exchange their places, so it
+ *   becomes `s2[dest_begin:dest_end]`. Characters in between are deleted (`"axb" -> "ba"`) or inserted
+ *   (`"ab" -> "bxa"`), so at most one of the two ranges is longer than 2.
  */
 struct Opcode {
     EditType type;     /**< type of the edit operation */
@@ -678,6 +682,13 @@ void vector_remove_slice(Vec& vec, int start, int stop, int step)
 
 class Opcodes;
 
+/**
+ * @brief List of EditOp that describes how to turn a source string into a destination string
+ * @ingroup EditOperations
+ *
+ * It behaves like a `std::vector<EditOp>` (element access, iterators, capacity and modifiers) and
+ * additionally stores the lengths of the source and destination string.
+ */
 class Editops : private std::vector<EditOp> {
 public:
     using std::vector<EditOp>::size_type;
@@ -695,6 +706,7 @@ public:
         : std::vector<EditOp>(other), src_len(other.src_len), dest_len(other.dest_len)
     {}
 
+    /** @brief Converts Opcodes into the corresponding edit operations */
     Editops(const Opcodes& other);
 
     Editops(Editops&& other) noexcept
@@ -750,6 +762,8 @@ public:
         std::vector<EditOp>::swap(rhs);
     }
 
+    /** @brief Returns the edit operations selected by the slice `[start:stop:step]` (same semantics as in
+     * Python) */
     Editops slice(int start, int stop, int step = 1) const
     {
         Editops ed_slice = detail::vector_slice(*this, start, stop, step);
@@ -758,11 +772,13 @@ public:
         return ed_slice;
     }
 
+    /** @brief Removes the edit operations selected by the slice `[start:stop:step]` */
     void remove_slice(int start, int stop, int step = 1)
     {
         detail::vector_remove_slice(*this, start, stop, step);
     }
 
+    /** @brief Returns the edit operations in reversed order */
     Editops reverse() const
     {
         Editops reversed = *this;
@@ -770,23 +786,47 @@ public:
         return reversed;
     }
 
+    /** @brief Returns the length of the source string */
     size_t get_src_len() const noexcept
     {
         return src_len;
     }
+    /** @brief Sets the length of the source string */
     void set_src_len(size_t len) noexcept
     {
         src_len = len;
     }
+    /** @brief Returns the length of the destination string */
     size_t get_dest_len() const noexcept
     {
         return dest_len;
     }
+    /** @brief Sets the length of the destination string */
     void set_dest_len(size_t len) noexcept
     {
         dest_len = len;
     }
 
+    /**
+     * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+     */
+    template <typename ReturnType, typename InputIt1, typename InputIt2>
+    ReturnType apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const;
+
+    /**
+     * @brief Applies the edit operations to `s1` and returns the result.
+     *
+     * Characters that are inserted or replaced are taken from `s2`.
+     *
+     * @tparam ReturnType container type of the result, e.g. `std::string` or `std::vector<uint8_t>`
+     * @param s1 source sequence the edit operations were calculated for
+     * @param s2 destination sequence the edit operations were calculated for
+     * @return the result of applying the edit operations to `s1`
+     */
+    template <typename ReturnType, typename Sentence1, typename Sentence2>
+    ReturnType apply(const Sentence1& s1, const Sentence2& s2) const;
+
+    /** @brief Returns the edit operations that turn the destination string back into the source string */
     Editops inverse() const
     {
         Editops inv_ops = *this;
@@ -803,6 +843,10 @@ public:
         return inv_ops;
     }
 
+    /**
+     * @brief Returns the edit operations that remain after removing `subsequence`
+     * @throws std::invalid_argument if `subsequence` is not a subsequence of the edit operations
+     */
     Editops remove_subsequence(const Editops& subsequence) const
     {
         Editops result;
@@ -894,6 +938,13 @@ inline void swap(Editops& lhs, Editops& rhs) noexcept(noexcept(lhs.swap(rhs)))
     lhs.swap(rhs);
 }
 
+/**
+ * @brief List of Opcode that describes how to turn a source string into a destination string
+ * @ingroup EditOperations
+ *
+ * It behaves like a `std::vector<Opcode>`, offers the same `slice`, `reverse` and `inverse` as Editops and
+ * stores the lengths of the source and destination string. It can be converted to and from Editops.
+ */
 class Opcodes : private std::vector<Opcode> {
 public:
     using std::vector<Opcode>::size_type;
@@ -966,6 +1017,7 @@ public:
         std::vector<Opcode>::swap(rhs);
     }
 
+    /** @brief Returns the opcodes selected by the slice `[start:stop:step]` (same semantics as in Python) */
     Opcodes slice(int start, int stop, int step = 1) const
     {
         Opcodes ed_slice = detail::vector_slice(*this, start, stop, step);
@@ -974,6 +1026,7 @@ public:
         return ed_slice;
     }
 
+    /** @brief Returns the opcodes in reversed order */
     Opcodes reverse() const
     {
         Opcodes reversed = *this;
@@ -981,23 +1034,47 @@ public:
         return reversed;
     }
 
+    /** @brief Returns the length of the source string */
     size_t get_src_len() const noexcept
     {
         return src_len;
     }
+    /** @brief Sets the length of the source string */
     void set_src_len(size_t len) noexcept
     {
         src_len = len;
     }
+    /** @brief Returns the length of the destination string */
     size_t get_dest_len() const noexcept
     {
         return dest_len;
     }
+    /** @brief Sets the length of the destination string */
     void set_dest_len(size_t len) noexcept
     {
         dest_len = len;
     }
 
+    /**
+     * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+     */
+    template <typename ReturnType, typename InputIt1, typename InputIt2>
+    ReturnType apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const;
+
+    /**
+     * @brief Applies the opcodes to `s1` and returns the result.
+     *
+     * Characters that are inserted or replaced are taken from `s2`.
+     *
+     * @tparam ReturnType container type of the result, e.g. `std::string` or `std::vector<uint8_t>`
+     * @param s1 source sequence the opcodes were calculated for
+     * @param s2 destination sequence the opcodes were calculated for
+     * @return the result of applying the opcodes to `s1`
+     */
+    template <typename ReturnType, typename Sentence1, typename Sentence2>
+    ReturnType apply(const Sentence1& s1, const Sentence2& s2) const;
+
+    /** @brief Returns the opcodes that turn the destination string back into the source string */
     Opcodes inverse() const
     {
         Opcodes inv_ops = *this;
@@ -1156,6 +1233,10 @@ inline Opcodes::Opcodes(const Editops& other)
     }
 }
 
+/**
+ * @brief Score of an alignment together with the parts of both sequences that it covers
+ * @ingroup Types
+ */
 template <typename T>
 struct ScoreAlignment {
     T score;           /**< resulting score of the algorithm */
@@ -4835,6 +4916,9 @@ protected:
 
 template <typename T>
 struct CachedNormalizedMetricBase {
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double normalized_distance(InputIt2 first2, InputIt2 last2, double score_cutoff = 1.0,
                                double score_hint = 1.0) const
@@ -4843,6 +4927,16 @@ struct CachedNormalizedMetricBase {
         return derived._normalized_distance(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the normalized distance between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+     * returned instead. Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the
+     * result. Default deactivates this behaviour.
+     * @return normalized distance as a double between 0.0 and 1.0
+     */
     template <typename Sentence2>
     double normalized_distance(const Sentence2& s2, double score_cutoff = 1.0, double score_hint = 1.0) const
     {
@@ -4850,6 +4944,9 @@ struct CachedNormalizedMetricBase {
         return derived._normalized_distance(make_range(s2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double normalized_similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                                  double score_hint = 0.0) const
@@ -4857,6 +4954,16 @@ struct CachedNormalizedMetricBase {
         return _normalized_similarity(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the normalized similarity between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0
+     * is returned instead. Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the
+     * result. Default deactivates this behaviour.
+     * @return normalized similarity as a double between 0.0 and 1.0
+     */
     template <typename Sentence2>
     double normalized_similarity(const Sentence2& s2, double score_cutoff = 0.0,
                                  double score_hint = 0.0) const
@@ -4895,6 +5002,9 @@ protected:
 
 template <typename T, typename ResType, int64_t WorstSimilarity, int64_t WorstDistance>
 struct CachedDistanceBase : public CachedNormalizedMetricBase<T> {
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     ResType distance(InputIt2 first2, InputIt2 last2,
                      ResType score_cutoff = static_cast<ResType>(WorstDistance),
@@ -4904,6 +5014,16 @@ struct CachedDistanceBase : public CachedNormalizedMetricBase<T> {
         return derived._distance(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the distance between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1`
+     * is returned instead (1.0 for metrics returning a double). Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the
+     * result. Default deactivates this behaviour.
+     * @return distance
+     */
     template <typename Sentence2>
     ResType distance(const Sentence2& s2, ResType score_cutoff = static_cast<ResType>(WorstDistance),
                      ResType score_hint = static_cast<ResType>(WorstDistance)) const
@@ -4912,6 +5032,9 @@ struct CachedDistanceBase : public CachedNormalizedMetricBase<T> {
         return derived._distance(make_range(s2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     ResType similarity(InputIt2 first2, InputIt2 last2,
                        ResType score_cutoff = static_cast<ResType>(WorstSimilarity),
@@ -4920,6 +5043,16 @@ struct CachedDistanceBase : public CachedNormalizedMetricBase<T> {
         return _similarity(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the similarity between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+     * instead. Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the
+     * result. Default deactivates this behaviour.
+     * @return similarity
+     */
     template <typename Sentence2>
     ResType similarity(const Sentence2& s2, ResType score_cutoff = static_cast<ResType>(WorstSimilarity),
                        ResType score_hint = static_cast<ResType>(WorstSimilarity)) const
@@ -4950,6 +5083,9 @@ protected:
 
 template <typename T, typename ResType, int64_t WorstSimilarity, int64_t WorstDistance>
 struct CachedSimilarityBase : public CachedNormalizedMetricBase<T> {
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     ResType distance(InputIt2 first2, InputIt2 last2,
                      ResType score_cutoff = static_cast<ResType>(WorstDistance),
@@ -4958,6 +5094,16 @@ struct CachedSimilarityBase : public CachedNormalizedMetricBase<T> {
         return _distance(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the distance between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1`
+     * is returned instead (1.0 for metrics returning a double). Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the
+     * result. Default deactivates this behaviour.
+     * @return distance
+     */
     template <typename Sentence2>
     ResType distance(const Sentence2& s2, ResType score_cutoff = static_cast<ResType>(WorstDistance),
                      ResType score_hint = static_cast<ResType>(WorstDistance)) const
@@ -4965,6 +5111,9 @@ struct CachedSimilarityBase : public CachedNormalizedMetricBase<T> {
         return _distance(make_range(s2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     ResType similarity(InputIt2 first2, InputIt2 last2,
                        ResType score_cutoff = static_cast<ResType>(WorstSimilarity),
@@ -4974,6 +5123,16 @@ struct CachedSimilarityBase : public CachedNormalizedMetricBase<T> {
         return derived._similarity(make_range(first2, last2), score_cutoff, score_hint);
     }
 
+    /**
+     * @brief Calculates the similarity between the stored sequence and `s2`.
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+     * instead. Default deactivates this behaviour.
+     * @param score_hint Expected result. Only used to select a faster implementation, never changes the
+     * result. Default deactivates this behaviour.
+     * @return similarity
+     */
     template <typename Sentence2>
     ResType similarity(const Sentence2& s2, ResType score_cutoff = static_cast<ResType>(WorstSimilarity),
                        ResType score_hint = static_cast<ResType>(WorstSimilarity)) const
@@ -5644,35 +5803,11 @@ class DamerauLevenshtein
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup DamerauLevenshtein DamerauLevenshtein */
 
 /**
- * @brief Calculates the Damerau Levenshtein distance between two strings.
- *
- *
- * @tparam Sentence1 This is a string that can be converted to
- * basic_string_view<char_type>
- * @tparam Sentence2 This is a string that can be converted to
- * basic_string_view<char_type>
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- * @param max
- *   Maximum Damerau Levenshtein distance between s1 and s2, that is
- *   considered as a result. If the distance is bigger than max,
- *   max + 1 is returned instead. Default is std::numeric_limits<size_t>::max(),
- *   which deactivates this behaviour.
- *
- * @return Damerau Levenshtein distance between s1 and s2
- */
-/**
- * @brief Calculates the edit operations required to turn s1 into s2 with the minimal number of
- *        insertions, deletions, substitutions and transpositions of adjacent characters.
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup DamerauLevenshtein
  */
 template <typename InputIt1, typename InputIt2>
 Editops damerau_levenshtein_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
@@ -5681,12 +5816,26 @@ Editops damerau_levenshtein_editops(InputIt1 first1, InputIt1 last1, InputIt2 fi
                                                detail::make_range(first2, last2));
 }
 
+/**
+ * @brief Calculates the edit operations that turn s1 into s2.
+ *
+ * @ingroup DamerauLevenshtein
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @return edit operations required to turn s1 into s2
+ */
 template <typename Sentence1, typename Sentence2>
 Editops damerau_levenshtein_editops(const Sentence1& s1, const Sentence2& s2)
 {
     return detail::damerau_levenshtein_editops(detail::make_range(s1), detail::make_range(s2));
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup DamerauLevenshtein
+ */
 template <typename InputIt1, typename InputIt2>
 size_t damerau_levenshtein_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                     size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -5694,6 +5843,18 @@ size_t damerau_levenshtein_distance(InputIt1 first1, InputIt1 last1, InputIt2 fi
     return detail::DamerauLevenshtein::distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Damerau Levenshtein distance.
+ *
+ * @ingroup DamerauLevenshtein
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t damerau_levenshtein_distance(const Sentence1& s1, const Sentence2& s2,
                                     size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -5701,6 +5862,10 @@ size_t damerau_levenshtein_distance(const Sentence1& s1, const Sentence2& s2,
     return detail::DamerauLevenshtein::distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup DamerauLevenshtein
+ */
 template <typename InputIt1, typename InputIt2>
 size_t damerau_levenshtein_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                       size_t score_cutoff = 0)
@@ -5708,12 +5873,28 @@ size_t damerau_levenshtein_similarity(InputIt1 first1, InputIt1 last1, InputIt2 
     return detail::DamerauLevenshtein::similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Damerau Levenshtein similarity.
+ *
+ * @ingroup DamerauLevenshtein
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t damerau_levenshtein_similarity(const Sentence1& s1, const Sentence2& s2, size_t score_cutoff = 0)
 {
     return detail::DamerauLevenshtein::similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup DamerauLevenshtein
+ */
 template <typename InputIt1, typename InputIt2>
 double damerau_levenshtein_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2,
                                                InputIt2 last2, double score_cutoff = 1.0)
@@ -5722,6 +5903,19 @@ double damerau_levenshtein_normalized_distance(InputIt1 first1, InputIt1 last1, 
                                                            score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Damerau Levenshtein distance as a double between 0.0 (identical) and 1.0
+ * (completely different).
+ *
+ * @ingroup DamerauLevenshtein
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double damerau_levenshtein_normalized_distance(const Sentence1& s1, const Sentence2& s2,
                                                double score_cutoff = 1.0)
@@ -5730,28 +5924,8 @@ double damerau_levenshtein_normalized_distance(const Sentence1& s1, const Senten
 }
 
 /**
- * @brief Calculates a normalized Damerau Levenshtein similarity
- *
- * @details
- * Both string require a similar length
- *
- *
- * @tparam Sentence1 This is a string that can be converted to
- * basic_string_view<char_type>
- * @tparam Sentence2 This is a string that can be converted to
- * basic_string_view<char_type>
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- * @param score_cutoff
- *   Optional argument for a score threshold as a float between 0 and 1.0.
- *   For ratio < score_cutoff 0 is returned instead. Default is 0,
- *   which deactivates this behaviour.
- *
- * @return Normalized Damerau Levenshtein distance between s1 and s2
- *   as a float between 0 and 1.0
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup DamerauLevenshtein
  */
 template <typename InputIt1, typename InputIt2>
 double damerau_levenshtein_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2,
@@ -5761,6 +5935,19 @@ double damerau_levenshtein_normalized_similarity(InputIt1 first1, InputIt1 last1
                                                              score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Damerau Levenshtein similarity as a double between 0.0 (completely
+ * different) and 1.0 (identical).
+ *
+ * @ingroup DamerauLevenshtein
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double damerau_levenshtein_normalized_similarity(const Sentence1& s1, const Sentence2& s2,
                                                  double score_cutoff = 0.0)
@@ -5768,16 +5955,33 @@ double damerau_levenshtein_normalized_similarity(const Sentence1& s1, const Sent
     return detail::DamerauLevenshtein::normalized_similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Cached version of the Damerau Levenshtein scorer: stores the preprocessed first sequence, so it can
+ * be compared with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup DamerauLevenshtein
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedDamerauLevenshtein : public detail::CachedDistanceBase<CachedDamerauLevenshtein<CharT1>, size_t,
                                                                     0, std::numeric_limits<int64_t>::max()> {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
+    template <typename InputIt1>
+    CachedDamerauLevenshtein(InputIt1 first1, InputIt1 last1) : s1(first1, last1)
+    {}
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     */
     template <typename Sentence1>
     explicit CachedDamerauLevenshtein(const Sentence1& s1_)
         : CachedDamerauLevenshtein(detail::to_begin(s1_), detail::to_end(s1_))
-    {}
-
-    template <typename InputIt1>
-    CachedDamerauLevenshtein(InputIt1 first1, InputIt1 last1) : s1(first1, last1)
     {}
 
 private:
@@ -5807,8 +6011,6 @@ explicit CachedDamerauLevenshtein(const Sentence1& s1_) -> CachedDamerauLevensht
 template <typename InputIt1>
 CachedDamerauLevenshtein(InputIt1 first1, InputIt1 last1) -> CachedDamerauLevenshtein<iter_value_t<InputIt1>>;
 #endif
-
-/** @} */
 
 } // namespace rapidfuzz
 
@@ -5873,34 +6075,11 @@ Editops hamming_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2, bo
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup Hamming Hamming */
 
 /**
- * @brief Calculates the Hamming distance between two strings.
- *
- * @details
- * Both strings require a similar length
- *
- *
- * @tparam Sentence1 This is a string that can be converted to
- * basic_string_view<char_type>
- * @tparam Sentence2 This is a string that can be converted to
- * basic_string_view<char_type>
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- * @param max
- *   Maximum Hamming distance between s1 and s2, that is
- *   considered as a result. If the distance is bigger than max,
- *   max + 1 is returned instead. Default is std::numeric_limits<size_t>::max(),
- *   which deactivates this behaviour.
- *
- * @return Hamming distance between s1 and s2
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Hamming
  */
 template <typename InputIt1, typename InputIt2>
 size_t hamming_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, bool pad_ = true,
@@ -5909,6 +6088,20 @@ size_t hamming_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
     return detail::Hamming::distance(first1, last1, first2, last2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Hamming distance.
+ *
+ * @ingroup Hamming
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+ * sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t hamming_distance(const Sentence1& s1, const Sentence2& s2, bool pad_ = true,
                         size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -5916,6 +6109,10 @@ size_t hamming_distance(const Sentence1& s1, const Sentence2& s2, bool pad_ = tr
     return detail::Hamming::distance(s1, s2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Hamming
+ */
 template <typename InputIt1, typename InputIt2>
 size_t hamming_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, bool pad_ = true,
                           size_t score_cutoff = 0)
@@ -5923,12 +6120,30 @@ size_t hamming_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, Inpu
     return detail::Hamming::similarity(first1, last1, first2, last2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Hamming similarity.
+ *
+ * @ingroup Hamming
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+ * sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t hamming_similarity(const Sentence1& s1, const Sentence2& s2, bool pad_ = true, size_t score_cutoff = 0)
 {
     return detail::Hamming::similarity(s1, s2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Hamming
+ */
 template <typename InputIt1, typename InputIt2>
 double hamming_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                    bool pad_ = true, double score_cutoff = 1.0)
@@ -5937,6 +6152,21 @@ double hamming_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 fir
                                                 score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Hamming distance as a double between 0.0 (identical) and 1.0 (completely
+ * different).
+ *
+ * @ingroup Hamming
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+ * sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double hamming_normalized_distance(const Sentence1& s1, const Sentence2& s2, bool pad_ = true,
                                    double score_cutoff = 1.0)
@@ -5944,6 +6174,10 @@ double hamming_normalized_distance(const Sentence1& s1, const Sentence2& s2, boo
     return detail::Hamming::normalized_distance(s1, s2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Hamming
+ */
 template <typename InputIt1, typename InputIt2>
 Editops hamming_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, bool pad_ = true,
                         size_t score_hint = std::numeric_limits<size_t>::max())
@@ -5952,6 +6186,20 @@ Editops hamming_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
                                    score_hint);
 }
 
+/**
+ * @brief Calculates the edit operations that turn s1 into s2.
+ *
+ * @ingroup Hamming
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+ * sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
+ * @return edit operations required to turn s1 into s2
+ */
 template <typename Sentence1, typename Sentence2>
 Editops hamming_editops(const Sentence1& s1, const Sentence2& s2, bool pad_ = true,
                         size_t score_hint = std::numeric_limits<size_t>::max())
@@ -5960,28 +6208,8 @@ Editops hamming_editops(const Sentence1& s1, const Sentence2& s2, bool pad_ = tr
 }
 
 /**
- * @brief Calculates a normalized hamming similarity
- *
- * @details
- * Both string require a similar length
- *
- *
- * @tparam Sentence1 This is a string that can be converted to
- * basic_string_view<char_type>
- * @tparam Sentence2 This is a string that can be converted to
- * basic_string_view<char_type>
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- * @param score_cutoff
- *   Optional argument for a score threshold as a float between 0 and 1.0.
- *   For ratio < score_cutoff 0 is returned instead. Default is 0,
- *   which deactivates this behaviour.
- *
- * @return Normalized hamming distance between s1 and s2
- *   as a float between 0 and 1.0
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Hamming
  */
 template <typename InputIt1, typename InputIt2>
 double hamming_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -5991,6 +6219,21 @@ double hamming_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 f
                                                   score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Hamming similarity as a double between 0.0 (completely different) and 1.0
+ * (identical).
+ *
+ * @ingroup Hamming
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+ * sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double hamming_normalized_similarity(const Sentence1& s1, const Sentence2& s2, bool pad_ = true,
                                      double score_cutoff = 0.0)
@@ -5998,16 +6241,35 @@ double hamming_normalized_similarity(const Sentence1& s1, const Sentence2& s2, b
     return detail::Hamming::normalized_similarity(s1, s2, pad_, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Cached version of the Hamming scorer: stores the preprocessed first sequence, so it can be compared
+ * with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup Hamming
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedHamming : public detail::CachedDistanceBase<CachedHamming<CharT1>, size_t, 0,
                                                          std::numeric_limits<int64_t>::max()> {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
+    template <typename InputIt1>
+    CachedHamming(InputIt1 first1, InputIt1 last1, bool pad_ = true) : s1(first1, last1), pad(pad_)
+    {}
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+     * sequences of different length throw `std::invalid_argument`. Default is true.
+     */
     template <typename Sentence1>
     explicit CachedHamming(const Sentence1& s1_, bool pad_ = true)
         : CachedHamming(detail::to_begin(s1_), detail::to_end(s1_), pad_)
-    {}
-
-    template <typename InputIt1>
-    CachedHamming(InputIt1 first1, InputIt1 last1, bool pad_ = true) : s1(first1, last1), pad(pad_)
     {}
 
 private:
@@ -6037,8 +6299,6 @@ explicit CachedHamming(const Sentence1& s1_, bool pad_ = true) -> CachedHamming<
 template <typename InputIt1>
 CachedHamming(InputIt1 first1, InputIt1 last1, bool pad_ = true) -> CachedHamming<iter_value_t<InputIt1>>;
 #endif
-
-/**@}*/
 
 } // namespace rapidfuzz
 
@@ -7319,11 +7579,12 @@ class LCSseq : public SimilarityBase<LCSseq, size_t, 0, std::numeric_limits<int6
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup LCSseq LCSseq */
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup LCSseq
+ */
 template <typename InputIt1, typename InputIt2>
 size_t lcs_seq_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                         size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -7331,6 +7592,18 @@ size_t lcs_seq_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
     return detail::LCSseq::distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the longest common subsequence distance.
+ *
+ * @ingroup LCSseq
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t lcs_seq_distance(const Sentence1& s1, const Sentence2& s2,
                         size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -7338,6 +7611,10 @@ size_t lcs_seq_distance(const Sentence1& s1, const Sentence2& s2,
     return detail::LCSseq::distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup LCSseq
+ */
 template <typename InputIt1, typename InputIt2>
 size_t lcs_seq_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                           size_t score_cutoff = 0)
@@ -7345,12 +7622,28 @@ size_t lcs_seq_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, Inpu
     return detail::LCSseq::similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the longest common subsequence similarity.
+ *
+ * @ingroup LCSseq
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t lcs_seq_similarity(const Sentence1& s1, const Sentence2& s2, size_t score_cutoff = 0)
 {
     return detail::LCSseq::similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup LCSseq
+ */
 template <typename InputIt1, typename InputIt2>
 double lcs_seq_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                    double score_cutoff = 1.0)
@@ -7358,12 +7651,29 @@ double lcs_seq_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 fir
     return detail::LCSseq::normalized_distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized longest common subsequence distance as a double between 0.0 (identical)
+ * and 1.0 (completely different).
+ *
+ * @ingroup LCSseq
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double lcs_seq_normalized_distance(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 1.0)
 {
     return detail::LCSseq::normalized_distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup LCSseq
+ */
 template <typename InputIt1, typename InputIt2>
 double lcs_seq_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                      double score_cutoff = 0.0)
@@ -7371,12 +7681,29 @@ double lcs_seq_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 f
     return detail::LCSseq::normalized_similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized longest common subsequence similarity as a double between 0.0 (completely
+ * different) and 1.0 (identical).
+ *
+ * @ingroup LCSseq
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double lcs_seq_normalized_similarity(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0.0)
 {
     return detail::LCSseq::normalized_similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup LCSseq
+ */
 template <typename InputIt1, typename InputIt2>
 Editops lcs_seq_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                         size_t score_hint = std::numeric_limits<size_t>::max())
@@ -7385,6 +7712,18 @@ Editops lcs_seq_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
                                    score_hint);
 }
 
+/**
+ * @brief Calculates the edit operations that turn s1 into s2.
+ *
+ * @ingroup LCSseq
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
+ * @return edit operations required to turn s1 into s2
+ */
 template <typename Sentence1, typename Sentence2>
 Editops lcs_seq_editops(const Sentence1& s1, const Sentence2& s2,
                         size_t score_hint = std::numeric_limits<size_t>::max())
@@ -7430,7 +7769,7 @@ private:
     }
 
 public:
-    MultiLCSseq(size_t count) : input_count(count), pos(0), PM(find_block_count(count) * 64)
+    explicit MultiLCSseq(size_t count) : input_count(count), pos(0), PM(find_block_count(count) * 64)
     {
         str_lens.resize(result_count());
     }
@@ -7514,15 +7853,32 @@ private:
 } /* namespace experimental */
 #endif
 
+/**
+ * @brief Cached version of the longest common subsequence scorer: stores the preprocessed first sequence, so
+ * it can be compared with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup LCSseq
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedLCSseq
     : detail::CachedSimilarityBase<CachedLCSseq<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()> {
-    template <typename Sentence1>
-    explicit CachedLCSseq(const Sentence1& s1_) : CachedLCSseq(detail::to_begin(s1_), detail::to_end(s1_))
-    {}
-
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedLCSseq(InputIt1 first1, InputIt1 last1) : s1(first1, last1), PM(detail::make_range(first1, last1))
+    {}
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     */
+    template <typename Sentence1>
+    explicit CachedLCSseq(const Sentence1& s1_) : CachedLCSseq(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
 private:
@@ -7552,8 +7908,6 @@ explicit CachedLCSseq(const Sentence1& s1_) -> CachedLCSseq<char_type<Sentence1>
 template <typename InputIt1>
 CachedLCSseq(InputIt1 first1, InputIt1 last1) -> CachedLCSseq<iter_value_t<InputIt1>>;
 #endif
-
-/** @} */
 
 } // namespace rapidfuzz
 
@@ -7627,11 +7981,12 @@ class Indel : public DistanceBase<Indel, size_t, 0, std::numeric_limits<int64_t>
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup Indel Indel */
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Indel
+ */
 template <typename InputIt1, typename InputIt2>
 size_t indel_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                       size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -7639,6 +7994,18 @@ size_t indel_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2
     return detail::Indel::distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Indel distance.
+ *
+ * @ingroup Indel
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t indel_distance(const Sentence1& s1, const Sentence2& s2,
                       size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -7646,6 +8013,10 @@ size_t indel_distance(const Sentence1& s1, const Sentence2& s2,
     return detail::Indel::distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Indel
+ */
 template <typename InputIt1, typename InputIt2>
 size_t indel_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                         size_t score_cutoff = 0.0)
@@ -7653,12 +8024,28 @@ size_t indel_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
     return detail::Indel::similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Indel similarity.
+ *
+ * @ingroup Indel
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t indel_similarity(const Sentence1& s1, const Sentence2& s2, size_t score_cutoff = 0.0)
 {
     return detail::Indel::similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Indel
+ */
 template <typename InputIt1, typename InputIt2>
 double indel_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                  double score_cutoff = 1.0)
@@ -7666,12 +8053,29 @@ double indel_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first
     return detail::Indel::normalized_distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Indel distance as a double between 0.0 (identical) and 1.0 (completely
+ * different).
+ *
+ * @ingroup Indel
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double indel_normalized_distance(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 1.0)
 {
     return detail::Indel::normalized_distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Indel
+ */
 template <typename InputIt1, typename InputIt2>
 double indel_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                    double score_cutoff = 0.0)
@@ -7679,12 +8083,29 @@ double indel_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 fir
     return detail::Indel::normalized_similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Indel similarity as a double between 0.0 (completely different) and 1.0
+ * (identical).
+ *
+ * @ingroup Indel
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double indel_normalized_similarity(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0.0)
 {
     return detail::Indel::normalized_similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Indel
+ */
 template <typename InputIt1, typename InputIt2>
 Editops indel_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                       size_t score_hint = std::numeric_limits<size_t>::max())
@@ -7692,6 +8113,18 @@ Editops indel_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2
     return lcs_seq_editops(first1, last1, first2, last2, score_hint);
 }
 
+/**
+ * @brief Calculates the edit operations that turn s1 into s2.
+ *
+ * @ingroup Indel
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
+ * @return edit operations required to turn s1 into s2
+ */
 template <typename Sentence1, typename Sentence2>
 Editops indel_editops(const Sentence1& s1, const Sentence2& s2,
                       size_t score_hint = std::numeric_limits<size_t>::max())
@@ -7709,7 +8142,7 @@ private:
     friend detail::MultiNormalizedMetricBase<MultiIndel<MaxLen>, size_t>;
 
 public:
-    MultiIndel(size_t count) : scorer(count)
+    explicit MultiIndel(size_t count) : scorer(count)
     {}
 
     /**
@@ -7770,16 +8203,33 @@ private:
 } /* namespace experimental */
 #endif
 
+/**
+ * @brief Cached version of the Indel scorer: stores the preprocessed first sequence, so it can be compared
+ * with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup Indel
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedIndel
     : public detail::CachedDistanceBase<CachedIndel<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()> {
-    template <typename Sentence1>
-    explicit CachedIndel(const Sentence1& s1_) : CachedIndel(detail::to_begin(s1_), detail::to_end(s1_))
-    {}
-
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedIndel(InputIt1 first1, InputIt1 last1)
         : s1_len(static_cast<size_t>(std::distance(first1, last1))), scorer(first1, last1)
+    {}
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     */
+    template <typename Sentence1>
+    explicit CachedIndel(const Sentence1& s1_) : CachedIndel(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
 private:
@@ -7814,8 +8264,6 @@ explicit CachedIndel(const Sentence1& s1_) -> CachedIndel<char_type<Sentence1>>;
 template <typename InputIt1>
 CachedIndel(InputIt1 first1, InputIt1 last1) -> CachedIndel<iter_value_t<InputIt1>>;
 #endif
-
-/** @} */
 
 } // namespace rapidfuzz
 
@@ -8706,11 +9154,12 @@ class Jaro : public SimilarityBase<Jaro, double, 0, 1> {
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup Jaro Jaro */
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Jaro
+ */
 template <typename InputIt1, typename InputIt2>
 double jaro_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                      double score_cutoff = 1.0)
@@ -8718,12 +9167,28 @@ double jaro_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 
     return detail::Jaro::distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Jaro distance.
+ *
+ * @ingroup Jaro
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double jaro_distance(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 1.0)
 {
     return detail::Jaro::distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Jaro
+ */
 template <typename InputIt1, typename InputIt2>
 double jaro_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                        double score_cutoff = 0.0)
@@ -8731,12 +9196,28 @@ double jaro_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt
     return detail::Jaro::similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Jaro similarity.
+ *
+ * @ingroup Jaro
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double jaro_similarity(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0.0)
 {
     return detail::Jaro::similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Jaro
+ */
 template <typename InputIt1, typename InputIt2>
 double jaro_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                 double score_cutoff = 1.0)
@@ -8744,12 +9225,29 @@ double jaro_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2
     return detail::Jaro::normalized_distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Jaro distance as a double between 0.0 (identical) and 1.0 (completely
+ * different).
+ *
+ * @ingroup Jaro
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double jaro_normalized_distance(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 1.0)
 {
     return detail::Jaro::normalized_distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Jaro
+ */
 template <typename InputIt1, typename InputIt2>
 double jaro_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                   double score_cutoff = 0.0)
@@ -8757,6 +9255,19 @@ double jaro_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 firs
     return detail::Jaro::normalized_similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Jaro similarity as a double between 0.0 (completely different) and 1.0
+ * (identical).
+ *
+ * @ingroup Jaro
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double jaro_normalized_similarity(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0.0)
 {
@@ -8810,7 +9321,7 @@ private:
     }
 
 public:
-    MultiJaro(size_t count) : input_count(count), PM(find_block_count(count) * 64)
+    explicit MultiJaro(size_t count) : input_count(count), PM(find_block_count(count) * 64)
     {
         /* align for avx2 so we can directly load into avx2 registers */
         str_lens_size = result_count();
@@ -8898,14 +9409,31 @@ private:
 } /* namespace experimental */
 #endif /* RAPIDFUZZ_SIMD */
 
+/**
+ * @brief Cached version of the Jaro scorer: stores the preprocessed first sequence, so it can be compared
+ * with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup Jaro
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedJaro : public detail::CachedSimilarityBase<CachedJaro<CharT1>, double, 0, 1> {
-    template <typename Sentence1>
-    explicit CachedJaro(const Sentence1& s1_) : CachedJaro(detail::to_begin(s1_), detail::to_end(s1_))
-    {}
-
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedJaro(InputIt1 first1, InputIt1 last1) : s1(first1, last1), PM(detail::make_range(first1, last1))
+    {}
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     */
+    template <typename Sentence1>
+    explicit CachedJaro(const Sentence1& s1_) : CachedJaro(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
 private:
@@ -8935,8 +9463,6 @@ explicit CachedJaro(const Sentence1& s1_) -> CachedJaro<char_type<Sentence1>>;
 template <typename InputIt1>
 CachedJaro(InputIt1 first1, InputIt1 last1) -> CachedJaro<iter_value_t<InputIt1>>;
 #endif
-
-/** @} */
 
 } // namespace rapidfuzz
 
@@ -9044,11 +9570,12 @@ class JaroWinkler : public SimilarityBase<JaroWinkler, double, 0, 1, double> {
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup JaroWinkler JaroWinkler */
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup JaroWinkler
+ */
 template <typename InputIt1, typename InputIt2,
           typename = rapidfuzz::rf_enable_if_t<!std::is_same<InputIt2, double>::value>>
 double jaro_winkler_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -9058,6 +9585,19 @@ double jaro_winkler_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, I
                                          score_cutoff);
 }
 
+/**
+ * @brief Calculates the Jaro-Winkler distance.
+ *
+ * @ingroup JaroWinkler
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double jaro_winkler_distance(const Sentence1& s1, const Sentence2& s2, double prefix_weight = 0.1,
                              double score_cutoff = 1.0)
@@ -9065,6 +9605,10 @@ double jaro_winkler_distance(const Sentence1& s1, const Sentence2& s2, double pr
     return detail::JaroWinkler::distance(s1, s2, prefix_weight, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup JaroWinkler
+ */
 template <typename InputIt1, typename InputIt2,
           typename = rapidfuzz::rf_enable_if_t<!std::is_same<InputIt2, double>::value>>
 double jaro_winkler_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -9074,6 +9618,19 @@ double jaro_winkler_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2,
                                            score_cutoff);
 }
 
+/**
+ * @brief Calculates the Jaro-Winkler similarity.
+ *
+ * @ingroup JaroWinkler
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double jaro_winkler_similarity(const Sentence1& s1, const Sentence2& s2, double prefix_weight = 0.1,
                                double score_cutoff = 0.0)
@@ -9081,6 +9638,10 @@ double jaro_winkler_similarity(const Sentence1& s1, const Sentence2& s2, double 
     return detail::JaroWinkler::similarity(s1, s2, prefix_weight, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup JaroWinkler
+ */
 template <typename InputIt1, typename InputIt2,
           typename = rapidfuzz::rf_enable_if_t<!std::is_same<InputIt2, double>::value>>
 double jaro_winkler_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -9090,6 +9651,20 @@ double jaro_winkler_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt
                                                     score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Jaro-Winkler distance as a double between 0.0 (identical) and 1.0
+ * (completely different).
+ *
+ * @ingroup JaroWinkler
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double jaro_winkler_normalized_distance(const Sentence1& s1, const Sentence2& s2, double prefix_weight = 0.1,
                                         double score_cutoff = 1.0)
@@ -9097,6 +9672,10 @@ double jaro_winkler_normalized_distance(const Sentence1& s1, const Sentence2& s2
     return detail::JaroWinkler::normalized_distance(s1, s2, prefix_weight, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup JaroWinkler
+ */
 template <typename InputIt1, typename InputIt2,
           typename = rapidfuzz::rf_enable_if_t<!std::is_same<InputIt2, double>::value>>
 double jaro_winkler_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -9106,6 +9685,20 @@ double jaro_winkler_normalized_similarity(InputIt1 first1, InputIt1 last1, Input
                                                       score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Jaro-Winkler similarity as a double between 0.0 (completely different)
+ * and 1.0 (identical).
+ *
+ * @ingroup JaroWinkler
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double jaro_winkler_normalized_similarity(const Sentence1& s1, const Sentence2& s2,
                                           double prefix_weight = 0.1, double score_cutoff = 0.0)
@@ -9123,7 +9716,8 @@ private:
     friend detail::MultiNormalizedMetricBase<MultiJaroWinkler<MaxLen>, double>;
 
 public:
-    MultiJaroWinkler(size_t count, double prefix_weight_ = 0.1) : scorer(count), prefix_weight(prefix_weight_)
+    explicit MultiJaroWinkler(size_t count, double prefix_weight_ = 0.1)
+        : scorer(count), prefix_weight(prefix_weight_)
     {}
 
     /**
@@ -9209,16 +9803,34 @@ private:
 } /* namespace experimental */
 #endif /* RAPIDFUZZ_SIMD */
 
+/**
+ * @brief Cached version of the Jaro-Winkler scorer: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup JaroWinkler
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedJaroWinkler : public detail::CachedSimilarityBase<CachedJaroWinkler<CharT1>, double, 0, 1> {
-    template <typename Sentence1>
-    explicit CachedJaroWinkler(const Sentence1& s1_, double _prefix_weight = 0.1)
-        : CachedJaroWinkler(detail::to_begin(s1_), detail::to_end(s1_), _prefix_weight)
-    {}
-
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedJaroWinkler(InputIt1 first1, InputIt1 last1, double _prefix_weight = 0.1)
         : prefix_weight(_prefix_weight), s1(first1, last1), PM(detail::make_range(first1, last1))
+    {}
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     * @param _prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+     */
+    template <typename Sentence1>
+    explicit CachedJaroWinkler(const Sentence1& s1_, double _prefix_weight = 0.1)
+        : CachedJaroWinkler(detail::to_begin(s1_), detail::to_end(s1_), _prefix_weight)
     {}
 
 private:
@@ -9251,8 +9863,6 @@ template <typename InputIt1>
 CachedJaroWinkler(InputIt1 first1, InputIt1 last1, double _prefix_weight = 0.1)
     -> CachedJaroWinkler<iter_value_t<InputIt1>>;
 #endif
-
-/** @} */
 
 } // namespace rapidfuzz
 
@@ -10819,139 +11429,11 @@ Editops levenshtein_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup Levenshtein Levenshtein */
 
 /**
- * @brief Calculates the minimum number of insertions, deletions, and substitutions
- * required to change one sequence into the other according to Levenshtein with custom
- * costs for insertion, deletion and substitution
- *
- * @tparam Sentence1 This is a string that can be converted to
- * basic_string_view<char_type>
- * @tparam Sentence2 This is a string that can be converted to
- * basic_string_view<char_type>
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- * @param weights
- *   The weights for the three operations in the form
- *   (insertion, deletion, substitution). Default is {1, 1, 1},
- *   which gives all three operations a weight of 1.
- * @param max
- *   Maximum Levenshtein distance between s1 and s2, that is
- *   considered as a result. If the distance is bigger than max,
- *   max + 1 is returned instead. Default is std::numeric_limits<size_t>::max(),
- *   which deactivates this behaviour.
- *
- * @return returns the levenshtein distance between s1 and s2
- *
- * @remarks
- * @parblock
- * Depending on the input parameters different optimized implementation are used
- * to improve the performance. Worst-case performance is ``O(m * n)``.
- *
- * <b>Insertion = Deletion = Substitution:</b>
- *
- *    This is known as uniform Levenshtein distance and is the distance most commonly
- *    referred to as Levenshtein distance. The following implementation is used
- *    with a worst-case performance of ``O([N/64]M)``.
- *
- *    - if max is 0 the similarity can be calculated using a direct comparision,
- *      since no difference between the strings is allowed.  The time complexity of
- *      this algorithm is ``O(N)``.
- *
- *    - A common prefix/suffix of the two compared strings does not affect
- *      the Levenshtein distance, so the affix is removed before calculating the
- *      similarity.
- *
- *    - If max is <= 3 the mbleven algorithm is used. This algorithm
- *      checks all possible edit operations that are possible under
- *      the threshold `max`. The time complexity of this algorithm is ``O(N)``.
- *
- *    - If the length of the shorter string is <= 64 after removing the common affix
- *      Hyyrös' algorithm is used, which calculates the Levenshtein distance in
- *      parallel. The algorithm is described by @cite hyrro_2002. The time complexity of this
- *      algorithm is ``O(N)``.
- *
- *    - If the length of the shorter string is >= 64 after removing the common affix
- *      a blockwise implementation of Myers' algorithm is used, which calculates
- *      the Levenshtein distance in parallel (64 characters at a time).
- *      The algorithm is described by @cite myers_1999. The time complexity of this
- *      algorithm is ``O([N/64]M)``.
- *
- *
- * <b>Insertion = Deletion, Substitution >= Insertion + Deletion:</b>
- *
- *    Since every Substitution can be performed as Insertion + Deletion, this variant
- *    of the Levenshtein distance only uses Insertions and Deletions. Therefore this
- *    variant is often referred to as InDel-Distance.  The following implementation
- *    is used with a worst-case performance of ``O([N/64]M)``.
- *
- *    - if max is 0 the similarity can be calculated using a direct comparision,
- *      since no difference between the strings is allowed.  The time complexity of
- *      this algorithm is ``O(N)``.
- *
- *    - if max is 1 and the two strings have a similar length, the similarity can be
- *      calculated using a direct comparision aswell, since a substitution would cause
- *      a edit distance higher than max. The time complexity of this algorithm
- *      is ``O(N)``.
- *
- *    - A common prefix/suffix of the two compared strings does not affect
- *      the Levenshtein distance, so the affix is removed before calculating the
- *      similarity.
- *
- *    - If max is <= 4 the mbleven algorithm is used. This algorithm
- *      checks all possible edit operations that are possible under
- *      the threshold `max`. As a difference to the normal Levenshtein distance this
- *      algorithm can even be used up to a threshold of 4 here, since the higher weight
- *      of substitutions decreases the amount of possible edit operations.
- *      The time complexity of this algorithm is ``O(N)``.
- *
- *    - If the length of the shorter string is <= 64 after removing the common affix
- *      Hyyrös' lcs algorithm is used, which calculates the InDel distance in
- *      parallel. The algorithm is described by @cite hyrro_lcs_2004 and is extended with support
- *      for UTF32 in this implementation. The time complexity of this
- *      algorithm is ``O(N)``.
- *
- *    - If the length of the shorter string is >= 64 after removing the common affix
- *      a blockwise implementation of Hyyrös' lcs algorithm is used, which calculates
- *      the Levenshtein distance in parallel (64 characters at a time).
- *      The algorithm is described by @cite hyrro_lcs_2004. The time complexity of this
- *      algorithm is ``O([N/64]M)``.
- *
- * <b>Other weights:</b>
- *
- *   The implementation for other weights is based on Wagner-Fischer.
- *   It has a performance of ``O(N * M)`` and has a memory usage of ``O(N)``.
- *   Further details can be found in @cite wagner_fischer_1974.
- * @endparblock
- *
- * @par Examples
- * @parblock
- * Find the Levenshtein distance between two strings:
- * @code{.cpp}
- * // dist is 2
- * size_t dist = levenshtein_distance("lewenstein", "levenshtein");
- * @endcode
- *
- * Setting a maximum distance allows the implementation to select
- * a more efficient implementation:
- * @code{.cpp}
- * // dist is 2
- * size_t dist = levenshtein_distance("lewenstein", "levenshtein", {1, 1, 1}, 1);
- * @endcode
- *
- * It is possible to select different weights by passing a `weight` struct.
- * @code{.cpp}
- * // dist is 3
- * size_t dist = levenshtein_distance("lewenstein", "levenshtein", {1, 1, 2});
- * @endcode
- * @endparblock
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Levenshtein
  */
 template <typename InputIt1, typename InputIt2>
 size_t levenshtein_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -10962,6 +11444,22 @@ size_t levenshtein_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, In
     return detail::Levenshtein::distance(first1, last1, first2, last2, weights, score_cutoff, score_hint);
 }
 
+/**
+ * @brief Calculates the Levenshtein distance.
+ *
+ * @ingroup Levenshtein
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1,
+ * 1}.
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t levenshtein_distance(const Sentence1& s1, const Sentence2& s2,
                             LevenshteinWeightTable weights = {1, 1, 1},
@@ -10971,6 +11469,10 @@ size_t levenshtein_distance(const Sentence1& s1, const Sentence2& s2,
     return detail::Levenshtein::distance(s1, s2, weights, score_cutoff, score_hint);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Levenshtein
+ */
 template <typename InputIt1, typename InputIt2>
 size_t levenshtein_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                               LevenshteinWeightTable weights = {1, 1, 1}, size_t score_cutoff = 0,
@@ -10979,6 +11481,22 @@ size_t levenshtein_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, 
     return detail::Levenshtein::similarity(first1, last1, first2, last2, weights, score_cutoff, score_hint);
 }
 
+/**
+ * @brief Calculates the Levenshtein similarity.
+ *
+ * @ingroup Levenshtein
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1,
+ * 1}.
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t levenshtein_similarity(const Sentence1& s1, const Sentence2& s2,
                               LevenshteinWeightTable weights = {1, 1, 1}, size_t score_cutoff = 0,
@@ -10987,6 +11505,10 @@ size_t levenshtein_similarity(const Sentence1& s1, const Sentence2& s2,
     return detail::Levenshtein::similarity(s1, s2, weights, score_cutoff, score_hint);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Levenshtein
+ */
 template <typename InputIt1, typename InputIt2>
 double levenshtein_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                        LevenshteinWeightTable weights = {1, 1, 1}, double score_cutoff = 1.0,
@@ -10996,6 +11518,23 @@ double levenshtein_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2
                                                     score_hint);
 }
 
+/**
+ * @brief Calculates the normalized Levenshtein distance as a double between 0.0 (identical) and 1.0
+ * (completely different).
+ *
+ * @ingroup Levenshtein
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1,
+ * 1}.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double levenshtein_normalized_distance(const Sentence1& s1, const Sentence2& s2,
                                        LevenshteinWeightTable weights = {1, 1, 1}, double score_cutoff = 1.0,
@@ -11005,63 +11544,8 @@ double levenshtein_normalized_distance(const Sentence1& s1, const Sentence2& s2,
 }
 
 /**
- * @brief Calculates a normalized levenshtein distance using custom
- * costs for insertion, deletion and substitution.
- *
- * @tparam Sentence1 This is a string that can be converted to
- * basic_string_view<char_type>
- * @tparam Sentence2 This is a string that can be converted to
- * basic_string_view<char_type>
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- * @param weights
- *   The weights for the three operations in the form
- *   (insertion, deletion, substitution). Default is {1, 1, 1},
- *   which gives all three operations a weight of 1.
- * @param score_cutoff
- *   Optional argument for a score threshold as a float between 0 and 1.0.
- *   For ratio < score_cutoff 0 is returned instead. Default is 0,
- *   which deactivates this behaviour.
- *
- * @return Normalized weighted levenshtein distance between s1 and s2
- *   as a double between 0 and 1.0
- *
- * @see levenshtein()
- *
- * @remarks
- * @parblock
- * The normalization of the Levenshtein distance is performed in the following way:
- *
- * \f{align*}{
- *   ratio &= \frac{distance(s1, s2)}{max_dist}
- * \f}
- * @endparblock
- *
- *
- * @par Examples
- * @parblock
- * Find the normalized Levenshtein distance between two strings:
- * @code{.cpp}
- * // ratio is 81.81818181818181
- * double ratio = normalized_levenshtein("lewenstein", "levenshtein");
- * @endcode
- *
- * Setting a score_cutoff allows the implementation to select
- * a more efficient implementation:
- * @code{.cpp}
- * // ratio is 0.0
- * double ratio = normalized_levenshtein("lewenstein", "levenshtein", {1, 1, 1}, 85.0);
- * @endcode
- *
- * It is possible to select different weights by passing a `weight` struct
- * @code{.cpp}
- * // ratio is 85.71428571428571
- * double ratio = normalized_levenshtein("lewenstein", "levenshtein", {1, 1, 2});
- * @endcode
- * @endparblock
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Levenshtein
  */
 template <typename InputIt1, typename InputIt2>
 double levenshtein_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -11072,6 +11556,23 @@ double levenshtein_normalized_similarity(InputIt1 first1, InputIt1 last1, InputI
                                                       score_hint);
 }
 
+/**
+ * @brief Calculates the normalized Levenshtein similarity as a double between 0.0 (completely different)
+ * and 1.0 (identical).
+ *
+ * @ingroup Levenshtein
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1,
+ * 1}.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double levenshtein_normalized_similarity(const Sentence1& s1, const Sentence2& s2,
                                          LevenshteinWeightTable weights = {1, 1, 1},
@@ -11081,19 +11582,8 @@ double levenshtein_normalized_similarity(const Sentence1& s1, const Sentence2& s
 }
 
 /**
- * @brief Return list of EditOp describing how to turn s1 into s2.
- *
- * @tparam Sentence1 This is a string that can be converted to
- * basic_string_view<char_type>
- * @tparam Sentence2 This is a string that can be converted to
- * basic_string_view<char_type>
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- *
- * @return Edit operations required to turn s1 into s2
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Levenshtein
  */
 template <typename InputIt1, typename InputIt2>
 Editops levenshtein_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -11103,6 +11593,18 @@ Editops levenshtein_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, In
                                        score_hint);
 }
 
+/**
+ * @brief Calculates the edit operations that turn s1 into s2.
+ *
+ * @ingroup Levenshtein
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
+ * @return edit operations required to turn s1 into s2
+ */
 template <typename Sentence1, typename Sentence2>
 Editops levenshtein_editops(const Sentence1& s1, const Sentence2& s2,
                             size_t score_hint = std::numeric_limits<size_t>::max())
@@ -11149,7 +11651,7 @@ private:
     }
 
 public:
-    MultiLevenshtein(size_t count, LevenshteinWeightTable aWeights = {1, 1, 1})
+    explicit MultiLevenshtein(size_t count, LevenshteinWeightTable aWeights = {1, 1, 1})
         : input_count(count), PM(find_block_count(count) * 64), weights(aWeights)
     {
         str_lens.resize(result_count());
@@ -11271,17 +11773,36 @@ private:
 } /* namespace experimental */
 #endif /* RAPIDFUZZ_SIMD */
 
+/**
+ * @brief Cached version of the Levenshtein scorer: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup Levenshtein
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedLevenshtein : public detail::CachedDistanceBase<CachedLevenshtein<CharT1>, size_t, 0,
                                                              std::numeric_limits<int64_t>::max()> {
-    template <typename Sentence1>
-    explicit CachedLevenshtein(const Sentence1& s1_, LevenshteinWeightTable aWeights = {1, 1, 1})
-        : CachedLevenshtein(detail::to_begin(s1_), detail::to_end(s1_), aWeights)
-    {}
-
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedLevenshtein(InputIt1 first1, InputIt1 last1, LevenshteinWeightTable aWeights = {1, 1, 1})
         : s1(first1, last1), PM(detail::make_range(first1, last1)), weights(aWeights)
+    {}
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     * @param aWeights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1,
+     * 1, 1}.
+     */
+    template <typename Sentence1>
+    explicit CachedLevenshtein(const Sentence1& s1_, LevenshteinWeightTable aWeights = {1, 1, 1})
+        : CachedLevenshtein(detail::to_begin(s1_), detail::to_end(s1_), aWeights)
     {}
 
 private:
@@ -11340,8 +11861,6 @@ template <typename InputIt1>
 CachedLevenshtein(InputIt1 first1, InputIt1 last1, LevenshteinWeightTable aWeights = {1, 1, 1})
     -> CachedLevenshtein<iter_value_t<InputIt1>>;
 #endif
-
-/** @} */
 
 } // namespace rapidfuzz
 
@@ -12298,34 +12817,11 @@ Editops osa_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup OSA OSA */
 
 /**
- * @brief Calculates the optimal string alignment (OSA) distance between two strings.
- *
- * @details
- * Both strings require a similar length
- *
- *
- * @tparam Sentence1 This is a string that can be converted to
- * basic_string_view<char_type>
- * @tparam Sentence2 This is a string that can be converted to
- * basic_string_view<char_type>
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- * @param max
- *   Maximum OSA distance between s1 and s2, that is
- *   considered as a result. If the distance is bigger than max,
- *   max + 1 is returned instead. Default is std::numeric_limits<size_t>::max(),
- *   which deactivates this behaviour.
- *
- * @return OSA distance between s1 and s2
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup OSA
  */
 template <typename InputIt1, typename InputIt2>
 size_t osa_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -12334,6 +12830,18 @@ size_t osa_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 l
     return detail::OSA::distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the optimal string alignment (OSA) distance.
+ *
+ * @ingroup OSA
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t osa_distance(const Sentence1& s1, const Sentence2& s2,
                     size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -12341,6 +12849,10 @@ size_t osa_distance(const Sentence1& s1, const Sentence2& s2,
     return detail::OSA::distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup OSA
+ */
 template <typename InputIt1, typename InputIt2>
 size_t osa_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                       size_t score_cutoff = 0)
@@ -12348,12 +12860,28 @@ size_t osa_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2
     return detail::OSA::similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the optimal string alignment (OSA) similarity.
+ *
+ * @ingroup OSA
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t osa_similarity(const Sentence1& s1, const Sentence2& s2, size_t score_cutoff = 0)
 {
     return detail::OSA::similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup OSA
+ */
 template <typename InputIt1, typename InputIt2>
 double osa_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                double score_cutoff = 1.0)
@@ -12361,6 +12889,19 @@ double osa_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2,
     return detail::OSA::normalized_distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized optimal string alignment (OSA) distance as a double between 0.0
+ * (identical) and 1.0 (completely different).
+ *
+ * @ingroup OSA
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double osa_normalized_distance(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 1.0)
 {
@@ -12368,28 +12909,8 @@ double osa_normalized_distance(const Sentence1& s1, const Sentence2& s2, double 
 }
 
 /**
- * @brief Calculates a normalized hamming similarity
- *
- * @details
- * Both string require a similar length
- *
- *
- * @tparam Sentence1 This is a string that can be converted to
- * basic_string_view<char_type>
- * @tparam Sentence2 This is a string that can be converted to
- * basic_string_view<char_type>
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- * @param score_cutoff
- *   Optional argument for a score threshold as a float between 0 and 1.0.
- *   For ratio < score_cutoff 0 is returned instead. Default is 0,
- *   which deactivates this behaviour.
- *
- * @return Normalized hamming distance between s1 and s2
- *   as a float between 0 and 1.0
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup OSA
  */
 template <typename InputIt1, typename InputIt2>
 double osa_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -12398,6 +12919,19 @@ double osa_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first
     return detail::OSA::normalized_similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized optimal string alignment (OSA) similarity as a double between 0.0
+ * (completely different) and 1.0 (identical).
+ *
+ * @ingroup OSA
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double osa_normalized_similarity(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0.0)
 {
@@ -12405,23 +12939,8 @@ double osa_normalized_similarity(const Sentence1& s1, const Sentence2& s2, doubl
 }
 
 /**
- * @brief Calculates the edit operations required to turn s1 into s2 with the minimal number of
- *        insertions, deletions, substitutions and transpositions of adjacent characters, where no
- *        substring is edited more than once (optimal string alignment).
- *
- * @details
- * The alignment is calculated using the bitparallel algorithm and Hirschbergs algorithm, so the memory
- * usage stays low for long strings.
- *
- * @param s1
- *   string to compare with s2 (for type info check Template parameters above)
- * @param s2
- *   string to compare with s1 (for type info check Template parameters above)
- * @param score_hint
- *   Expected OSA distance between s1 and s2. This is used to select a faster implementation. Default is
- *   std::numeric_limits<size_t>::max(), which deactivates this behaviour.
- *
- * @return Edit operations required to turn s1 into s2
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup OSA
  */
 template <typename InputIt1, typename InputIt2>
 Editops osa_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -12431,6 +12950,18 @@ Editops osa_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 l
                                score_hint);
 }
 
+/**
+ * @brief Calculates the edit operations that turn s1 into s2.
+ *
+ * @ingroup OSA
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
+ * @return edit operations required to turn s1 into s2
+ */
 template <typename Sentence1, typename Sentence2>
 Editops osa_editops(const Sentence1& s1, const Sentence2& s2,
                     size_t score_hint = std::numeric_limits<size_t>::max())
@@ -12476,7 +13007,7 @@ private:
     }
 
 public:
-    MultiOSA(size_t count) : input_count(count), PM(find_block_count(count) * 64)
+    explicit MultiOSA(size_t count) : input_count(count), PM(find_block_count(count) * 64)
     {
         str_lens.resize(result_count());
     }
@@ -12559,15 +13090,32 @@ private:
 } /* namespace experimental */
 #endif
 
+/**
+ * @brief Cached version of the optimal string alignment (OSA) scorer: stores the preprocessed first sequence,
+ * so it can be compared with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup OSA
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedOSA
     : public detail::CachedDistanceBase<CachedOSA<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()> {
-    template <typename Sentence1>
-    explicit CachedOSA(const Sentence1& s1_) : CachedOSA(detail::to_begin(s1_), detail::to_end(s1_))
-    {}
-
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedOSA(InputIt1 first1, InputIt1 last1) : s1(first1, last1), PM(detail::make_range(first1, last1))
+    {}
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     */
+    template <typename Sentence1>
+    explicit CachedOSA(const Sentence1& s1_) : CachedOSA(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
 private:
@@ -12608,8 +13156,6 @@ template <typename InputIt1>
 CachedOSA(InputIt1 first1, InputIt1 last1) -> CachedOSA<iter_value_t<InputIt1>>;
 #endif
 
-/**@}*/
-
 } // namespace rapidfuzz
 
 namespace rapidfuzz {
@@ -12640,11 +13186,12 @@ class Postfix : public SimilarityBase<Postfix, size_t, 0, std::numeric_limits<in
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup Postfix Postfix */
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Postfix
+ */
 template <typename InputIt1, typename InputIt2>
 size_t postfix_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                         size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -12652,6 +13199,18 @@ size_t postfix_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
     return detail::Postfix::distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Postfix distance.
+ *
+ * @ingroup Postfix
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t postfix_distance(const Sentence1& s1, const Sentence2& s2,
                         size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -12659,6 +13218,10 @@ size_t postfix_distance(const Sentence1& s1, const Sentence2& s2,
     return detail::Postfix::distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Postfix
+ */
 template <typename InputIt1, typename InputIt2>
 size_t postfix_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                           size_t score_cutoff = 0)
@@ -12666,12 +13229,28 @@ size_t postfix_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, Inpu
     return detail::Postfix::similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Postfix similarity.
+ *
+ * @ingroup Postfix
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t postfix_similarity(const Sentence1& s1, const Sentence2& s2, size_t score_cutoff = 0)
 {
     return detail::Postfix::similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Postfix
+ */
 template <typename InputIt1, typename InputIt2>
 double postfix_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                    double score_cutoff = 1.0)
@@ -12679,12 +13258,29 @@ double postfix_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 fir
     return detail::Postfix::normalized_distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Postfix distance as a double between 0.0 (identical) and 1.0 (completely
+ * different).
+ *
+ * @ingroup Postfix
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double postfix_normalized_distance(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 1.0)
 {
     return detail::Postfix::normalized_distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Postfix
+ */
 template <typename InputIt1, typename InputIt2>
 double postfix_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                      double score_cutoff = 0.0)
@@ -12692,21 +13288,51 @@ double postfix_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 f
     return detail::Postfix::normalized_similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Postfix similarity as a double between 0.0 (completely different) and 1.0
+ * (identical).
+ *
+ * @ingroup Postfix
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double postfix_normalized_similarity(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0.0)
 {
     return detail::Postfix::normalized_similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Cached version of the Postfix scorer: stores the preprocessed first sequence, so it can be compared
+ * with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup Postfix
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedPostfix : public detail::CachedSimilarityBase<CachedPostfix<CharT1>, size_t, 0,
                                                            std::numeric_limits<int64_t>::max()> {
-    template <typename Sentence1>
-    explicit CachedPostfix(const Sentence1& s1_) : CachedPostfix(detail::to_begin(s1_), detail::to_end(s1_))
-    {}
-
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedPostfix(InputIt1 first1, InputIt1 last1) : s1(first1, last1)
+    {}
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     */
+    template <typename Sentence1>
+    explicit CachedPostfix(const Sentence1& s1_) : CachedPostfix(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
 private:
@@ -12736,8 +13362,6 @@ explicit CachedPostfix(const Sentence1& s1_) -> CachedPostfix<char_type<Sentence
 template <typename InputIt1>
 CachedPostfix(InputIt1 first1, InputIt1 last1) -> CachedPostfix<iter_value_t<InputIt1>>;
 #endif
-
-/**@}*/
 
 } // namespace rapidfuzz
 
@@ -12769,11 +13393,12 @@ class Prefix : public SimilarityBase<Prefix, size_t, 0, std::numeric_limits<int6
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup Prefix Prefix */
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Prefix
+ */
 template <typename InputIt1, typename InputIt2>
 size_t prefix_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                        size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -12781,6 +13406,18 @@ size_t prefix_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt
     return detail::Prefix::distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Prefix distance.
+ *
+ * @ingroup Prefix
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t prefix_distance(const Sentence1& s1, const Sentence2& s2,
                        size_t score_cutoff = std::numeric_limits<size_t>::max())
@@ -12788,6 +13425,10 @@ size_t prefix_distance(const Sentence1& s1, const Sentence2& s2,
     return detail::Prefix::distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Prefix
+ */
 template <typename InputIt1, typename InputIt2>
 size_t prefix_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                          size_t score_cutoff = 0)
@@ -12795,12 +13436,28 @@ size_t prefix_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, Input
     return detail::Prefix::similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Prefix similarity.
+ *
+ * @ingroup Prefix
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t prefix_similarity(const Sentence1& s1, const Sentence2& s2, size_t score_cutoff = 0)
 {
     return detail::Prefix::similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Prefix
+ */
 template <typename InputIt1, typename InputIt2>
 double prefix_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                   double score_cutoff = 1.0)
@@ -12808,12 +13465,29 @@ double prefix_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 firs
     return detail::Prefix::normalized_distance(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Prefix distance as a double between 0.0 (identical) and 1.0 (completely
+ * different).
+ *
+ * @ingroup Prefix
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double prefix_normalized_distance(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 1.0)
 {
     return detail::Prefix::normalized_distance(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Prefix
+ */
 template <typename InputIt1, typename InputIt2>
 double prefix_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                     double score_cutoff = 0.0)
@@ -12821,21 +13495,51 @@ double prefix_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 fi
     return detail::Prefix::normalized_similarity(first1, last1, first2, last2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Prefix similarity as a double between 0.0 (completely different) and 1.0
+ * (identical).
+ *
+ * @ingroup Prefix
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double prefix_normalized_similarity(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0.0)
 {
     return detail::Prefix::normalized_similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Cached version of the Prefix scorer: stores the preprocessed first sequence, so it can be compared
+ * with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup Prefix
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedPrefix : public detail::CachedSimilarityBase<CachedPrefix<CharT1>, size_t, 0,
                                                           std::numeric_limits<int64_t>::max()> {
-    template <typename Sentence1>
-    explicit CachedPrefix(const Sentence1& s1_) : CachedPrefix(detail::to_begin(s1_), detail::to_end(s1_))
-    {}
-
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedPrefix(InputIt1 first1, InputIt1 last1) : s1(first1, last1)
+    {}
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     */
+    template <typename Sentence1>
+    explicit CachedPrefix(const Sentence1& s1_) : CachedPrefix(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
 private:
@@ -12864,8 +13568,6 @@ explicit CachedPrefix(const Sentence1& s1_) -> CachedPrefix<char_type<Sentence1>
 template <typename InputIt1>
 CachedPrefix(InputIt1 first1, InputIt1 last1) -> CachedPrefix<iter_value_t<InputIt1>>;
 #endif
-
-/**@}*/
 
 } // namespace rapidfuzz
 
@@ -13043,11 +13745,12 @@ class SmithWaterman : public SimilarityBase<SmithWaterman, size_t, 0, std::numer
 
 namespace rapidfuzz {
 
-/**
- * @addtogroup Distance
- * @{
- */
+/** @defgroup SmithWaterman SmithWaterman */
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup SmithWaterman
+ */
 template <typename InputIt1, typename InputIt2>
 size_t smith_waterman_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                SmithWatermanWeightTable weights = {1, -1, -1},
@@ -13056,6 +13759,20 @@ size_t smith_waterman_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2,
     return detail::SmithWaterman::distance(first1, last1, first2, last2, weights, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Calculates the Smith-Waterman distance.
+ *
+ * @ingroup SmithWaterman
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+ * can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @return distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t smith_waterman_distance(const Sentence1& s1, const Sentence2& s2,
                                SmithWatermanWeightTable weights = {1, -1, -1},
@@ -13065,38 +13782,8 @@ size_t smith_waterman_distance(const Sentence1& s1, const Sentence2& s2,
 }
 
 /**
- * @brief Calculates the score of the best local alignment of two sequences according to
- * Smith and Waterman
- *
- * @details
- * A local alignment aligns a part of each sequence, so both of them can start and end with
- * characters that are not aligned. The algorithm is described by @cite smith_waterman_1981.
- * Gaps have a cost that is linear in their length. The time complexity is ``O(N * M)`` and
- * the memory usage is ``O(N)``.
- *
- * The distance and the normalized functions use the score of an alignment that matches all of
- * the shorter sequence as maximum, which is ``weights.match * min(len1, len2)``. So a sequence
- * that is part of the other one has a normalized similarity of 1.0. When exactly one of the
- * sequences is empty, the maximum and the distance are 0, while the normalized similarity is
- * 0.0 and the normalized distance 1.0.
- *
- * @tparam InputIt1 iterator of the first sequence
- * @tparam InputIt2 iterator of the second sequence
- *
- * @param first1 start of the first sequence
- * @param last1 end of the first sequence
- * @param first2 start of the second sequence
- * @param last2 end of the second sequence
- * @param weights
- *   The scores in the form (match, mismatch, gap). Default is {1, -1, -1}, so the
- *   similarity is the number of matches minus the number of mismatches and skipped
- *   characters. match has to be positive, while mismatch and gap can't be.
- *   Otherwise std::invalid_argument is thrown.
- * @param score_cutoff
- *   Optional argument for a score threshold. For a similarity < score_cutoff
- *   0 is returned instead. Default is 0, which deactivates this behaviour.
- *
- * @return score of the best local alignment of the two sequences
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup SmithWaterman
  */
 template <typename InputIt1, typename InputIt2>
 size_t smith_waterman_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -13106,6 +13793,20 @@ size_t smith_waterman_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first
                                              score_cutoff);
 }
 
+/**
+ * @brief Calculates the Smith-Waterman similarity.
+ *
+ * @ingroup SmithWaterman
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+ * can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
+ * @return similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 size_t smith_waterman_similarity(const Sentence1& s1, const Sentence2& s2,
                                  SmithWatermanWeightTable weights = {1, -1, -1}, size_t score_cutoff = 0)
@@ -13113,6 +13814,10 @@ size_t smith_waterman_similarity(const Sentence1& s1, const Sentence2& s2,
     return detail::SmithWaterman::similarity(s1, s2, weights, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup SmithWaterman
+ */
 template <typename InputIt1, typename InputIt2>
 double smith_waterman_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                           SmithWatermanWeightTable weights = {1, -1, -1},
@@ -13122,6 +13827,21 @@ double smith_waterman_normalized_distance(InputIt1 first1, InputIt1 last1, Input
                                                       score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Smith-Waterman distance as a double between 0.0 (identical) and 1.0
+ * (completely different).
+ *
+ * @ingroup SmithWaterman
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+ * can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @return normalized distance between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double smith_waterman_normalized_distance(const Sentence1& s1, const Sentence2& s2,
                                           SmithWatermanWeightTable weights = {1, -1, -1},
@@ -13130,6 +13850,10 @@ double smith_waterman_normalized_distance(const Sentence1& s1, const Sentence2& 
     return detail::SmithWaterman::normalized_distance(s1, s2, weights, score_cutoff, score_cutoff);
 }
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup SmithWaterman
+ */
 template <typename InputIt1, typename InputIt2>
 double smith_waterman_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                             SmithWatermanWeightTable weights = {1, -1, -1},
@@ -13139,6 +13863,21 @@ double smith_waterman_normalized_similarity(InputIt1 first1, InputIt1 last1, Inp
                                                         score_cutoff);
 }
 
+/**
+ * @brief Calculates the normalized Smith-Waterman similarity as a double between 0.0 (completely different)
+ * and 1.0 (identical).
+ *
+ * @ingroup SmithWaterman
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+ * can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @return normalized similarity between s1 and s2
+ */
 template <typename Sentence1, typename Sentence2>
 double smith_waterman_normalized_similarity(const Sentence1& s1, const Sentence2& s2,
                                             SmithWatermanWeightTable weights = {1, -1, -1},
@@ -13179,6 +13918,10 @@ double smith_waterman_normalized_similarity(const Sentence1& s1, const Sentence2
  * @return the score, the part of the first sequence as src_start and src_end
  *   and the part of the second sequence as dest_start and dest_end
  */
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup SmithWaterman
+ */
 template <typename InputIt1, typename InputIt2>
 ScoreAlignment<size_t>
 smith_waterman_alignment(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
@@ -13188,6 +13931,20 @@ smith_waterman_alignment(InputIt1 first1, InputIt1 last1, InputIt2 first2, Input
                                             detail::make_range(first2, last2), weights, score_cutoff);
 }
 
+/**
+ * @brief Calculates the best local alignment as its score and the part of each sequence that it covers.
+ *
+ * @ingroup SmithWaterman
+ * @tparam Sentence1 sequence type with begin() and end()
+ * @tparam Sentence2 sequence type with begin() and end()
+ * @param s1 first sequence
+ * @param s2 second sequence
+ * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+ * can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
+ * @return the score and the aligned parts as src_start/src_end and dest_start/dest_end
+ */
 template <typename Sentence1, typename Sentence2>
 ScoreAlignment<size_t> smith_waterman_alignment(const Sentence1& s1, const Sentence2& s2,
                                                 SmithWatermanWeightTable weights = {1, -1, -1},
@@ -13197,20 +13954,40 @@ ScoreAlignment<size_t> smith_waterman_alignment(const Sentence1& s1, const Sente
                                             score_cutoff);
 }
 
+/**
+ * @brief Cached version of the Smith-Waterman scorer: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
+ *
+ * Calling the member functions does not modify the object, so an instance can be shared between threads.
+ *
+ * @ingroup SmithWaterman
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedSmithWaterman : public detail::CachedSimilarityBase<CachedSmithWaterman<CharT1>, size_t, 0,
                                                                  std::numeric_limits<int64_t>::max()> {
-    template <typename Sentence1>
-    explicit CachedSmithWaterman(const Sentence1& s1_, SmithWatermanWeightTable aWeights = {1, -1, -1})
-        : CachedSmithWaterman(detail::to_begin(s1_), detail::to_end(s1_), aWeights)
-    {}
 
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedSmithWaterman(InputIt1 first1, InputIt1 last1, SmithWatermanWeightTable aWeights = {1, -1, -1})
         : s1(first1, last1), weights(aWeights)
     {
         detail::smith_waterman_check_weights(weights);
     }
+
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to the member functions
+     * @param aWeights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+     * can't be. Default is {1, -1, -1}.
+     */
+    template <typename Sentence1>
+    explicit CachedSmithWaterman(const Sentence1& s1_, SmithWatermanWeightTable aWeights = {1, -1, -1})
+        : CachedSmithWaterman(detail::to_begin(s1_), detail::to_end(s1_), aWeights)
+    {}
 
 private:
     friend detail::CachedSimilarityBase<CachedSmithWaterman<CharT1>, size_t, 0,
@@ -13253,8 +14030,6 @@ template <typename InputIt1>
 CachedSmithWaterman(InputIt1 first1, InputIt1 last1, SmithWatermanWeightTable aWeights = {1, -1, -1})
     -> CachedSmithWaterman<iter_value_t<InputIt1>>;
 #endif
-
-/**@}*/
 
 } // namespace rapidfuzz
 
@@ -13395,69 +14170,31 @@ ReturnType opcodes_apply_impl(const Opcodes& ops, InputIt1 first1, InputIt1 last
 
 } // namespace detail
 
-/**
- * @defgroup Distance Distance Algorithms
- * @brief String distance and similarity measurements.
- * @{
- */
-
-template <typename CharT, typename InputIt1, typename InputIt2>
-std::basic_string<CharT> editops_apply_str(const Editops& ops, InputIt1 first1, InputIt1 last1,
-                                           InputIt2 first2, InputIt2 last2)
+template <typename ReturnType, typename InputIt1, typename InputIt2>
+ReturnType Editops::apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const
 {
-    return detail::editops_apply_impl<std::basic_string<CharT>>(ops, first1, last1, first2, last2);
+    return detail::editops_apply_impl<ReturnType>(*this, first1, last1, first2, last2);
 }
 
-template <typename CharT, typename Sentence1, typename Sentence2>
-std::basic_string<CharT> editops_apply_str(const Editops& ops, const Sentence1& s1, const Sentence2& s2)
+template <typename ReturnType, typename Sentence1, typename Sentence2>
+ReturnType Editops::apply(const Sentence1& s1, const Sentence2& s2) const
 {
-    return detail::editops_apply_impl<std::basic_string<CharT>>(ops, detail::to_begin(s1), detail::to_end(s1),
-                                                                detail::to_begin(s2), detail::to_end(s2));
+    return detail::editops_apply_impl<ReturnType>(*this, detail::to_begin(s1), detail::to_end(s1),
+                                                  detail::to_begin(s2), detail::to_end(s2));
 }
 
-template <typename CharT, typename InputIt1, typename InputIt2>
-std::basic_string<CharT> opcodes_apply_str(const Opcodes& ops, InputIt1 first1, InputIt1 last1,
-                                           InputIt2 first2, InputIt2 last2)
+template <typename ReturnType, typename InputIt1, typename InputIt2>
+ReturnType Opcodes::apply(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2) const
 {
-    return detail::opcodes_apply_impl<std::basic_string<CharT>>(ops, first1, last1, first2, last2);
+    return detail::opcodes_apply_impl<ReturnType>(*this, first1, last1, first2, last2);
 }
 
-template <typename CharT, typename Sentence1, typename Sentence2>
-std::basic_string<CharT> opcodes_apply_str(const Opcodes& ops, const Sentence1& s1, const Sentence2& s2)
+template <typename ReturnType, typename Sentence1, typename Sentence2>
+ReturnType Opcodes::apply(const Sentence1& s1, const Sentence2& s2) const
 {
-    return detail::opcodes_apply_impl<std::basic_string<CharT>>(ops, detail::to_begin(s1), detail::to_end(s1),
-                                                                detail::to_begin(s2), detail::to_end(s2));
+    return detail::opcodes_apply_impl<ReturnType>(*this, detail::to_begin(s1), detail::to_end(s1),
+                                                  detail::to_begin(s2), detail::to_end(s2));
 }
-
-template <typename CharT, typename InputIt1, typename InputIt2>
-std::vector<CharT> editops_apply_vec(const Editops& ops, InputIt1 first1, InputIt1 last1, InputIt2 first2,
-                                     InputIt2 last2)
-{
-    return detail::editops_apply_impl<std::vector<CharT>>(ops, first1, last1, first2, last2);
-}
-
-template <typename CharT, typename Sentence1, typename Sentence2>
-std::vector<CharT> editops_apply_vec(const Editops& ops, const Sentence1& s1, const Sentence2& s2)
-{
-    return detail::editops_apply_impl<std::vector<CharT>>(ops, detail::to_begin(s1), detail::to_end(s1),
-                                                          detail::to_begin(s2), detail::to_end(s2));
-}
-
-template <typename CharT, typename InputIt1, typename InputIt2>
-std::vector<CharT> opcodes_apply_vec(const Opcodes& ops, InputIt1 first1, InputIt1 last1, InputIt2 first2,
-                                     InputIt2 last2)
-{
-    return detail::opcodes_apply_impl<std::vector<CharT>>(ops, first1, last1, first2, last2);
-}
-
-template <typename CharT, typename Sentence1, typename Sentence2>
-std::vector<CharT> opcodes_apply_vec(const Opcodes& ops, const Sentence1& s1, const Sentence2& s2)
-{
-    return detail::opcodes_apply_impl<std::vector<CharT>>(ops, detail::to_begin(s1), detail::to_end(s1),
-                                                          detail::to_begin(s2), detail::to_end(s2));
-}
-
-/** @} */
 
 } // namespace rapidfuzz
 
@@ -13552,6 +14289,13 @@ inline double ratio_from_norm_sim(double norm_sim, double score_cutoff)
  */
 
 /**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
+
+/**
  * @brief calculates a simple ratio between two strings
  *
  * @details
@@ -13578,15 +14322,12 @@ inline double ratio_from_norm_sim(double norm_sim, double score_cutoff)
 template <typename Sentence1, typename Sentence2>
 double ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
-
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
 struct MultiRatio {
 public:
-    MultiRatio(size_t count) : input_count(count), scorer(count)
+    explicit MultiRatio(size_t count) : input_count(count), scorer(count)
     {}
 
     size_t result_count() const
@@ -13630,21 +14371,48 @@ private:
 } /* namespace experimental */
 #endif
 
-// TODO documentation
+/**
+ * @brief Cached version of fuzz::ratio: stores the preprocessed first sequence, so it can be compared with
+ * many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedRatio(InputIt1 first1, InputIt1 last1) : cached_indel(first1, last1)
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1 sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
-    CachedRatio(const Sentence1& s1) : cached_indel(s1)
+    explicit CachedRatio(const Sentence1& s1) : cached_indel(s1)
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -13660,19 +14428,47 @@ template <typename InputIt1>
 CachedRatio(InputIt1 first1, InputIt1 last1) -> CachedRatio<iter_value_t<InputIt1>>;
 #endif
 
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
 template <typename InputIt1, typename InputIt2>
 ScoreAlignment<double> partial_ratio_alignment(InputIt1 first1, InputIt1 last1, InputIt2 first2,
                                                InputIt2 last2, double score_cutoff = 0);
 
+/**
+ * @brief calculates the fuzz::partial_ratio and the position of the best alignment
+ *
+ * @tparam Sentence1 This is a string that can be converted to
+ * basic_string_view<char_type>
+ * @tparam Sentence2 This is a string that can be converted to
+ * basic_string_view<char_type>
+ *
+ * @param s1 string to compare with s2
+ * @param s2 string to compare with s1
+ * @param score_cutoff Optional argument for a score threshold between 0% and
+ * 100%. Matches with a lower score than this number will not be returned.
+ * Defaults to 0.
+ *
+ * @return the ratio as `score` and the aligned part of s1 (`src_start`, `src_end`)
+ * and of s2 (`dest_start`, `dest_end`), or 0 as score when ratio < score_cutoff
+ */
 template <typename Sentence1, typename Sentence2>
 ScoreAlignment<double> partial_ratio_alignment(const Sentence1& s1, const Sentence2& s2,
                                                double score_cutoff = 0);
 
 /**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double partial_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                     double score_cutoff = 0);
+
+/**
  * @brief calculates the fuzz::ratio of the optimal string alignment
  *
  * @details
- * test @cite hyrro_2004 @cite wagner_fischer_1974
  * @code{.cpp}
  * // score is 100
  * double score = partial_ratio("this is a test", "this is a test!")
@@ -13696,27 +14492,51 @@ ScoreAlignment<double> partial_ratio_alignment(const Sentence1& s1, const Senten
 template <typename Sentence1, typename Sentence2>
 double partial_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double partial_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                     double score_cutoff = 0);
-
+/**
+ * @brief Cached version of fuzz::partial_ratio: stores the preprocessed first sequence, so it can be compared
+ * with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedPartialRatio {
     template <typename>
     friend struct CachedWRatio;
 
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedPartialRatio(InputIt1 first1, InputIt1 last1);
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedPartialRatio(const Sentence1& s1_)
         : CachedPartialRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -13733,6 +14553,14 @@ explicit CachedPartialRatio(const Sentence1& s1) -> CachedPartialRatio<char_type
 template <typename InputIt1>
 CachedPartialRatio(InputIt1 first1, InputIt1 last1) -> CachedPartialRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double token_sort_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                        double score_cutoff = 0);
 
 /**
  * @brief Sorts the words in the strings and calculates the fuzz::ratio between
@@ -13763,16 +14591,12 @@ CachedPartialRatio(InputIt1 first1, InputIt1 last1) -> CachedPartialRatio<iter_v
 template <typename Sentence1, typename Sentence2>
 double token_sort_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double token_sort_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                        double score_cutoff = 0);
-
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
 struct MultiTokenSortRatio {
 public:
-    MultiTokenSortRatio(size_t count) : scorer(count)
+    explicit MultiTokenSortRatio(size_t count) : scorer(count)
     {}
 
     size_t result_count() const
@@ -13812,23 +14636,50 @@ private:
 #endif
 
 // todo CachedRatio speed for equal strings vs original implementation
-// TODO documentation
+/**
+ * @brief Cached version of fuzz::token_sort_ratio: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedTokenSortRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedTokenSortRatio(InputIt1 first1, InputIt1 last1)
         : s1_sorted(detail::sorted_split(first1, last1).join()), cached_ratio(s1_sorted)
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1 sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedTokenSortRatio(const Sentence1& s1)
         : CachedTokenSortRatio(detail::to_begin(s1), detail::to_end(s1))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -13844,6 +14695,14 @@ explicit CachedTokenSortRatio(const Sentence1& s1) -> CachedTokenSortRatio<char_
 template <typename InputIt1>
 CachedTokenSortRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenSortRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double partial_token_sort_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                                double score_cutoff = 0);
 
 /**
  * @brief Sorts the words in the strings and calculates the fuzz::partial_ratio
@@ -13868,27 +14727,50 @@ CachedTokenSortRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenSortRatio<it
 template <typename Sentence1, typename Sentence2>
 double partial_token_sort_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double partial_token_sort_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                                double score_cutoff = 0);
-
-// TODO documentation
+/**
+ * @brief Cached version of fuzz::partial_token_sort_ratio: stores the preprocessed first sequence, so it can
+ * be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedPartialTokenSortRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedPartialTokenSortRatio(InputIt1 first1, InputIt1 last1)
         : s1_sorted(detail::sorted_split(first1, last1).join()), cached_partial_ratio(s1_sorted)
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1 sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedPartialTokenSortRatio(const Sentence1& s1)
         : CachedPartialTokenSortRatio(detail::to_begin(s1), detail::to_end(s1))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -13906,6 +14788,14 @@ template <typename InputIt1>
 CachedPartialTokenSortRatio(InputIt1 first1, InputIt1 last1)
     -> CachedPartialTokenSortRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double token_set_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                       double score_cutoff = 0);
 
 /**
  * @brief Compares the words in the strings based on unique and common words
@@ -13938,27 +14828,50 @@ CachedPartialTokenSortRatio(InputIt1 first1, InputIt1 last1)
 template <typename Sentence1, typename Sentence2>
 double token_set_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double token_set_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                       double score_cutoff = 0);
-
-// TODO documentation
+/**
+ * @brief Cached version of fuzz::token_set_ratio: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedTokenSetRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedTokenSetRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1), tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size()))
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedTokenSetRatio(const Sentence1& s1_)
         : CachedTokenSetRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -13974,6 +14887,14 @@ explicit CachedTokenSetRatio(const Sentence1& s1) -> CachedTokenSetRatio<char_ty
 template <typename InputIt1>
 CachedTokenSetRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenSetRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double partial_token_set_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                               double score_cutoff = 0);
 
 /**
  * @brief Compares the words in the strings based on unique and common words
@@ -13997,27 +14918,50 @@ CachedTokenSetRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenSetRatio<iter
 template <typename Sentence1, typename Sentence2>
 double partial_token_set_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double partial_token_set_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                               double score_cutoff = 0);
-
-// TODO documentation
+/**
+ * @brief Cached version of fuzz::partial_token_set_ratio: stores the preprocessed first sequence, so it can
+ * be compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedPartialTokenSetRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedPartialTokenSetRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1), tokens_s1(detail::sorted_split(s1.data(), s1.data() + s1.size()))
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedPartialTokenSetRatio(const Sentence1& s1_)
         : CachedPartialTokenSetRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -14034,6 +14978,13 @@ template <typename InputIt1>
 CachedPartialTokenSetRatio(InputIt1 first1, InputIt1 last1)
     -> CachedPartialTokenSetRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
 
 /**
  * @brief Helper method that returns the maximum of fuzz::token_set_ratio and
@@ -14057,11 +15008,17 @@ CachedPartialTokenSetRatio(InputIt1 first1, InputIt1 last1)
 template <typename Sentence1, typename Sentence2>
 double token_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
-
+/**
+ * @brief Cached version of fuzz::token_ratio: stores the preprocessed first sequence, so it can be compared
+ * with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedTokenRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedTokenRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1),
@@ -14070,15 +15027,34 @@ struct CachedTokenRatio {
           cached_ratio_s1_sorted(s1_sorted)
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedTokenRatio(const Sentence1& s1_)
         : CachedTokenRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -14096,6 +15072,14 @@ explicit CachedTokenRatio(const Sentence1& s1) -> CachedTokenRatio<char_type<Sen
 template <typename InputIt1>
 CachedTokenRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenRatio<iter_value_t<InputIt1>>;
 #endif
+
+/**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double partial_token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                           double score_cutoff = 0);
 
 /**
  * @brief Helper method that returns the maximum of
@@ -14120,12 +15104,17 @@ CachedTokenRatio(InputIt1 first1, InputIt1 last1) -> CachedTokenRatio<iter_value
 template <typename Sentence1, typename Sentence2>
 double partial_token_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double partial_token_ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
-                           double score_cutoff = 0);
-
+/**
+ * @brief Cached version of fuzz::partial_token_ratio: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedPartialTokenRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedPartialTokenRatio(InputIt1 first1, InputIt1 last1)
         : s1(first1, last1),
@@ -14133,15 +15122,34 @@ struct CachedPartialTokenRatio {
           s1_sorted(tokens_s1.join())
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedPartialTokenRatio(const Sentence1& s1_)
         : CachedPartialTokenRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -14160,10 +15168,14 @@ CachedPartialTokenRatio(InputIt1 first1, InputIt1 last1) -> CachedPartialTokenRa
 #endif
 
 /**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double WRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
+
+/**
  * @brief Calculates a weighted ratio based on the other ratio algorithms
- *
- * @details
- * @todo add a detailed description
  *
  * @tparam Sentence1 This is a string that can be converted to
  * basic_string_view<char_type>
@@ -14183,22 +15195,47 @@ CachedPartialTokenRatio(InputIt1 first1, InputIt1 last1) -> CachedPartialTokenRa
 template <typename Sentence1, typename Sentence2>
 double WRatio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double WRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
-
+/**
+ * @brief Cached version of fuzz::WRatio: stores the preprocessed first sequence, so it can be compared with
+ * many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedWRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
-    explicit CachedWRatio(InputIt1 first1, InputIt1 last1);
+    CachedWRatio(InputIt1 first1, InputIt1 last1);
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
-    CachedWRatio(const Sentence1& s1_) : CachedWRatio(detail::to_begin(s1_), detail::to_end(s1_))
+    explicit CachedWRatio(const Sentence1& s1_) : CachedWRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
@@ -14221,10 +15258,14 @@ CachedWRatio(InputIt1 first1, InputIt1 last1) -> CachedWRatio<iter_value_t<Input
 #endif
 
 /**
+ * @brief Overload taking the sequences as iterator ranges `[first1, last1)` and `[first2, last2)`.
+ * @ingroup Fuzz
+ */
+template <typename InputIt1, typename InputIt2>
+double QRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
+
+/**
  * @brief Calculates a quick ratio between two strings using fuzz.ratio
- *
- * @details
- * @todo add a detailed description
  *
  * @tparam Sentence1 This is a string that can be converted to
  * basic_string_view<char_type>
@@ -14244,15 +15285,12 @@ CachedWRatio(InputIt1 first1, InputIt1 last1) -> CachedWRatio<iter_value_t<Input
 template <typename Sentence1, typename Sentence2>
 double QRatio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
-template <typename InputIt1, typename InputIt2>
-double QRatio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, double score_cutoff = 0);
-
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
 struct MultiQRatio {
 public:
-    MultiQRatio(size_t count) : scorer(count)
+    explicit MultiQRatio(size_t count) : scorer(count)
     {}
 
     size_t result_count() const
@@ -14304,20 +15342,48 @@ private:
 } /* namespace experimental */
 #endif
 
+/**
+ * @brief Cached version of fuzz::QRatio: stores the preprocessed first sequence, so it can be compared with
+ * many sequences faster.
+ *
+ * @tparam CharT1 character type of the stored sequence
+ */
 template <typename CharT1>
 struct CachedQRatio {
+    /**
+     * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
+     */
     template <typename InputIt1>
     CachedQRatio(InputIt1 first1, InputIt1 last1) : s1(first1, last1), cached_ratio(first1, last1)
     {}
 
+    /**
+     * @brief Preprocesses the first sequence.
+     * @tparam Sentence1 sequence type with begin() and end()
+     * @param s1_ sequence that is compared with the sequences passed to `similarity`
+     */
     template <typename Sentence1>
     explicit CachedQRatio(const Sentence1& s1_) : CachedQRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    /**
+     * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
+     */
     template <typename InputIt2>
     double similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                       double score_hint = 0.0) const;
 
+    /**
+     * @brief Calculates the ratio between the stored sequence and `s2`.
+     *
+     * @tparam Sentence2 sequence type with begin() and end()
+     * @param s2 second sequence
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
+     * @return the ratio as a double between 0 and 100
+     */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
