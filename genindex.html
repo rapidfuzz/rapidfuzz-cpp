@@ -1,0 +1,836 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><link rel="index" title="Index" href="#"><link rel="search" title="Search" href="search.html">
+
+    <!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 --><title>Index - RapidFuzz C++ documentation</title>
+<link rel="stylesheet" type="text/css" href="_static/pygments.css?v=0fc419ee" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/custom.css?v=6a5f83dd" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #272822;
+  --color-code-foreground: #f8f8f2;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #272822;
+  --color-code-foreground: #f8f8f2;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #272822;
+  --color-code-foreground: #f8f8f2;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">RapidFuzz C++  documentation</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon no-toc" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
+  
+  <span class="sidebar-brand-text">RapidFuzz C++  documentation</span>
+  
+</a><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <ul>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Usage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="fuzz.html">fuzz</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="distance/index.html">distance</a><input aria-label="Toggle navigation of distance" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="distance/DamerauLevenshtein.html">Damerau Levenshtein</a></li>
+<li class="toctree-l2"><a class="reference internal" href="distance/Hamming.html">Hamming</a></li>
+<li class="toctree-l2"><a class="reference internal" href="distance/Indel.html">Indel</a></li>
+<li class="toctree-l2"><a class="reference internal" href="distance/Jaro.html">Jaro</a></li>
+<li class="toctree-l2"><a class="reference internal" href="distance/JaroWinkler.html">Jaro-Winkler</a></li>
+<li class="toctree-l2"><a class="reference internal" href="distance/Levenshtein.html">Levenshtein</a></li>
+<li class="toctree-l2"><a class="reference internal" href="distance/LCSseq.html">Longest Common Subsequence</a></li>
+<li class="toctree-l2"><a class="reference internal" href="distance/OSA.html">Optimal String Alignment (OSA)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="distance/Prefix.html">Prefix</a></li>
+<li class="toctree-l2"><a class="reference internal" href="distance/Postfix.html">Postfix</a></li>
+<li class="toctree-l2"><a class="reference internal" href="distance/SmithWaterman.html">Smith-Waterman</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="references.html">References</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/rapidfuzz/rapidfuzz-cpp">GitHub Repository</a></li>
+</ul>
+
+</div>
+</div>
+
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon no-toc" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          
+<section class="genindex-section">
+  <h1 id="index">Index</h1>
+  <div class="genindex-jumpbox"><a href="#D"><strong>D</strong></a> | <a href="#E"><strong>E</strong></a> | <a href="#H"><strong>H</strong></a> | <a href="#I"><strong>I</strong></a> | <a href="#J"><strong>J</strong></a> | <a href="#L"><strong>L</strong></a> | <a href="#O"><strong>O</strong></a> | <a href="#P"><strong>P</strong></a> | <a href="#Q"><strong>Q</strong></a> | <a href="#R"><strong>R</strong></a> | <a href="#S"><strong>S</strong></a> | <a href="#T"><strong>T</strong></a> | <a href="#W"><strong>W</strong></a></div>
+</section>
+<section id="D" class="genindex-section">
+  <h2>D</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/DamerauLevenshtein.html#_CPPv4I00E28damerau_levenshtein_distance6size_t8InputIt18InputIt18InputIt28InputIt26size_t">damerau_levenshtein_distance (C++ function)</a>, <a href="distance/DamerauLevenshtein.html#_CPPv4I00E28damerau_levenshtein_distance6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+        <li><a href="distance/DamerauLevenshtein.html#_CPPv4I00E27damerau_levenshtein_editops7Editops8InputIt18InputIt18InputIt28InputIt2">damerau_levenshtein_editops (C++ function)</a>, <a href="distance/DamerauLevenshtein.html#_CPPv4I00E27damerau_levenshtein_editops7EditopsRK9Sentence1RK9Sentence2">[1]</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/DamerauLevenshtein.html#_CPPv4I00E39damerau_levenshtein_normalized_distanced8InputIt18InputIt18InputIt28InputIt2d">damerau_levenshtein_normalized_distance (C++ function)</a>, <a href="distance/DamerauLevenshtein.html#_CPPv4I00E39damerau_levenshtein_normalized_distancedRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/DamerauLevenshtein.html#_CPPv4I00E41damerau_levenshtein_normalized_similarityd8InputIt18InputIt18InputIt28InputIt2d">damerau_levenshtein_normalized_similarity (C++ function)</a>, <a href="distance/DamerauLevenshtein.html#_CPPv4I00E41damerau_levenshtein_normalized_similaritydRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/DamerauLevenshtein.html#_CPPv4I00E30damerau_levenshtein_similarity6size_t8InputIt18InputIt18InputIt28InputIt26size_t">damerau_levenshtein_similarity (C++ function)</a>, <a href="distance/DamerauLevenshtein.html#_CPPv4I00E30damerau_levenshtein_similarity6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="E" class="genindex-section">
+  <h2>E</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/index.html#_CPPv48EditType">EditType (C++ enum)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N8EditType6DeleteE">EditType::Delete (C++ enumerator)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N8EditType6InsertE">EditType::Insert (C++ enumerator)</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/index.html#_CPPv4N8EditType4NoneE">EditType::None (C++ enumerator)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N8EditType7ReplaceE">EditType::Replace (C++ enumerator)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N8EditType9TransposeE">EditType::Transpose (C++ enumerator)</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="H" class="genindex-section">
+  <h2>H</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/Hamming.html#_CPPv4I00E16hamming_distance6size_t8InputIt18InputIt18InputIt28InputIt2b6size_t">hamming_distance (C++ function)</a>, <a href="distance/Hamming.html#_CPPv4I00E16hamming_distance6size_tRK9Sentence1RK9Sentence2b6size_t">[1]</a>
+</li>
+        <li><a href="distance/Hamming.html#_CPPv4I00E15hamming_editops7Editops8InputIt18InputIt18InputIt28InputIt2b6size_t">hamming_editops (C++ function)</a>, <a href="distance/Hamming.html#_CPPv4I00E15hamming_editops7EditopsRK9Sentence1RK9Sentence2b6size_t">[1]</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/Hamming.html#_CPPv4I00E27hamming_normalized_distanced8InputIt18InputIt18InputIt28InputIt2bd">hamming_normalized_distance (C++ function)</a>, <a href="distance/Hamming.html#_CPPv4I00E27hamming_normalized_distancedRK9Sentence1RK9Sentence2bd">[1]</a>
+</li>
+        <li><a href="distance/Hamming.html#_CPPv4I00E29hamming_normalized_similarityd8InputIt18InputIt18InputIt28InputIt2bd">hamming_normalized_similarity (C++ function)</a>, <a href="distance/Hamming.html#_CPPv4I00E29hamming_normalized_similaritydRK9Sentence1RK9Sentence2bd">[1]</a>
+</li>
+        <li><a href="distance/Hamming.html#_CPPv4I00E18hamming_similarity6size_t8InputIt18InputIt18InputIt28InputIt2b6size_t">hamming_similarity (C++ function)</a>, <a href="distance/Hamming.html#_CPPv4I00E18hamming_similarity6size_tRK9Sentence1RK9Sentence2b6size_t">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="I" class="genindex-section">
+  <h2>I</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/Indel.html#_CPPv4I00E14indel_distance6size_t8InputIt18InputIt18InputIt28InputIt26size_t">indel_distance (C++ function)</a>, <a href="distance/Indel.html#_CPPv4I00E14indel_distance6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+        <li><a href="distance/Indel.html#_CPPv4I00E13indel_editops7Editops8InputIt18InputIt18InputIt28InputIt26size_t">indel_editops (C++ function)</a>, <a href="distance/Indel.html#_CPPv4I00E13indel_editops7EditopsRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/Indel.html#_CPPv4I00E25indel_normalized_distanced8InputIt18InputIt18InputIt28InputIt2d">indel_normalized_distance (C++ function)</a>, <a href="distance/Indel.html#_CPPv4I00E25indel_normalized_distancedRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/Indel.html#_CPPv4I00E27indel_normalized_similarityd8InputIt18InputIt18InputIt28InputIt2d">indel_normalized_similarity (C++ function)</a>, <a href="distance/Indel.html#_CPPv4I00E27indel_normalized_similaritydRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/Indel.html#_CPPv4I00E16indel_similarity6size_t8InputIt18InputIt18InputIt28InputIt26size_t">indel_similarity (C++ function)</a>, <a href="distance/Indel.html#_CPPv4I00E16indel_similarity6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="J" class="genindex-section">
+  <h2>J</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/Jaro.html#_CPPv4I00E13jaro_distanced8InputIt18InputIt18InputIt28InputIt2d">jaro_distance (C++ function)</a>, <a href="distance/Jaro.html#_CPPv4I00E13jaro_distancedRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/Jaro.html#_CPPv4I00E24jaro_normalized_distanced8InputIt18InputIt18InputIt28InputIt2d">jaro_normalized_distance (C++ function)</a>, <a href="distance/Jaro.html#_CPPv4I00E24jaro_normalized_distancedRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/Jaro.html#_CPPv4I00E26jaro_normalized_similarityd8InputIt18InputIt18InputIt28InputIt2d">jaro_normalized_similarity (C++ function)</a>, <a href="distance/Jaro.html#_CPPv4I00E26jaro_normalized_similaritydRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/Jaro.html#_CPPv4I00E15jaro_similarityd8InputIt18InputIt18InputIt28InputIt2d">jaro_similarity (C++ function)</a>, <a href="distance/Jaro.html#_CPPv4I00E15jaro_similaritydRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/JaroWinkler.html#_CPPv4I000E21jaro_winkler_distanced8InputIt18InputIt18InputIt28InputIt2dd">jaro_winkler_distance (C++ function)</a>, <a href="distance/JaroWinkler.html#_CPPv4I00E21jaro_winkler_distancedRK9Sentence1RK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/JaroWinkler.html#_CPPv4I000E32jaro_winkler_normalized_distanced8InputIt18InputIt18InputIt28InputIt2dd">jaro_winkler_normalized_distance (C++ function)</a>, <a href="distance/JaroWinkler.html#_CPPv4I00E32jaro_winkler_normalized_distancedRK9Sentence1RK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/JaroWinkler.html#_CPPv4I000E34jaro_winkler_normalized_similarityd8InputIt18InputIt18InputIt28InputIt2dd">jaro_winkler_normalized_similarity (C++ function)</a>, <a href="distance/JaroWinkler.html#_CPPv4I00E34jaro_winkler_normalized_similaritydRK9Sentence1RK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/JaroWinkler.html#_CPPv4I000E23jaro_winkler_similarityd8InputIt18InputIt18InputIt28InputIt2dd">jaro_winkler_similarity (C++ function)</a>, <a href="distance/JaroWinkler.html#_CPPv4I00E23jaro_winkler_similaritydRK9Sentence1RK9Sentence2dd">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="L" class="genindex-section">
+  <h2>L</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/LCSseq.html#_CPPv4I00E16lcs_seq_distance6size_t8InputIt18InputIt18InputIt28InputIt26size_t">lcs_seq_distance (C++ function)</a>, <a href="distance/LCSseq.html#_CPPv4I00E16lcs_seq_distance6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+        <li><a href="distance/LCSseq.html#_CPPv4I00E15lcs_seq_editops7Editops8InputIt18InputIt18InputIt28InputIt26size_t">lcs_seq_editops (C++ function)</a>, <a href="distance/LCSseq.html#_CPPv4I00E15lcs_seq_editops7EditopsRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+        <li><a href="distance/LCSseq.html#_CPPv4I00E27lcs_seq_normalized_distanced8InputIt18InputIt18InputIt28InputIt2d">lcs_seq_normalized_distance (C++ function)</a>, <a href="distance/LCSseq.html#_CPPv4I00E27lcs_seq_normalized_distancedRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/LCSseq.html#_CPPv4I00E29lcs_seq_normalized_similarityd8InputIt18InputIt18InputIt28InputIt2d">lcs_seq_normalized_similarity (C++ function)</a>, <a href="distance/LCSseq.html#_CPPv4I00E29lcs_seq_normalized_similaritydRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/LCSseq.html#_CPPv4I00E18lcs_seq_similarity6size_t8InputIt18InputIt18InputIt28InputIt26size_t">lcs_seq_similarity (C++ function)</a>, <a href="distance/LCSseq.html#_CPPv4I00E18lcs_seq_similarity6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/Levenshtein.html#_CPPv4I00E20levenshtein_distance6size_t8InputIt18InputIt18InputIt28InputIt222LevenshteinWeightTable6size_t6size_t">levenshtein_distance (C++ function)</a>, <a href="distance/Levenshtein.html#_CPPv4I00E20levenshtein_distance6size_tRK9Sentence1RK9Sentence222LevenshteinWeightTable6size_t6size_t">[1]</a>
+</li>
+        <li><a href="distance/Levenshtein.html#_CPPv4I00E19levenshtein_editops7Editops8InputIt18InputIt18InputIt28InputIt26size_t">levenshtein_editops (C++ function)</a>, <a href="distance/Levenshtein.html#_CPPv4I00E19levenshtein_editops7EditopsRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+        <li><a href="distance/Levenshtein.html#_CPPv4I00E31levenshtein_normalized_distanced8InputIt18InputIt18InputIt28InputIt222LevenshteinWeightTabledd">levenshtein_normalized_distance (C++ function)</a>, <a href="distance/Levenshtein.html#_CPPv4I00E31levenshtein_normalized_distancedRK9Sentence1RK9Sentence222LevenshteinWeightTabledd">[1]</a>
+</li>
+        <li><a href="distance/Levenshtein.html#_CPPv4I00E33levenshtein_normalized_similarityd8InputIt18InputIt18InputIt28InputIt222LevenshteinWeightTabledd">levenshtein_normalized_similarity (C++ function)</a>, <a href="distance/Levenshtein.html#_CPPv4I00E33levenshtein_normalized_similaritydRK9Sentence1RK9Sentence222LevenshteinWeightTabledd">[1]</a>
+</li>
+        <li><a href="distance/Levenshtein.html#_CPPv4I00E22levenshtein_similarity6size_t8InputIt18InputIt18InputIt28InputIt222LevenshteinWeightTable6size_t6size_t">levenshtein_similarity (C++ function)</a>, <a href="distance/Levenshtein.html#_CPPv4I00E22levenshtein_similarity6size_tRK9Sentence1RK9Sentence222LevenshteinWeightTable6size_t6size_t">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="O" class="genindex-section">
+  <h2>O</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/OSA.html#_CPPv4I00E12osa_distance6size_t8InputIt18InputIt18InputIt28InputIt26size_t">osa_distance (C++ function)</a>, <a href="distance/OSA.html#_CPPv4I00E12osa_distance6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+        <li><a href="distance/OSA.html#_CPPv4I00E11osa_editops7Editops8InputIt18InputIt18InputIt28InputIt26size_t">osa_editops (C++ function)</a>, <a href="distance/OSA.html#_CPPv4I00E11osa_editops7EditopsRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/OSA.html#_CPPv4I00E23osa_normalized_distanced8InputIt18InputIt18InputIt28InputIt2d">osa_normalized_distance (C++ function)</a>, <a href="distance/OSA.html#_CPPv4I00E23osa_normalized_distancedRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/OSA.html#_CPPv4I00E25osa_normalized_similarityd8InputIt18InputIt18InputIt28InputIt2d">osa_normalized_similarity (C++ function)</a>, <a href="distance/OSA.html#_CPPv4I00E25osa_normalized_similaritydRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/OSA.html#_CPPv4I00E14osa_similarity6size_t8InputIt18InputIt18InputIt28InputIt26size_t">osa_similarity (C++ function)</a>, <a href="distance/OSA.html#_CPPv4I00E14osa_similarity6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="P" class="genindex-section">
+  <h2>P</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="fuzz.html#_CPPv4I00E13partial_ratiod8InputIt18InputIt18InputIt28InputIt2d">partial_ratio (C++ function)</a>, <a href="fuzz.html#_CPPv4I00E13partial_ratiodRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I00E23partial_ratio_alignment14ScoreAlignmentIdE8InputIt18InputIt18InputIt28InputIt2d">partial_ratio_alignment (C++ function)</a>, <a href="fuzz.html#_CPPv4I00E23partial_ratio_alignment14ScoreAlignmentIdERK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I00E19partial_token_ratiod8InputIt18InputIt18InputIt28InputIt2d">partial_token_ratio (C++ function)</a>, <a href="fuzz.html#_CPPv4I00E19partial_token_ratiodRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I00E23partial_token_set_ratiod8InputIt18InputIt18InputIt28InputIt2d">partial_token_set_ratio (C++ function)</a>, <a href="fuzz.html#_CPPv4I00E23partial_token_set_ratiodRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I00E24partial_token_sort_ratiod8InputIt18InputIt18InputIt28InputIt2d">partial_token_sort_ratio (C++ function)</a>, <a href="fuzz.html#_CPPv4I00E24partial_token_sort_ratiodRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/Postfix.html#_CPPv4I00E16postfix_distance6size_t8InputIt18InputIt18InputIt28InputIt26size_t">postfix_distance (C++ function)</a>, <a href="distance/Postfix.html#_CPPv4I00E16postfix_distance6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/Postfix.html#_CPPv4I00E27postfix_normalized_distanced8InputIt18InputIt18InputIt28InputIt2d">postfix_normalized_distance (C++ function)</a>, <a href="distance/Postfix.html#_CPPv4I00E27postfix_normalized_distancedRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/Postfix.html#_CPPv4I00E29postfix_normalized_similarityd8InputIt18InputIt18InputIt28InputIt2d">postfix_normalized_similarity (C++ function)</a>, <a href="distance/Postfix.html#_CPPv4I00E29postfix_normalized_similaritydRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/Postfix.html#_CPPv4I00E18postfix_similarity6size_t8InputIt18InputIt18InputIt28InputIt26size_t">postfix_similarity (C++ function)</a>, <a href="distance/Postfix.html#_CPPv4I00E18postfix_similarity6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+        <li><a href="distance/Prefix.html#_CPPv4I00E15prefix_distance6size_t8InputIt18InputIt18InputIt28InputIt26size_t">prefix_distance (C++ function)</a>, <a href="distance/Prefix.html#_CPPv4I00E15prefix_distance6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+        <li><a href="distance/Prefix.html#_CPPv4I00E26prefix_normalized_distanced8InputIt18InputIt18InputIt28InputIt2d">prefix_normalized_distance (C++ function)</a>, <a href="distance/Prefix.html#_CPPv4I00E26prefix_normalized_distancedRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/Prefix.html#_CPPv4I00E28prefix_normalized_similarityd8InputIt18InputIt18InputIt28InputIt2d">prefix_normalized_similarity (C++ function)</a>, <a href="distance/Prefix.html#_CPPv4I00E28prefix_normalized_similaritydRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="distance/Prefix.html#_CPPv4I00E17prefix_similarity6size_t8InputIt18InputIt18InputIt28InputIt26size_t">prefix_similarity (C++ function)</a>, <a href="distance/Prefix.html#_CPPv4I00E17prefix_similarity6size_tRK9Sentence1RK9Sentence26size_t">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="Q" class="genindex-section">
+  <h2>Q</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="fuzz.html#_CPPv4I00E6QRatiod8InputIt18InputIt18InputIt28InputIt2d">QRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I00E6QRatiodRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="R" class="genindex-section">
+  <h2>R</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/DamerauLevenshtein.html#_CPPv4I0EN9rapidfuzz24CachedDamerauLevenshteinE">rapidfuzz::CachedDamerauLevenshtein (C++ struct)</a>
+</li>
+        <li><a href="distance/DamerauLevenshtein.html#_CPPv4I0EN9rapidfuzz24CachedDamerauLevenshtein24CachedDamerauLevenshteinE8InputIt18InputIt1">rapidfuzz::CachedDamerauLevenshtein::CachedDamerauLevenshtein (C++ function)</a>, <a href="distance/DamerauLevenshtein.html#_CPPv4I0EN9rapidfuzz24CachedDamerauLevenshtein24CachedDamerauLevenshteinERK9Sentence1">[1]</a>
+</li>
+        <li><a href="distance/DamerauLevenshtein.html#_CPPv4I0ENK9rapidfuzz24CachedDamerauLevenshtein8distanceE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedDamerauLevenshtein::distance (C++ function)</a>, <a href="distance/DamerauLevenshtein.html#_CPPv4I0ENK9rapidfuzz24CachedDamerauLevenshtein8distanceE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/DamerauLevenshtein.html#_CPPv4I0ENK9rapidfuzz24CachedDamerauLevenshtein19normalized_distanceEd8InputIt28InputIt2dd">rapidfuzz::CachedDamerauLevenshtein::normalized_distance (C++ function)</a>, <a href="distance/DamerauLevenshtein.html#_CPPv4I0ENK9rapidfuzz24CachedDamerauLevenshtein19normalized_distanceEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/DamerauLevenshtein.html#_CPPv4I0ENK9rapidfuzz24CachedDamerauLevenshtein21normalized_similarityEd8InputIt28InputIt2dd">rapidfuzz::CachedDamerauLevenshtein::normalized_similarity (C++ function)</a>, <a href="distance/DamerauLevenshtein.html#_CPPv4I0ENK9rapidfuzz24CachedDamerauLevenshtein21normalized_similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/DamerauLevenshtein.html#_CPPv4I0ENK9rapidfuzz24CachedDamerauLevenshtein10similarityE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedDamerauLevenshtein::similarity (C++ function)</a>, <a href="distance/DamerauLevenshtein.html#_CPPv4I0ENK9rapidfuzz24CachedDamerauLevenshtein10similarityE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Hamming.html#_CPPv4I0EN9rapidfuzz13CachedHammingE">rapidfuzz::CachedHamming (C++ struct)</a>
+</li>
+        <li><a href="distance/Hamming.html#_CPPv4I0EN9rapidfuzz13CachedHamming13CachedHammingE8InputIt18InputIt1b">rapidfuzz::CachedHamming::CachedHamming (C++ function)</a>, <a href="distance/Hamming.html#_CPPv4I0EN9rapidfuzz13CachedHamming13CachedHammingERK9Sentence1b">[1]</a>
+</li>
+        <li><a href="distance/Hamming.html#_CPPv4I0ENK9rapidfuzz13CachedHamming8distanceE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedHamming::distance (C++ function)</a>, <a href="distance/Hamming.html#_CPPv4I0ENK9rapidfuzz13CachedHamming8distanceE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Hamming.html#_CPPv4I0ENK9rapidfuzz13CachedHamming19normalized_distanceEd8InputIt28InputIt2dd">rapidfuzz::CachedHamming::normalized_distance (C++ function)</a>, <a href="distance/Hamming.html#_CPPv4I0ENK9rapidfuzz13CachedHamming19normalized_distanceEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Hamming.html#_CPPv4I0ENK9rapidfuzz13CachedHamming21normalized_similarityEd8InputIt28InputIt2dd">rapidfuzz::CachedHamming::normalized_similarity (C++ function)</a>, <a href="distance/Hamming.html#_CPPv4I0ENK9rapidfuzz13CachedHamming21normalized_similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Hamming.html#_CPPv4I0ENK9rapidfuzz13CachedHamming10similarityE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedHamming::similarity (C++ function)</a>, <a href="distance/Hamming.html#_CPPv4I0ENK9rapidfuzz13CachedHamming10similarityE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Indel.html#_CPPv4I0EN9rapidfuzz11CachedIndelE">rapidfuzz::CachedIndel (C++ struct)</a>
+</li>
+        <li><a href="distance/Indel.html#_CPPv4I0EN9rapidfuzz11CachedIndel11CachedIndelE8InputIt18InputIt1">rapidfuzz::CachedIndel::CachedIndel (C++ function)</a>, <a href="distance/Indel.html#_CPPv4I0EN9rapidfuzz11CachedIndel11CachedIndelERK9Sentence1">[1]</a>
+</li>
+        <li><a href="distance/Indel.html#_CPPv4I0ENK9rapidfuzz11CachedIndel8distanceE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedIndel::distance (C++ function)</a>, <a href="distance/Indel.html#_CPPv4I0ENK9rapidfuzz11CachedIndel8distanceE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Indel.html#_CPPv4I0ENK9rapidfuzz11CachedIndel19normalized_distanceEd8InputIt28InputIt2dd">rapidfuzz::CachedIndel::normalized_distance (C++ function)</a>, <a href="distance/Indel.html#_CPPv4I0ENK9rapidfuzz11CachedIndel19normalized_distanceEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Indel.html#_CPPv4I0ENK9rapidfuzz11CachedIndel21normalized_similarityEd8InputIt28InputIt2dd">rapidfuzz::CachedIndel::normalized_similarity (C++ function)</a>, <a href="distance/Indel.html#_CPPv4I0ENK9rapidfuzz11CachedIndel21normalized_similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Indel.html#_CPPv4I0ENK9rapidfuzz11CachedIndel10similarityE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedIndel::similarity (C++ function)</a>, <a href="distance/Indel.html#_CPPv4I0ENK9rapidfuzz11CachedIndel10similarityE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Jaro.html#_CPPv4I0EN9rapidfuzz10CachedJaroE">rapidfuzz::CachedJaro (C++ struct)</a>
+</li>
+        <li><a href="distance/Jaro.html#_CPPv4I0EN9rapidfuzz10CachedJaro10CachedJaroE8InputIt18InputIt1">rapidfuzz::CachedJaro::CachedJaro (C++ function)</a>, <a href="distance/Jaro.html#_CPPv4I0EN9rapidfuzz10CachedJaro10CachedJaroERK9Sentence1">[1]</a>
+</li>
+        <li><a href="distance/Jaro.html#_CPPv4I0ENK9rapidfuzz10CachedJaro8distanceE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedJaro::distance (C++ function)</a>, <a href="distance/Jaro.html#_CPPv4I0ENK9rapidfuzz10CachedJaro8distanceE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Jaro.html#_CPPv4I0ENK9rapidfuzz10CachedJaro19normalized_distanceEd8InputIt28InputIt2dd">rapidfuzz::CachedJaro::normalized_distance (C++ function)</a>, <a href="distance/Jaro.html#_CPPv4I0ENK9rapidfuzz10CachedJaro19normalized_distanceEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Jaro.html#_CPPv4I0ENK9rapidfuzz10CachedJaro21normalized_similarityEd8InputIt28InputIt2dd">rapidfuzz::CachedJaro::normalized_similarity (C++ function)</a>, <a href="distance/Jaro.html#_CPPv4I0ENK9rapidfuzz10CachedJaro21normalized_similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Jaro.html#_CPPv4I0ENK9rapidfuzz10CachedJaro10similarityE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedJaro::similarity (C++ function)</a>, <a href="distance/Jaro.html#_CPPv4I0ENK9rapidfuzz10CachedJaro10similarityE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/JaroWinkler.html#_CPPv4I0EN9rapidfuzz17CachedJaroWinklerE">rapidfuzz::CachedJaroWinkler (C++ struct)</a>
+</li>
+        <li><a href="distance/JaroWinkler.html#_CPPv4I0EN9rapidfuzz17CachedJaroWinkler17CachedJaroWinklerE8InputIt18InputIt1d">rapidfuzz::CachedJaroWinkler::CachedJaroWinkler (C++ function)</a>, <a href="distance/JaroWinkler.html#_CPPv4I0EN9rapidfuzz17CachedJaroWinkler17CachedJaroWinklerERK9Sentence1d">[1]</a>
+</li>
+        <li><a href="distance/JaroWinkler.html#_CPPv4I0ENK9rapidfuzz17CachedJaroWinkler8distanceE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedJaroWinkler::distance (C++ function)</a>, <a href="distance/JaroWinkler.html#_CPPv4I0ENK9rapidfuzz17CachedJaroWinkler8distanceE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/JaroWinkler.html#_CPPv4I0ENK9rapidfuzz17CachedJaroWinkler19normalized_distanceEd8InputIt28InputIt2dd">rapidfuzz::CachedJaroWinkler::normalized_distance (C++ function)</a>, <a href="distance/JaroWinkler.html#_CPPv4I0ENK9rapidfuzz17CachedJaroWinkler19normalized_distanceEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/JaroWinkler.html#_CPPv4I0ENK9rapidfuzz17CachedJaroWinkler21normalized_similarityEd8InputIt28InputIt2dd">rapidfuzz::CachedJaroWinkler::normalized_similarity (C++ function)</a>, <a href="distance/JaroWinkler.html#_CPPv4I0ENK9rapidfuzz17CachedJaroWinkler21normalized_similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/JaroWinkler.html#_CPPv4I0ENK9rapidfuzz17CachedJaroWinkler10similarityE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedJaroWinkler::similarity (C++ function)</a>, <a href="distance/JaroWinkler.html#_CPPv4I0ENK9rapidfuzz17CachedJaroWinkler10similarityE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/LCSseq.html#_CPPv4I0EN9rapidfuzz12CachedLCSseqE">rapidfuzz::CachedLCSseq (C++ struct)</a>
+</li>
+        <li><a href="distance/LCSseq.html#_CPPv4I0EN9rapidfuzz12CachedLCSseq12CachedLCSseqE8InputIt18InputIt1">rapidfuzz::CachedLCSseq::CachedLCSseq (C++ function)</a>, <a href="distance/LCSseq.html#_CPPv4I0EN9rapidfuzz12CachedLCSseq12CachedLCSseqERK9Sentence1">[1]</a>
+</li>
+        <li><a href="distance/LCSseq.html#_CPPv4I0ENK9rapidfuzz12CachedLCSseq8distanceE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedLCSseq::distance (C++ function)</a>, <a href="distance/LCSseq.html#_CPPv4I0ENK9rapidfuzz12CachedLCSseq8distanceE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/LCSseq.html#_CPPv4I0ENK9rapidfuzz12CachedLCSseq19normalized_distanceEd8InputIt28InputIt2dd">rapidfuzz::CachedLCSseq::normalized_distance (C++ function)</a>, <a href="distance/LCSseq.html#_CPPv4I0ENK9rapidfuzz12CachedLCSseq19normalized_distanceEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/LCSseq.html#_CPPv4I0ENK9rapidfuzz12CachedLCSseq21normalized_similarityEd8InputIt28InputIt2dd">rapidfuzz::CachedLCSseq::normalized_similarity (C++ function)</a>, <a href="distance/LCSseq.html#_CPPv4I0ENK9rapidfuzz12CachedLCSseq21normalized_similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/LCSseq.html#_CPPv4I0ENK9rapidfuzz12CachedLCSseq10similarityE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedLCSseq::similarity (C++ function)</a>, <a href="distance/LCSseq.html#_CPPv4I0ENK9rapidfuzz12CachedLCSseq10similarityE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Levenshtein.html#_CPPv4I0EN9rapidfuzz17CachedLevenshteinE">rapidfuzz::CachedLevenshtein (C++ struct)</a>
+</li>
+        <li><a href="distance/Levenshtein.html#_CPPv4I0EN9rapidfuzz17CachedLevenshtein17CachedLevenshteinE8InputIt18InputIt122LevenshteinWeightTable">rapidfuzz::CachedLevenshtein::CachedLevenshtein (C++ function)</a>, <a href="distance/Levenshtein.html#_CPPv4I0EN9rapidfuzz17CachedLevenshtein17CachedLevenshteinERK9Sentence122LevenshteinWeightTable">[1]</a>
+</li>
+        <li><a href="distance/Levenshtein.html#_CPPv4I0ENK9rapidfuzz17CachedLevenshtein8distanceE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedLevenshtein::distance (C++ function)</a>, <a href="distance/Levenshtein.html#_CPPv4I0ENK9rapidfuzz17CachedLevenshtein8distanceE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Levenshtein.html#_CPPv4I0ENK9rapidfuzz17CachedLevenshtein19normalized_distanceEd8InputIt28InputIt2dd">rapidfuzz::CachedLevenshtein::normalized_distance (C++ function)</a>, <a href="distance/Levenshtein.html#_CPPv4I0ENK9rapidfuzz17CachedLevenshtein19normalized_distanceEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Levenshtein.html#_CPPv4I0ENK9rapidfuzz17CachedLevenshtein21normalized_similarityEd8InputIt28InputIt2dd">rapidfuzz::CachedLevenshtein::normalized_similarity (C++ function)</a>, <a href="distance/Levenshtein.html#_CPPv4I0ENK9rapidfuzz17CachedLevenshtein21normalized_similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Levenshtein.html#_CPPv4I0ENK9rapidfuzz17CachedLevenshtein10similarityE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedLevenshtein::similarity (C++ function)</a>, <a href="distance/Levenshtein.html#_CPPv4I0ENK9rapidfuzz17CachedLevenshtein10similarityE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/OSA.html#_CPPv4I0EN9rapidfuzz9CachedOSAE">rapidfuzz::CachedOSA (C++ struct)</a>
+</li>
+        <li><a href="distance/OSA.html#_CPPv4I0EN9rapidfuzz9CachedOSA9CachedOSAE8InputIt18InputIt1">rapidfuzz::CachedOSA::CachedOSA (C++ function)</a>, <a href="distance/OSA.html#_CPPv4I0EN9rapidfuzz9CachedOSA9CachedOSAERK9Sentence1">[1]</a>
+</li>
+        <li><a href="distance/OSA.html#_CPPv4I0ENK9rapidfuzz9CachedOSA8distanceE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedOSA::distance (C++ function)</a>, <a href="distance/OSA.html#_CPPv4I0ENK9rapidfuzz9CachedOSA8distanceE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/OSA.html#_CPPv4I0ENK9rapidfuzz9CachedOSA19normalized_distanceEd8InputIt28InputIt2dd">rapidfuzz::CachedOSA::normalized_distance (C++ function)</a>, <a href="distance/OSA.html#_CPPv4I0ENK9rapidfuzz9CachedOSA19normalized_distanceEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/OSA.html#_CPPv4I0ENK9rapidfuzz9CachedOSA21normalized_similarityEd8InputIt28InputIt2dd">rapidfuzz::CachedOSA::normalized_similarity (C++ function)</a>, <a href="distance/OSA.html#_CPPv4I0ENK9rapidfuzz9CachedOSA21normalized_similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/OSA.html#_CPPv4I0ENK9rapidfuzz9CachedOSA10similarityE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedOSA::similarity (C++ function)</a>, <a href="distance/OSA.html#_CPPv4I0ENK9rapidfuzz9CachedOSA10similarityE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Postfix.html#_CPPv4I0EN9rapidfuzz13CachedPostfixE">rapidfuzz::CachedPostfix (C++ struct)</a>
+</li>
+        <li><a href="distance/Postfix.html#_CPPv4I0EN9rapidfuzz13CachedPostfix13CachedPostfixE8InputIt18InputIt1">rapidfuzz::CachedPostfix::CachedPostfix (C++ function)</a>, <a href="distance/Postfix.html#_CPPv4I0EN9rapidfuzz13CachedPostfix13CachedPostfixERK9Sentence1">[1]</a>
+</li>
+        <li><a href="distance/Postfix.html#_CPPv4I0ENK9rapidfuzz13CachedPostfix8distanceE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedPostfix::distance (C++ function)</a>, <a href="distance/Postfix.html#_CPPv4I0ENK9rapidfuzz13CachedPostfix8distanceE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Postfix.html#_CPPv4I0ENK9rapidfuzz13CachedPostfix19normalized_distanceEd8InputIt28InputIt2dd">rapidfuzz::CachedPostfix::normalized_distance (C++ function)</a>, <a href="distance/Postfix.html#_CPPv4I0ENK9rapidfuzz13CachedPostfix19normalized_distanceEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Postfix.html#_CPPv4I0ENK9rapidfuzz13CachedPostfix21normalized_similarityEd8InputIt28InputIt2dd">rapidfuzz::CachedPostfix::normalized_similarity (C++ function)</a>, <a href="distance/Postfix.html#_CPPv4I0ENK9rapidfuzz13CachedPostfix21normalized_similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Postfix.html#_CPPv4I0ENK9rapidfuzz13CachedPostfix10similarityE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedPostfix::similarity (C++ function)</a>, <a href="distance/Postfix.html#_CPPv4I0ENK9rapidfuzz13CachedPostfix10similarityE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Prefix.html#_CPPv4I0EN9rapidfuzz12CachedPrefixE">rapidfuzz::CachedPrefix (C++ struct)</a>
+</li>
+        <li><a href="distance/Prefix.html#_CPPv4I0EN9rapidfuzz12CachedPrefix12CachedPrefixE8InputIt18InputIt1">rapidfuzz::CachedPrefix::CachedPrefix (C++ function)</a>, <a href="distance/Prefix.html#_CPPv4I0EN9rapidfuzz12CachedPrefix12CachedPrefixERK9Sentence1">[1]</a>
+</li>
+        <li><a href="distance/Prefix.html#_CPPv4I0ENK9rapidfuzz12CachedPrefix8distanceE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedPrefix::distance (C++ function)</a>, <a href="distance/Prefix.html#_CPPv4I0ENK9rapidfuzz12CachedPrefix8distanceE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/Prefix.html#_CPPv4I0ENK9rapidfuzz12CachedPrefix19normalized_distanceEd8InputIt28InputIt2dd">rapidfuzz::CachedPrefix::normalized_distance (C++ function)</a>, <a href="distance/Prefix.html#_CPPv4I0ENK9rapidfuzz12CachedPrefix19normalized_distanceEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Prefix.html#_CPPv4I0ENK9rapidfuzz12CachedPrefix21normalized_similarityEd8InputIt28InputIt2dd">rapidfuzz::CachedPrefix::normalized_similarity (C++ function)</a>, <a href="distance/Prefix.html#_CPPv4I0ENK9rapidfuzz12CachedPrefix21normalized_similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/Prefix.html#_CPPv4I0ENK9rapidfuzz12CachedPrefix10similarityE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedPrefix::similarity (C++ function)</a>, <a href="distance/Prefix.html#_CPPv4I0ENK9rapidfuzz12CachedPrefix10similarityE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/SmithWaterman.html#_CPPv4I0EN9rapidfuzz19CachedSmithWatermanE">rapidfuzz::CachedSmithWaterman (C++ struct)</a>
+</li>
+        <li><a href="distance/SmithWaterman.html#_CPPv4I0EN9rapidfuzz19CachedSmithWaterman19CachedSmithWatermanE8InputIt18InputIt124SmithWatermanWeightTable">rapidfuzz::CachedSmithWaterman::CachedSmithWaterman (C++ function)</a>, <a href="distance/SmithWaterman.html#_CPPv4I0EN9rapidfuzz19CachedSmithWaterman19CachedSmithWatermanERK9Sentence124SmithWatermanWeightTable">[1]</a>
+</li>
+        <li><a href="distance/SmithWaterman.html#_CPPv4I0ENK9rapidfuzz19CachedSmithWaterman8distanceE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedSmithWaterman::distance (C++ function)</a>, <a href="distance/SmithWaterman.html#_CPPv4I0ENK9rapidfuzz19CachedSmithWaterman8distanceE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/SmithWaterman.html#_CPPv4I0ENK9rapidfuzz19CachedSmithWaterman19normalized_distanceEd8InputIt28InputIt2dd">rapidfuzz::CachedSmithWaterman::normalized_distance (C++ function)</a>, <a href="distance/SmithWaterman.html#_CPPv4I0ENK9rapidfuzz19CachedSmithWaterman19normalized_distanceEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/SmithWaterman.html#_CPPv4I0ENK9rapidfuzz19CachedSmithWaterman21normalized_similarityEd8InputIt28InputIt2dd">rapidfuzz::CachedSmithWaterman::normalized_similarity (C++ function)</a>, <a href="distance/SmithWaterman.html#_CPPv4I0ENK9rapidfuzz19CachedSmithWaterman21normalized_similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/SmithWaterman.html#_CPPv4I0ENK9rapidfuzz19CachedSmithWaterman10similarityE7ResType8InputIt28InputIt27ResType7ResType">rapidfuzz::CachedSmithWaterman::similarity (C++ function)</a>, <a href="distance/SmithWaterman.html#_CPPv4I0ENK9rapidfuzz19CachedSmithWaterman10similarityE7ResTypeRK9Sentence27ResType7ResType">[1]</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6EditOpE">rapidfuzz::EditOp (C++ struct)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6EditOp8dest_posE">rapidfuzz::EditOp::dest_pos (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6EditOp9dest_pos2E">rapidfuzz::EditOp::dest_pos2 (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6EditOp7src_posE">rapidfuzz::EditOp::src_pos (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6EditOp8src_pos2E">rapidfuzz::EditOp::src_pos2 (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6EditOp4typeE">rapidfuzz::EditOp::type (C++ member)</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz7EditopsE">rapidfuzz::Editops (C++ class)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4I000ENK9rapidfuzz7Editops5applyE10ReturnType8InputIt18InputIt18InputIt28InputIt2">rapidfuzz::Editops::apply (C++ function)</a>, <a href="distance/index.html#_CPPv4I000ENK9rapidfuzz7Editops5applyE10ReturnTypeRK9Sentence1RK9Sentence2">[1]</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz7Editops7EditopsERK7Opcodes">rapidfuzz::Editops::Editops (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4NK9rapidfuzz7Editops12get_dest_lenEv">rapidfuzz::Editops::get_dest_len (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4NK9rapidfuzz7Editops11get_src_lenEv">rapidfuzz::Editops::get_src_len (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4NK9rapidfuzz7Editops7inverseEv">rapidfuzz::Editops::inverse (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz7Editops12remove_sliceEiii">rapidfuzz::Editops::remove_slice (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4NK9rapidfuzz7Editops18remove_subsequenceERK7Editops">rapidfuzz::Editops::remove_subsequence (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4NK9rapidfuzz7Editops7reverseEv">rapidfuzz::Editops::reverse (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz7Editops12set_dest_lenE6size_t">rapidfuzz::Editops::set_dest_len (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz7Editops11set_src_lenE6size_t">rapidfuzz::Editops::set_src_len (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4NK9rapidfuzz7Editops5sliceEiii">rapidfuzz::Editops::slice (C++ function)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz18CachedPartialRatioE">rapidfuzz::fuzz::CachedPartialRatio (C++ struct)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz18CachedPartialRatio18CachedPartialRatioE8InputIt18InputIt1">rapidfuzz::fuzz::CachedPartialRatio::CachedPartialRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz18CachedPartialRatio18CachedPartialRatioERK9Sentence1">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz18CachedPartialRatio10similarityEd8InputIt28InputIt2dd">rapidfuzz::fuzz::CachedPartialRatio::similarity (C++ function)</a>, <a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz18CachedPartialRatio10similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz23CachedPartialTokenRatioE">rapidfuzz::fuzz::CachedPartialTokenRatio (C++ struct)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz23CachedPartialTokenRatio23CachedPartialTokenRatioE8InputIt18InputIt1">rapidfuzz::fuzz::CachedPartialTokenRatio::CachedPartialTokenRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz23CachedPartialTokenRatio23CachedPartialTokenRatioERK9Sentence1">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz23CachedPartialTokenRatio10similarityEd8InputIt28InputIt2dd">rapidfuzz::fuzz::CachedPartialTokenRatio::similarity (C++ function)</a>, <a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz23CachedPartialTokenRatio10similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz26CachedPartialTokenSetRatioE">rapidfuzz::fuzz::CachedPartialTokenSetRatio (C++ struct)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz26CachedPartialTokenSetRatio26CachedPartialTokenSetRatioE8InputIt18InputIt1">rapidfuzz::fuzz::CachedPartialTokenSetRatio::CachedPartialTokenSetRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz26CachedPartialTokenSetRatio26CachedPartialTokenSetRatioERK9Sentence1">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz26CachedPartialTokenSetRatio10similarityEd8InputIt28InputIt2dd">rapidfuzz::fuzz::CachedPartialTokenSetRatio::similarity (C++ function)</a>, <a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz26CachedPartialTokenSetRatio10similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz27CachedPartialTokenSortRatioE">rapidfuzz::fuzz::CachedPartialTokenSortRatio (C++ struct)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz27CachedPartialTokenSortRatio27CachedPartialTokenSortRatioE8InputIt18InputIt1">rapidfuzz::fuzz::CachedPartialTokenSortRatio::CachedPartialTokenSortRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz27CachedPartialTokenSortRatio27CachedPartialTokenSortRatioERK9Sentence1">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz27CachedPartialTokenSortRatio10similarityEd8InputIt28InputIt2dd">rapidfuzz::fuzz::CachedPartialTokenSortRatio::similarity (C++ function)</a>, <a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz27CachedPartialTokenSortRatio10similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz12CachedQRatioE">rapidfuzz::fuzz::CachedQRatio (C++ struct)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz12CachedQRatio12CachedQRatioE8InputIt18InputIt1">rapidfuzz::fuzz::CachedQRatio::CachedQRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz12CachedQRatio12CachedQRatioERK9Sentence1">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz12CachedQRatio10similarityEd8InputIt28InputIt2dd">rapidfuzz::fuzz::CachedQRatio::similarity (C++ function)</a>, <a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz12CachedQRatio10similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz11CachedRatioE">rapidfuzz::fuzz::CachedRatio (C++ struct)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz11CachedRatio11CachedRatioE8InputIt18InputIt1">rapidfuzz::fuzz::CachedRatio::CachedRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz11CachedRatio11CachedRatioERK9Sentence1">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz11CachedRatio10similarityEd8InputIt28InputIt2dd">rapidfuzz::fuzz::CachedRatio::similarity (C++ function)</a>, <a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz11CachedRatio10similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz16CachedTokenRatioE">rapidfuzz::fuzz::CachedTokenRatio (C++ struct)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz16CachedTokenRatio16CachedTokenRatioE8InputIt18InputIt1">rapidfuzz::fuzz::CachedTokenRatio::CachedTokenRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz16CachedTokenRatio16CachedTokenRatioERK9Sentence1">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz16CachedTokenRatio10similarityEd8InputIt28InputIt2dd">rapidfuzz::fuzz::CachedTokenRatio::similarity (C++ function)</a>, <a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz16CachedTokenRatio10similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz19CachedTokenSetRatioE">rapidfuzz::fuzz::CachedTokenSetRatio (C++ struct)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz19CachedTokenSetRatio19CachedTokenSetRatioE8InputIt18InputIt1">rapidfuzz::fuzz::CachedTokenSetRatio::CachedTokenSetRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz19CachedTokenSetRatio19CachedTokenSetRatioERK9Sentence1">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz19CachedTokenSetRatio10similarityEd8InputIt28InputIt2dd">rapidfuzz::fuzz::CachedTokenSetRatio::similarity (C++ function)</a>, <a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz19CachedTokenSetRatio10similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz20CachedTokenSortRatioE">rapidfuzz::fuzz::CachedTokenSortRatio (C++ struct)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz20CachedTokenSortRatio20CachedTokenSortRatioE8InputIt18InputIt1">rapidfuzz::fuzz::CachedTokenSortRatio::CachedTokenSortRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz20CachedTokenSortRatio20CachedTokenSortRatioERK9Sentence1">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz20CachedTokenSortRatio10similarityEd8InputIt28InputIt2dd">rapidfuzz::fuzz::CachedTokenSortRatio::similarity (C++ function)</a>, <a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz20CachedTokenSortRatio10similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz12CachedWRatioE">rapidfuzz::fuzz::CachedWRatio (C++ struct)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz12CachedWRatio12CachedWRatioE8InputIt18InputIt1">rapidfuzz::fuzz::CachedWRatio::CachedWRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I0EN9rapidfuzz4fuzz12CachedWRatio12CachedWRatioERK9Sentence1">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz12CachedWRatio10similarityEd8InputIt28InputIt2dd">rapidfuzz::fuzz::CachedWRatio::similarity (C++ function)</a>, <a href="fuzz.html#_CPPv4I0ENK9rapidfuzz4fuzz12CachedWRatio10similarityEdRK9Sentence2dd">[1]</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz22LevenshteinWeightTableE">rapidfuzz::LevenshteinWeightTable (C++ struct)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz22LevenshteinWeightTable11delete_costE">rapidfuzz::LevenshteinWeightTable::delete_cost (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz22LevenshteinWeightTable11insert_costE">rapidfuzz::LevenshteinWeightTable::insert_cost (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz22LevenshteinWeightTable12replace_costE">rapidfuzz::LevenshteinWeightTable::replace_cost (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6OpcodeE">rapidfuzz::Opcode (C++ struct)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6Opcode10dest_beginE">rapidfuzz::Opcode::dest_begin (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6Opcode8dest_endE">rapidfuzz::Opcode::dest_end (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6Opcode9src_beginE">rapidfuzz::Opcode::src_begin (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6Opcode7src_endE">rapidfuzz::Opcode::src_end (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz6Opcode4typeE">rapidfuzz::Opcode::type (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz7OpcodesE">rapidfuzz::Opcodes (C++ class)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4I000ENK9rapidfuzz7Opcodes5applyE10ReturnType8InputIt18InputIt18InputIt28InputIt2">rapidfuzz::Opcodes::apply (C++ function)</a>, <a href="distance/index.html#_CPPv4I000ENK9rapidfuzz7Opcodes5applyE10ReturnTypeRK9Sentence1RK9Sentence2">[1]</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4NK9rapidfuzz7Opcodes12get_dest_lenEv">rapidfuzz::Opcodes::get_dest_len (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4NK9rapidfuzz7Opcodes11get_src_lenEv">rapidfuzz::Opcodes::get_src_len (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4NK9rapidfuzz7Opcodes7inverseEv">rapidfuzz::Opcodes::inverse (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4NK9rapidfuzz7Opcodes7reverseEv">rapidfuzz::Opcodes::reverse (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz7Opcodes12set_dest_lenE6size_t">rapidfuzz::Opcodes::set_dest_len (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz7Opcodes11set_src_lenE6size_t">rapidfuzz::Opcodes::set_src_len (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4NK9rapidfuzz7Opcodes5sliceEiii">rapidfuzz::Opcodes::slice (C++ function)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4I0EN9rapidfuzz14ScoreAlignmentE">rapidfuzz::ScoreAlignment (C++ struct)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz14ScoreAlignment8dest_endE">rapidfuzz::ScoreAlignment::dest_end (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz14ScoreAlignment10dest_startE">rapidfuzz::ScoreAlignment::dest_start (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz14ScoreAlignment5scoreE">rapidfuzz::ScoreAlignment::score (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz14ScoreAlignment7src_endE">rapidfuzz::ScoreAlignment::src_end (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz14ScoreAlignment9src_startE">rapidfuzz::ScoreAlignment::src_start (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz24SmithWatermanWeightTableE">rapidfuzz::SmithWatermanWeightTable (C++ struct)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz24SmithWatermanWeightTable3gapE">rapidfuzz::SmithWatermanWeightTable::gap (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz24SmithWatermanWeightTable5matchE">rapidfuzz::SmithWatermanWeightTable::match (C++ member)</a>
+</li>
+        <li><a href="distance/index.html#_CPPv4N9rapidfuzz24SmithWatermanWeightTable8mismatchE">rapidfuzz::SmithWatermanWeightTable::mismatch (C++ member)</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I00E5ratiod8InputIt18InputIt18InputIt28InputIt2d">ratio (C++ function)</a>, <a href="fuzz.html#_CPPv4I00E5ratiodRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="S" class="genindex-section">
+  <h2>S</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/SmithWaterman.html#_CPPv4I00E24smith_waterman_alignment14ScoreAlignmentI6size_tE8InputIt18InputIt18InputIt28InputIt224SmithWatermanWeightTable6size_t">smith_waterman_alignment (C++ function)</a>, <a href="distance/SmithWaterman.html#_CPPv4I00E24smith_waterman_alignment14ScoreAlignmentI6size_tERK9Sentence1RK9Sentence224SmithWatermanWeightTable6size_t">[1]</a>
+</li>
+        <li><a href="distance/SmithWaterman.html#_CPPv4I00E23smith_waterman_distance6size_t8InputIt18InputIt18InputIt28InputIt224SmithWatermanWeightTable6size_t">smith_waterman_distance (C++ function)</a>, <a href="distance/SmithWaterman.html#_CPPv4I00E23smith_waterman_distance6size_tRK9Sentence1RK9Sentence224SmithWatermanWeightTable6size_t">[1]</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="distance/SmithWaterman.html#_CPPv4I00E34smith_waterman_normalized_distanced8InputIt18InputIt18InputIt28InputIt224SmithWatermanWeightTabled">smith_waterman_normalized_distance (C++ function)</a>, <a href="distance/SmithWaterman.html#_CPPv4I00E34smith_waterman_normalized_distancedRK9Sentence1RK9Sentence224SmithWatermanWeightTabled">[1]</a>
+</li>
+        <li><a href="distance/SmithWaterman.html#_CPPv4I00E36smith_waterman_normalized_similarityd8InputIt18InputIt18InputIt28InputIt224SmithWatermanWeightTabled">smith_waterman_normalized_similarity (C++ function)</a>, <a href="distance/SmithWaterman.html#_CPPv4I00E36smith_waterman_normalized_similaritydRK9Sentence1RK9Sentence224SmithWatermanWeightTabled">[1]</a>
+</li>
+        <li><a href="distance/SmithWaterman.html#_CPPv4I00E25smith_waterman_similarity6size_t8InputIt18InputIt18InputIt28InputIt224SmithWatermanWeightTable6size_t">smith_waterman_similarity (C++ function)</a>, <a href="distance/SmithWaterman.html#_CPPv4I00E25smith_waterman_similarity6size_tRK9Sentence1RK9Sentence224SmithWatermanWeightTable6size_t">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="T" class="genindex-section">
+  <h2>T</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="fuzz.html#_CPPv4I00E11token_ratiod8InputIt18InputIt18InputIt28InputIt2d">token_ratio (C++ function)</a>, <a href="fuzz.html#_CPPv4I00E11token_ratiodRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+    </ul></td>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="fuzz.html#_CPPv4I00E15token_set_ratiod8InputIt18InputIt18InputIt28InputIt2d">token_set_ratio (C++ function)</a>, <a href="fuzz.html#_CPPv4I00E15token_set_ratiodRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+        <li><a href="fuzz.html#_CPPv4I00E16token_sort_ratiod8InputIt18InputIt18InputIt28InputIt2d">token_sort_ratio (C++ function)</a>, <a href="fuzz.html#_CPPv4I00E16token_sort_ratiodRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+<section id="W" class="genindex-section">
+  <h2>W</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+    <td style="width: 33%; vertical-align: top;"><ul>
+        <li><a href="fuzz.html#_CPPv4I00E6WRatiod8InputIt18InputIt18InputIt28InputIt2d">WRatio (C++ function)</a>, <a href="fuzz.html#_CPPv4I00E6WRatiodRK9Sentence1RK9Sentence2d">[1]</a>
+</li>
+    </ul></td>
+  </tr></table>
+</section>
+
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          
+          
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2021, Max Bachmann
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer no-toc">
+      
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    </body>
+</html>

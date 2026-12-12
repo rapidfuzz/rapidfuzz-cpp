@@ -1,0 +1,6 @@
+/* Furo hangs-indents every line of a signature after the first one. For C++ that
+   shifts the declaration below the "template<...>" line, so don't indent. */
+dl.cpp > dt.sig {
+  padding-left: 0.5rem;
+  text-indent: 0;
+}
