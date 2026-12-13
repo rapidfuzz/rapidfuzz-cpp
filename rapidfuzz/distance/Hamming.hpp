@@ -198,7 +198,7 @@ private:
     template <typename InputIt2>
     size_t maximum(const detail::Range<InputIt2>& s2) const
     {
-        return std::max(s1.size(), s2.size());
+        return detail::hamming_maximum(s1.size(), s2.size(), pad);
     }
 
     template <typename InputIt2>

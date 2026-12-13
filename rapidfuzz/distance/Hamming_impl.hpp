@@ -9,24 +9,28 @@
 namespace rapidfuzz {
 namespace detail {
 
+inline size_t hamming_maximum(size_t len1, size_t len2, bool pad)
+{
+    if (!pad && len1 != len2) throw std::invalid_argument("Sequences are not the same length.");
+    return std::max(len1, len2);
+}
+
 class Hamming : public DistanceBase<Hamming, size_t, 0, std::numeric_limits<int64_t>::max(), bool> {
     friend DistanceBase<Hamming, size_t, 0, std::numeric_limits<int64_t>::max(), bool>;
     friend NormalizedMetricBase<Hamming, bool>;
 
     template <typename InputIt1, typename InputIt2>
-    static size_t maximum(const Range<InputIt1>& s1, const Range<InputIt2>& s2, bool)
+    static size_t maximum(const Range<InputIt1>& s1, const Range<InputIt2>& s2, bool pad)
     {
-        return std::max(s1.size(), s2.size());
+        return hamming_maximum(s1.size(), s2.size(), pad);
     }
 
     template <typename InputIt1, typename InputIt2>
     static size_t _distance(const Range<InputIt1>& s1, const Range<InputIt2>& s2, bool pad,
                             size_t score_cutoff, size_t)
     {
-        if (!pad && s1.size() != s2.size()) throw std::invalid_argument("Sequences are not the same length.");
-
         size_t min_len = std::min(s1.size(), s2.size());
-        size_t dist = std::max(s1.size(), s2.size());
+        size_t dist = maximum(s1, s2, pad);
         auto iter_s1 = s1.begin();
         auto iter_s2 = s2.begin();
         for (size_t i = 0; i < min_len; ++i)
