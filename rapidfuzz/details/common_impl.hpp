@@ -337,7 +337,9 @@ bool is_space_impl(const CharT ch, std::integral_constant<int, 1>)
     case 0x001D:
     case 0x001E:
     case 0x001F:
-    case 0x0020: return true;
+    case 0x0020:
+    case 0x0085:
+    case 0x00A0: return true;
     }
     return false;
 }
