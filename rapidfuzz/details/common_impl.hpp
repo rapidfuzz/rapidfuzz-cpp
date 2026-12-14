@@ -327,7 +327,8 @@ bool is_space_impl(const CharT ch, std::integral_constant<int, 0>)
 template <typename CharT>
 bool is_space_impl(const CharT ch, std::integral_constant<int, 1>)
 {
-    switch (ch) {
+    /* cast to unsigned, so the case labels are in range for (signed) char */
+    switch (static_cast<unsigned char>(ch)) {
     case 0x0009:
     case 0x000A:
     case 0x000B:

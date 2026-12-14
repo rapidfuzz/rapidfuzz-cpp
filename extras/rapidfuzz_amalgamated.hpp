@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-14 05:34:57.477728
+//  Generated: 2026-12-14 14:29:59.770730
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1207,7 +1207,6 @@ public:
     Editops remove_subsequence(const Editops& subsequence) const
     {
         Editops result;
-        result.set_src_len(src_len);
         result.set_dest_len(dest_len);
 
         if (subsequence.size() > size()) throw std::invalid_argument("subsequence is not a subsequence");
@@ -1215,7 +1214,7 @@ public:
         result.resize(size() - subsequence.size());
 
         /* offset to correct removed edit operations */
-        int offset = 0;
+        ptrdiff_t offset = 0;
         auto op_iter = begin();
         auto op_end = end();
         size_t result_pos = 0;
@@ -1268,6 +1267,8 @@ public:
         for (; op_iter != op_end; op_iter++)
             add_kept(*op_iter, sub_index);
 
+        /* The remaining operations start from the string after applying the subsequence. */
+        result.set_src_len(static_cast<size_t>(static_cast<ptrdiff_t>(src_len) + offset));
         return result;
     }
 
@@ -1559,6 +1560,10 @@ inline Opcodes::Opcodes(const Editops& other)
             i += 1 + deletes + inserts;
             continue;
         }
+
+        /* editops always move forward. Otherwise the operation does not start at the current position */
+        if (src_pos != other[i].src_pos || dest_pos != other[i].dest_pos)
+            throw std::invalid_argument("List of edit operations invalid");
 
         size_t src_begin = src_pos;
         size_t dest_begin = dest_pos;
@@ -4832,7 +4837,8 @@ bool is_space_impl(const CharT ch, std::integral_constant<int, 0>)
 template <typename CharT>
 bool is_space_impl(const CharT ch, std::integral_constant<int, 1>)
 {
-    switch (ch) {
+    /* cast to unsigned, so the case labels are in range for (signed) char */
+    switch (static_cast<unsigned char>(ch)) {
     case 0x0009:
     case 0x000A:
     case 0x000B:
@@ -4842,7 +4848,9 @@ bool is_space_impl(const CharT ch, std::integral_constant<int, 1>)
     case 0x001D:
     case 0x001E:
     case 0x001F:
-    case 0x0020: return true;
+    case 0x0020:
+    case 0x0085:
+    case 0x00A0: return true;
     }
     return false;
 }
@@ -9901,7 +9909,7 @@ double jaro_winkler_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, I
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 1. Default is 0.1.
  * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
  * returned instead. Default is 1.0, which deactivates this behaviour.
  * @return distance between s1 and s2
@@ -9934,7 +9942,7 @@ double jaro_winkler_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2,
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 1. Default is 0.1.
  * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
  * returned instead. Default is 0.0, which deactivates this behaviour.
  * @return similarity between s1 and s2
@@ -9968,7 +9976,7 @@ double jaro_winkler_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 1. Default is 0.1.
  * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
  * returned instead. Default is 1.0, which deactivates this behaviour.
  * @return normalized distance between s1 and s2
@@ -10002,7 +10010,7 @@ double jaro_winkler_normalized_similarity(InputIt1 first1, InputIt1 last1, Input
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 1. Default is 0.1.
  * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
  * returned instead. Default is 0.0, which deactivates this behaviour.
  * @return normalized similarity between s1 and s2
@@ -10143,7 +10151,7 @@ struct CachedJaroWinkler : public detail::CachedSimilarityBase<CachedJaroWinkler
      * @brief Preprocesses the first sequence.
      * @tparam Sentence1 sequence type with begin() and end()
      * @param s1_ sequence that is compared with the sequences passed to the member functions
-     * @param _prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+     * @param _prefix_weight Weight of the common prefix. Has to be between 0 and 1. Default is 0.1.
      */
     template <typename Sentence1>
     explicit CachedJaroWinkler(const Sentence1& s1_, double _prefix_weight = 0.1)
