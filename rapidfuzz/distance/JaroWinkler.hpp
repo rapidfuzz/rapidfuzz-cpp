@@ -31,7 +31,7 @@ double jaro_winkler_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, I
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 1. Default is 0.1.
  * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
  * returned instead. Default is 1.0, which deactivates this behaviour.
  * @return distance between s1 and s2
@@ -64,7 +64,7 @@ double jaro_winkler_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2,
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 1. Default is 0.1.
  * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
  * returned instead. Default is 0.0, which deactivates this behaviour.
  * @return similarity between s1 and s2
@@ -98,7 +98,7 @@ double jaro_winkler_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 1. Default is 0.1.
  * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
  * returned instead. Default is 1.0, which deactivates this behaviour.
  * @return normalized distance between s1 and s2
@@ -132,7 +132,7 @@ double jaro_winkler_normalized_similarity(InputIt1 first1, InputIt1 last1, Input
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+ * @param prefix_weight Weight of the common prefix. Has to be between 0 and 1. Default is 0.1.
  * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
  * returned instead. Default is 0.0, which deactivates this behaviour.
  * @return normalized similarity between s1 and s2
@@ -273,7 +273,7 @@ struct CachedJaroWinkler : public detail::CachedSimilarityBase<CachedJaroWinkler
      * @brief Preprocesses the first sequence.
      * @tparam Sentence1 sequence type with begin() and end()
      * @param s1_ sequence that is compared with the sequences passed to the member functions
-     * @param _prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
+     * @param _prefix_weight Weight of the common prefix. Has to be between 0 and 1. Default is 0.1.
      */
     template <typename Sentence1>
     explicit CachedJaroWinkler(const Sentence1& s1_, double _prefix_weight = 0.1)
