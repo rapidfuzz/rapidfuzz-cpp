@@ -12,6 +12,7 @@
 
 ### Changed
 - add Transpositions to Editops and Opcodes
+- ``levenshtein_editops`` now supports weights
 
 ### Fixed
 - fix results exactly at `score_cutoff` being dropped due to rounding when converting the cutoff between scales

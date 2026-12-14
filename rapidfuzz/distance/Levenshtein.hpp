@@ -166,10 +166,11 @@ double levenshtein_normalized_similarity(const Sentence1& s1, const Sentence2& s
  */
 template <typename InputIt1, typename InputIt2>
 Editops levenshtein_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
+                            LevenshteinWeightTable weights = {1, 1, 1},
                             size_t score_hint = std::numeric_limits<size_t>::max())
 {
     return detail::levenshtein_editops(detail::make_range(first1, last1), detail::make_range(first2, last2),
-                                       score_hint);
+                                       weights, score_hint);
 }
 
 /**
@@ -180,15 +181,19 @@ Editops levenshtein_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, In
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
+ * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1,
+ * 1}. Weights that are neither uniform nor make replacements pointless use a quadratic time and memory
+ * implementation. For these the number of operations is not necessarily the distance.
  * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
  * Default deactivates this behaviour.
  * @return edit operations required to turn s1 into s2
  */
 template <typename Sentence1, typename Sentence2>
 Editops levenshtein_editops(const Sentence1& s1, const Sentence2& s2,
+                            LevenshteinWeightTable weights = {1, 1, 1},
                             size_t score_hint = std::numeric_limits<size_t>::max())
 {
-    return detail::levenshtein_editops(detail::make_range(s1), detail::make_range(s2), score_hint);
+    return detail::levenshtein_editops(detail::make_range(s1), detail::make_range(s2), weights, score_hint);
 }
 
 #ifdef RAPIDFUZZ_SIMD

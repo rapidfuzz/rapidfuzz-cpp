@@ -1531,7 +1531,7 @@ class Levenshtein : public DistanceBase<Levenshtein, size_t, 0, std::numeric_lim
 };
 
 template <typename InputIt1, typename InputIt2>
-Editops levenshtein_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t score_hint)
+Editops uniform_levenshtein_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t score_hint)
 {
     Editops editops;
     if (score_hint < 31) score_hint = 31;
@@ -1563,6 +1563,102 @@ Editops levenshtein_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2
     editops.set_src_len(s1.size());
     editops.set_dest_len(s2.size());
     return editops;
+}
+
+/**
+ * @brief Alignment for arbitrary weights using the full Wagner-Fischer matrix (O(len1 * len2) memory).
+ *
+ * When several alignments are optimal, matches are preferred over deletions, deletions over insertions and
+ * insertions over replacements. Operations with a cost of 0 are recorded like any other operation, so the
+ * number of editops is not necessarily the distance.
+ */
+template <typename InputIt1, typename InputIt2>
+Editops generalized_levenshtein_editops(Range<InputIt1> s1, Range<InputIt2> s2,
+                                        LevenshteinWeightTable weights)
+{
+    const size_t ins = weights.insert_cost;
+    const size_t del = weights.delete_cost;
+    const size_t rep = weights.replace_cost;
+
+    const size_t src_len = s1.size();
+    const size_t dest_len = s2.size();
+
+    /* common affix does not effect the alignment */
+    size_t prefix = remove_common_prefix(s1, s2);
+    remove_common_suffix(s1, s2);
+
+    const size_t len1 = s1.size();
+    const size_t len2 = s2.size();
+    const size_t cols = len2 + 1;
+
+    /* D(i, j) = cost of turning s1[:i] into s2[:j] */
+    std::vector<size_t> D((len1 + 1) * cols);
+    for (size_t j = 0; j <= len2; ++j)
+        D[j] = j * ins;
+
+    for (size_t i = 1; i <= len1; ++i) {
+        D[i * cols] = i * del;
+        for (size_t j = 1; j <= len2; ++j) {
+            size_t diag = D[(i - 1) * cols + j - 1] + ((s1[i - 1] == s2[j - 1]) ? 0 : rep);
+            size_t cur = std::min(D[(i - 1) * cols + j] + del, D[i * cols + j - 1] + ins);
+            D[i * cols + j] = std::min(cur, diag);
+        }
+    }
+
+    Editops editops;
+    size_t i = len1;
+    size_t j = len2;
+    while (i && j) {
+        size_t cur = D[i * cols + j];
+        if (s1[i - 1] == s2[j - 1] && cur == D[(i - 1) * cols + j - 1]) {
+            --i;
+            --j;
+        }
+        else if (cur == D[(i - 1) * cols + j] + del) {
+            --i;
+            editops.push_back(EditOp(EditType::Delete, i + prefix, j + prefix));
+        }
+        else if (cur == D[i * cols + j - 1] + ins) {
+            --j;
+            editops.push_back(EditOp(EditType::Insert, i + prefix, j + prefix));
+        }
+        else {
+            --i;
+            --j;
+            editops.push_back(EditOp(EditType::Replace, i + prefix, j + prefix));
+        }
+    }
+
+    while (i) {
+        --i;
+        editops.push_back(EditOp(EditType::Delete, i + prefix, j + prefix));
+    }
+
+    while (j) {
+        --j;
+        editops.push_back(EditOp(EditType::Insert, i + prefix, j + prefix));
+    }
+
+    /* the alignment was recovered from the end to the start */
+    editops = editops.reverse();
+    editops.set_src_len(src_len);
+    editops.set_dest_len(dest_len);
+    return editops;
+}
+
+template <typename InputIt1, typename InputIt2>
+Editops levenshtein_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                            LevenshteinWeightTable weights, size_t score_hint)
+{
+    /* a replacement is never cheaper than a deletion + insertion, so only insertions/deletions are used */
+    if (weights.replace_cost >= weights.insert_cost + weights.delete_cost)
+        return lcs_seq_editops(s1, s2, score_hint);
+
+    /* uniform weights behave like the unweighted Levenshtein distance */
+    if (weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost)
+        return uniform_levenshtein_editops(s1, s2, score_hint);
+
+    return generalized_levenshtein_editops(s1, s2, weights);
 }
 
 } // namespace detail
