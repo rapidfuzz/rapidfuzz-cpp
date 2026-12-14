@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-14 23:02:33.824060
+//  Generated: 2026-12-14 23:04:48.279474
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -12024,8 +12024,9 @@ Editops levenshtein_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, In
  * @param s1 first sequence
  * @param s2 second sequence
  * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1,
- * 1}. Weights that are neither uniform nor make replacements pointless use a quadratic time and memory
- * implementation. For these the number of operations is not necessarily the distance.
+ * 1}. The number of operations is only the distance for the default weights, otherwise the distance is
+ * the sum of the weights of the operations. Weights that are neither uniform nor make replacements
+ * pointless (replace_cost >= insert_cost + delete_cost) use a quadratic time and memory implementation.
  * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
  * Default deactivates this behaviour.
  * @return edit operations required to turn s1 into s2
