@@ -191,14 +191,25 @@ public:
     {
         scorer.insert(first1, last1);
         str_lens.push_back(static_cast<size_t>(std::distance(first1, last1)));
+        this->track_len(str_lens.back());
     }
 
 private:
+    static size_t length_best_score(size_t len1, size_t len2)
+    {
+        return (len1 > len2) ? len1 - len2 : len2 - len1;
+    }
+
+    static size_t length_maximum(size_t len1, size_t len2)
+    {
+        return len1 + len2;
+    }
+
     template <typename InputIt2>
     void _distance(size_t* scores, size_t score_count, const detail::Range<InputIt2>& s2,
                    size_t score_cutoff = std::numeric_limits<size_t>::max()) const
     {
-        scorer.similarity(scores, score_count, s2);
+        scorer._similarity(scores, score_count, s2);
 
         for (size_t i = 0; i < get_input_count(); ++i) {
             size_t maximum_ = maximum(i, s2);
@@ -210,7 +221,7 @@ private:
     template <typename InputIt2>
     size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
     {
-        return str_lens[s1_idx] + s2.size();
+        return length_maximum(str_lens[s1_idx], s2.size());
     }
 
     size_t get_input_count() const noexcept

@@ -7,6 +7,19 @@
 namespace rapidfuzz {
 namespace detail {
 
+
+static inline double jaro_winkler_add_prefix(double Sim, size_t prefix, double prefix_weight)
+{
+    if (Sim > 0.7) {
+        // avoid fma
+        double prefix_sim = static_cast<double>(prefix) * prefix_weight;
+        double bonus = prefix_sim * (1.0 - Sim);
+        Sim += bonus;
+        Sim = std::min(Sim, 1.0);
+    }
+    return Sim;
+}
+
 static inline double cutoff_jaro_winkler_to_jaro(double score_cutoff, double prefix_sim)
 {
     double jaro_cutoff = (prefix_sim - score_cutoff) / (prefix_sim - 1.0);
@@ -37,13 +50,7 @@ double jaro_winkler_similarity(const Range<InputIt1>& P, const Range<InputIt2>& 
     }
 
     double Sim = jaro_similarity(P, T, jaro_score_cutoff);
-    if (Sim > 0.7) {
-        // avoid fma
-        double prefix_sim = static_cast<double>(prefix) * prefix_weight;
-        double bonus = prefix_sim * (1.0 - Sim);
-        Sim += bonus;
-        Sim = std::min(Sim, 1.0);
-    }
+    Sim = jaro_winkler_add_prefix(Sim, prefix, prefix_weight);
 
     return (Sim >= score_cutoff) ? Sim : 0;
 }
@@ -72,13 +79,7 @@ double jaro_winkler_similarity(const BlockPatternMatchVector& PM, const Range<In
     }
 
     double Sim = jaro_similarity(PM, P, T, jaro_score_cutoff);
-    if (Sim > 0.7) {
-        // avoid fma
-        double prefix_sim = static_cast<double>(prefix) * prefix_weight;
-        double bonus = prefix_sim * (1.0 - Sim);
-        Sim += bonus;
-        Sim = std::min(Sim, 1.0);
-    }
+    Sim = jaro_winkler_add_prefix(Sim, prefix, prefix_weight);
 
     return (Sim >= score_cutoff) ? Sim : 0;
 }

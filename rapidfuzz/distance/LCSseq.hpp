@@ -162,6 +162,9 @@ struct MultiLCSseq : public detail::MultiSimilarityBase<MultiLCSseq<MaxLen>, siz
 private:
     friend detail::MultiSimilarityBase<MultiLCSseq<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiLCSseq<MaxLen>, size_t>;
+    /* calls _similarity, after checking the length skip itself */
+    template <int>
+    friend struct MultiIndel;
 
     RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
     {
@@ -230,6 +233,7 @@ public:
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 
         str_lens[pos] = static_cast<size_t>(len);
+        this->track_len(static_cast<size_t>(len));
 
         for (; first1 != last1; ++first1) {
             PM.insert(block, *first1, block_pos);
@@ -257,10 +261,20 @@ private:
             detail::lcs_simd<uint64_t>(scores_, PM, s2, score_cutoff);
     }
 
+    static size_t length_best_score(size_t len1, size_t len2)
+    {
+        return std::min(len1, len2);
+    }
+
+    static size_t length_maximum(size_t len1, size_t len2)
+    {
+        return std::max(len1, len2);
+    }
+
     template <typename InputIt2>
     size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
     {
-        return std::max(str_lens[s1_idx], s2.size());
+        return length_maximum(str_lens[s1_idx], s2.size());
     }
 
     size_t get_input_count() const noexcept

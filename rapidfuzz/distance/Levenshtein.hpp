@@ -258,6 +258,7 @@ public:
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 
         str_lens[pos] = static_cast<size_t>(len);
+        this->track_len(static_cast<size_t>(len));
         for (; first1 != last1; ++first1) {
             PM.insert(block, *first1, block_pos);
             block_pos++;
@@ -317,10 +318,20 @@ private:
         }
     }
 
+    size_t length_best_score(size_t len1, size_t len2) const
+    {
+        return (len1 > len2) ? (len1 - len2) * weights.delete_cost : (len2 - len1) * weights.insert_cost;
+    }
+
+    size_t length_maximum(size_t len1, size_t len2) const
+    {
+        return detail::levenshtein_maximum(len1, len2, weights);
+    }
+
     template <typename InputIt2>
     size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
     {
-        return detail::levenshtein_maximum(str_lens[s1_idx], s2.size(), weights);
+        return length_maximum(str_lens[s1_idx], s2.size());
     }
 
     size_t get_input_count() const noexcept

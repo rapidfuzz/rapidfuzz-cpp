@@ -131,6 +131,9 @@ struct MultiJaro : public detail::MultiSimilarityBase<MultiJaro<MaxLen>, double,
 private:
     friend detail::MultiSimilarityBase<MultiJaro<MaxLen>, double, 0, 1>;
     friend detail::MultiNormalizedMetricBase<MultiJaro<MaxLen>, double>;
+    /* calls _similarity, after checking the length skip itself */
+    template <int>
+    friend struct MultiJaroWinkler;
 
     static_assert(MaxLen == 8 || MaxLen == 16 || MaxLen == 32 || MaxLen == 64, "incorrect MaxLen used");
 
@@ -218,6 +221,7 @@ public:
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 
         str_lens[pos] = static_cast<VecType>(len);
+        this->track_len(static_cast<size_t>(len));
         for (; first1 != last1; ++first1) {
             PM.insert(block, *first1, block_pos);
             block_pos++;
@@ -235,6 +239,18 @@ private:
 
         auto scores_ = detail::MutableRange<double>(scores, score_count);
         detail::jaro_similarity_simd<VecType>(scores_, PM, str_lens, str_lens_size, s2, score_cutoff);
+    }
+
+    static double length_best_score(size_t len1, size_t len2)
+    {
+        if (!len2) return len1 ? 0.0 : 1.0;
+        if (!len1) return 0.0;
+        return detail::jaro_calculate_similarity(len1, len2, std::min(len1, len2), 0);
+    }
+
+    static double length_maximum(size_t, size_t)
+    {
+        return 1.0;
     }
 
     template <typename InputIt2>
