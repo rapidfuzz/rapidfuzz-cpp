@@ -115,6 +115,16 @@ TEST_CASE("apply editops / opcodes that do not fit the strings")
     }
 }
 
+TEST_CASE("converting the remaining editops to opcodes keeps the whole suffix")
+{
+    std::string s1 = "cat";
+    std::string s2 = "coat";
+    auto ops = rapidfuzz::levenshtein_editops(s1, s2);
+    auto mid = ops.apply<std::string>(s1, s2);
+    auto rest = ops.remove_subsequence(ops);
+    REQUIRE(rapidfuzz::Opcodes(rest).apply<std::string>(mid, s2) == s2);
+}
+
 namespace {
 struct Alignment {
     std::string s1;
@@ -317,6 +327,7 @@ TEST_CASE("transpose editops")
                 std::string mid = subsequence.apply<std::basic_string<char>>(al.s1, al.s2);
                 auto rest = al.ops.remove_subsequence(subsequence);
                 INFO("mask = " << mask << ", mid = " << mid);
+                REQUIRE(rest.get_src_len() == mid.size());
                 REQUIRE(rest.apply<std::basic_string<char>>(mid, al.s2) == al.s2);
             }
         }
