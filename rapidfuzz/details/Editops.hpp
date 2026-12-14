@@ -335,7 +335,6 @@ public:
     Editops remove_subsequence(const Editops& subsequence) const
     {
         Editops result;
-        result.set_src_len(src_len);
         result.set_dest_len(dest_len);
 
         if (subsequence.size() > size()) throw std::invalid_argument("subsequence is not a subsequence");
@@ -343,7 +342,7 @@ public:
         result.resize(size() - subsequence.size());
 
         /* offset to correct removed edit operations */
-        int offset = 0;
+        ptrdiff_t offset = 0;
         auto op_iter = begin();
         auto op_end = end();
         size_t result_pos = 0;
@@ -396,6 +395,8 @@ public:
         for (; op_iter != op_end; op_iter++)
             add_kept(*op_iter, sub_index);
 
+        /* The remaining operations start from the string after applying the subsequence. */
+        result.set_src_len(static_cast<size_t>(static_cast<ptrdiff_t>(src_len) + offset));
         return result;
     }
 
