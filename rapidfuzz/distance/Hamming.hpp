@@ -29,8 +29,10 @@ size_t hamming_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
- * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+ * sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
  * @return distance between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -59,8 +61,10 @@ size_t hamming_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, Inpu
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
- * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned instead. Default is 0, which deactivates this behaviour.
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+ * sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
  * @return similarity between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -82,15 +86,18 @@ double hamming_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 fir
 }
 
 /**
- * @brief Calculates the normalized Hamming distance as a double between 0.0 (identical) and 1.0 (completely different).
+ * @brief Calculates the normalized Hamming distance as a double between 0.0 (identical) and 1.0 (completely
+ * different).
  *
  * @ingroup Hamming
  * @tparam Sentence1 sequence type with begin() and end()
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is returned instead. Default is 1.0, which deactivates this behaviour.
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+ * sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
  * @return normalized distance between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -120,8 +127,10 @@ Editops hamming_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
- * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+ * sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
  * @return edit operations required to turn s1 into s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -144,15 +153,18 @@ double hamming_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 f
 }
 
 /**
- * @brief Calculates the normalized Hamming similarity as a double between 0.0 (completely different) and 1.0 (identical).
+ * @brief Calculates the normalized Hamming similarity as a double between 0.0 (completely different) and 1.0
+ * (identical).
  *
  * @ingroup Hamming
  * @tparam Sentence1 sequence type with begin() and end()
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is returned instead. Default is 0.0, which deactivates this behaviour.
+ * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+ * sequences of different length throw `std::invalid_argument`. Default is true.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
  * @return normalized similarity between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -163,7 +175,8 @@ double hamming_normalized_similarity(const Sentence1& s1, const Sentence2& s2, b
 }
 
 /**
- * @brief Cached version of the Hamming scorer: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of the Hamming scorer: stores the preprocessed first sequence, so it can be compared
+ * with many sequences faster.
  *
  * Calling the member functions does not modify the object, so an instance can be shared between threads.
  *
@@ -184,7 +197,8 @@ struct CachedHamming : public detail::CachedDistanceBase<CachedHamming<CharT1>, 
      * @brief Preprocesses the first sequence.
      * @tparam Sentence1 sequence type with begin() and end()
      * @param s1_ sequence that is compared with the sequences passed to the member functions
-     * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false, sequences of different length throw `std::invalid_argument`. Default is true.
+     * @param pad_ If true the remaining characters of the longer sequence count as mismatches. If false,
+     * sequences of different length throw `std::invalid_argument`. Default is true.
      */
     template <typename Sentence1>
     explicit CachedHamming(const Sentence1& s1_, bool pad_ = true)

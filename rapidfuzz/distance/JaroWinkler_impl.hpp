@@ -7,7 +7,6 @@
 namespace rapidfuzz {
 namespace detail {
 
-
 static inline double jaro_winkler_add_prefix(double Sim, size_t prefix, double prefix_weight)
 {
     if (Sim > 0.7) {

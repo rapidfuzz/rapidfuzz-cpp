@@ -31,9 +31,12 @@ size_t levenshtein_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, In
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1, 1}.
- * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is returned instead. Default is the maximum value, which deactivates this behaviour.
- * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+ * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1,
+ * 1}.
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
  * @return distance between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -65,9 +68,12 @@ size_t levenshtein_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, 
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1, 1}.
- * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned instead. Default is 0, which deactivates this behaviour.
- * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+ * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1,
+ * 1}.
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
  * @return similarity between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -92,16 +98,20 @@ double levenshtein_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2
 }
 
 /**
- * @brief Calculates the normalized Levenshtein distance as a double between 0.0 (identical) and 1.0 (completely different).
+ * @brief Calculates the normalized Levenshtein distance as a double between 0.0 (identical) and 1.0
+ * (completely different).
  *
  * @ingroup Levenshtein
  * @tparam Sentence1 sequence type with begin() and end()
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1, 1}.
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is returned instead. Default is 1.0, which deactivates this behaviour.
- * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+ * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1,
+ * 1}.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
  * @return normalized distance between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -126,16 +136,20 @@ double levenshtein_normalized_similarity(InputIt1 first1, InputIt1 last1, InputI
 }
 
 /**
- * @brief Calculates the normalized Levenshtein similarity as a double between 0.0 (completely different) and 1.0 (identical).
+ * @brief Calculates the normalized Levenshtein similarity as a double between 0.0 (completely different)
+ * and 1.0 (identical).
  *
  * @ingroup Levenshtein
  * @tparam Sentence1 sequence type with begin() and end()
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1, 1}.
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is returned instead. Default is 0.0, which deactivates this behaviour.
- * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+ * @param weights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1,
+ * 1}.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
  * @return normalized similarity between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -166,7 +180,8 @@ Editops levenshtein_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, In
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param score_hint Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour.
+ * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * Default deactivates this behaviour.
  * @return edit operations required to turn s1 into s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -349,7 +364,8 @@ private:
 #endif /* RAPIDFUZZ_SIMD */
 
 /**
- * @brief Cached version of the Levenshtein scorer: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of the Levenshtein scorer: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
  *
  * Calling the member functions does not modify the object, so an instance can be shared between threads.
  *
@@ -371,7 +387,8 @@ struct CachedLevenshtein : public detail::CachedDistanceBase<CachedLevenshtein<C
      * @brief Preprocesses the first sequence.
      * @tparam Sentence1 sequence type with begin() and end()
      * @param s1_ sequence that is compared with the sequences passed to the member functions
-     * @param aWeights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1, 1, 1}.
+     * @param aWeights Operation costs in the form `{insert_cost, delete_cost, replace_cost}`. Default is {1,
+     * 1, 1}.
      */
     template <typename Sentence1>
     explicit CachedLevenshtein(const Sentence1& s1_, LevenshteinWeightTable aWeights = {1, 1, 1})

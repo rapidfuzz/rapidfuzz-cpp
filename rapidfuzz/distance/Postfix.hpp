@@ -30,7 +30,8 @@ size_t postfix_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
  * @return distance between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -59,7 +60,8 @@ size_t postfix_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, Inpu
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned instead. Default is 0, which deactivates this behaviour.
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
  * @return similarity between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -80,14 +82,16 @@ double postfix_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt2 fir
 }
 
 /**
- * @brief Calculates the normalized Postfix distance as a double between 0.0 (identical) and 1.0 (completely different).
+ * @brief Calculates the normalized Postfix distance as a double between 0.0 (identical) and 1.0 (completely
+ * different).
  *
  * @ingroup Postfix
  * @tparam Sentence1 sequence type with begin() and end()
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is returned instead. Default is 1.0, which deactivates this behaviour.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
  * @return normalized distance between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -108,14 +112,16 @@ double postfix_normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 f
 }
 
 /**
- * @brief Calculates the normalized Postfix similarity as a double between 0.0 (completely different) and 1.0 (identical).
+ * @brief Calculates the normalized Postfix similarity as a double between 0.0 (completely different) and 1.0
+ * (identical).
  *
  * @ingroup Postfix
  * @tparam Sentence1 sequence type with begin() and end()
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is returned instead. Default is 0.0, which deactivates this behaviour.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
  * @return normalized similarity between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -125,7 +131,8 @@ double postfix_normalized_similarity(const Sentence1& s1, const Sentence2& s2, d
 }
 
 /**
- * @brief Cached version of the Postfix scorer: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of the Postfix scorer: stores the preprocessed first sequence, so it can be compared
+ * with many sequences faster.
  *
  * Calling the member functions does not modify the object, so an instance can be shared between threads.
  *

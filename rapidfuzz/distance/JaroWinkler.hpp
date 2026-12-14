@@ -32,7 +32,8 @@ double jaro_winkler_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2, I
  * @param s1 first sequence
  * @param s2 second sequence
  * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is returned instead. Default is 1.0, which deactivates this behaviour.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
  * @return distance between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -64,7 +65,8 @@ double jaro_winkler_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2,
  * @param s1 first sequence
  * @param s2 second sequence
  * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is returned instead. Default is 0.0, which deactivates this behaviour.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
  * @return similarity between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -88,7 +90,8 @@ double jaro_winkler_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt
 }
 
 /**
- * @brief Calculates the normalized Jaro-Winkler distance as a double between 0.0 (identical) and 1.0 (completely different).
+ * @brief Calculates the normalized Jaro-Winkler distance as a double between 0.0 (identical) and 1.0
+ * (completely different).
  *
  * @ingroup JaroWinkler
  * @tparam Sentence1 sequence type with begin() and end()
@@ -96,7 +99,8 @@ double jaro_winkler_normalized_distance(InputIt1 first1, InputIt1 last1, InputIt
  * @param s1 first sequence
  * @param s2 second sequence
  * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is returned instead. Default is 1.0, which deactivates this behaviour.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
  * @return normalized distance between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -120,7 +124,8 @@ double jaro_winkler_normalized_similarity(InputIt1 first1, InputIt1 last1, Input
 }
 
 /**
- * @brief Calculates the normalized Jaro-Winkler similarity as a double between 0.0 (completely different) and 1.0 (identical).
+ * @brief Calculates the normalized Jaro-Winkler similarity as a double between 0.0 (completely different)
+ * and 1.0 (identical).
  *
  * @ingroup JaroWinkler
  * @tparam Sentence1 sequence type with begin() and end()
@@ -128,7 +133,8 @@ double jaro_winkler_normalized_similarity(InputIt1 first1, InputIt1 last1, Input
  * @param s1 first sequence
  * @param s2 second sequence
  * @param prefix_weight Weight of the common prefix. Has to be between 0 and 0.25. Default is 0.1.
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is returned instead. Default is 0.0, which deactivates this behaviour.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
  * @return normalized similarity between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -148,7 +154,8 @@ private:
     friend detail::MultiNormalizedMetricBase<MultiJaroWinkler<MaxLen>, double>;
 
 public:
-    explicit MultiJaroWinkler(size_t count, double prefix_weight_ = 0.1) : scorer(count), prefix_weight(prefix_weight_)
+    explicit MultiJaroWinkler(size_t count, double prefix_weight_ = 0.1)
+        : scorer(count), prefix_weight(prefix_weight_)
     {}
 
     /**
@@ -244,7 +251,8 @@ private:
 #endif /* RAPIDFUZZ_SIMD */
 
 /**
- * @brief Cached version of the Jaro-Winkler scorer: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of the Jaro-Winkler scorer: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
  *
  * Calling the member functions does not modify the object, so an instance can be shared between threads.
  *

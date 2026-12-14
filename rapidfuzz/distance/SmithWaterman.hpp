@@ -31,8 +31,10 @@ size_t smith_waterman_distance(InputIt1 first1, InputIt1 last1, InputIt2 first2,
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
- * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is returned instead. Default is the maximum value, which deactivates this behaviour.
+ * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+ * can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
+ * @param score_cutoff Maximum distance that is of interest. If the distance is larger, `score_cutoff + 1` is
+ * returned instead. Default is the maximum value, which deactivates this behaviour.
  * @return distance between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -63,8 +65,10 @@ size_t smith_waterman_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
- * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned instead. Default is 0, which deactivates this behaviour.
+ * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+ * can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
  * @return similarity between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -88,15 +92,18 @@ double smith_waterman_normalized_distance(InputIt1 first1, InputIt1 last1, Input
 }
 
 /**
- * @brief Calculates the normalized Smith-Waterman distance as a double between 0.0 (identical) and 1.0 (completely different).
+ * @brief Calculates the normalized Smith-Waterman distance as a double between 0.0 (identical) and 1.0
+ * (completely different).
  *
  * @ingroup SmithWaterman
  * @tparam Sentence1 sequence type with begin() and end()
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is returned instead. Default is 1.0, which deactivates this behaviour.
+ * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+ * can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a distance > score_cutoff 1.0 is
+ * returned instead. Default is 1.0, which deactivates this behaviour.
  * @return normalized distance between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -121,15 +128,18 @@ double smith_waterman_normalized_similarity(InputIt1 first1, InputIt1 last1, Inp
 }
 
 /**
- * @brief Calculates the normalized Smith-Waterman similarity as a double between 0.0 (completely different) and 1.0 (identical).
+ * @brief Calculates the normalized Smith-Waterman similarity as a double between 0.0 (completely different)
+ * and 1.0 (identical).
  *
  * @ingroup SmithWaterman
  * @tparam Sentence1 sequence type with begin() and end()
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
- * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is returned instead. Default is 0.0, which deactivates this behaviour.
+ * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+ * can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
+ * @param score_cutoff Score threshold as a float between 0 and 1.0. For a similarity < score_cutoff 0.0 is
+ * returned instead. Default is 0.0, which deactivates this behaviour.
  * @return normalized similarity between s1 and s2
  */
 template <typename Sentence1, typename Sentence2>
@@ -193,8 +203,10 @@ smith_waterman_alignment(InputIt1 first1, InputIt1 last1, InputIt2 first2, Input
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
- * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned instead. Default is 0, which deactivates this behaviour.
+ * @param weights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+ * can't be, otherwise `std::invalid_argument` is thrown. Default is {1, -1, -1}.
+ * @param score_cutoff Minimum similarity that is of interest. If the similarity is lower, 0 is returned
+ * instead. Default is 0, which deactivates this behaviour.
  * @return the score and the aligned parts as src_start/src_end and dest_start/dest_end
  */
 template <typename Sentence1, typename Sentence2>
@@ -207,7 +219,8 @@ ScoreAlignment<size_t> smith_waterman_alignment(const Sentence1& s1, const Sente
 }
 
 /**
- * @brief Cached version of the Smith-Waterman scorer: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of the Smith-Waterman scorer: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
  *
  * Calling the member functions does not modify the object, so an instance can be shared between threads.
  *
@@ -232,7 +245,8 @@ struct CachedSmithWaterman : public detail::CachedSimilarityBase<CachedSmithWate
      * @brief Preprocesses the first sequence.
      * @tparam Sentence1 sequence type with begin() and end()
      * @param s1_ sequence that is compared with the sequences passed to the member functions
-     * @param aWeights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap can't be. Default is {1, -1, -1}.
+     * @param aWeights Scores in the form `{match, mismatch, gap}`. match has to be positive, mismatch and gap
+     * can't be. Default is {1, -1, -1}.
      */
     template <typename Sentence1>
     explicit CachedSmithWaterman(const Sentence1& s1_, SmithWatermanWeightTable aWeights = {1, -1, -1})

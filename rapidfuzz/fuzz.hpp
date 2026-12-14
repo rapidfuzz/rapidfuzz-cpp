@@ -109,7 +109,8 @@ private:
 #endif
 
 /**
- * @brief Cached version of fuzz::ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of fuzz::ratio: stores the preprocessed first sequence, so it can be compared with
+ * many sequences faster.
  *
  * @tparam CharT1 character type of the stored sequence
  */
@@ -143,8 +144,10 @@ struct CachedRatio {
      *
      * @tparam Sentence2 sequence type with begin() and end()
      * @param s2 second sequence
-     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
-     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
      * @return the ratio as a double between 0 and 100
      */
     template <typename Sentence2>
@@ -227,7 +230,8 @@ template <typename Sentence1, typename Sentence2>
 double partial_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
 /**
- * @brief Cached version of fuzz::partial_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of fuzz::partial_ratio: stores the preprocessed first sequence, so it can be compared
+ * with many sequences faster.
  *
  * @tparam CharT1 character type of the stored sequence
  */
@@ -264,8 +268,10 @@ struct CachedPartialRatio {
      *
      * @tparam Sentence2 sequence type with begin() and end()
      * @param s2 second sequence
-     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
-     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
      * @return the ratio as a double between 0 and 100
      */
     template <typename Sentence2>
@@ -368,7 +374,8 @@ private:
 
 // todo CachedRatio speed for equal strings vs original implementation
 /**
- * @brief Cached version of fuzz::token_sort_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of fuzz::token_sort_ratio: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
  *
  * @tparam CharT1 character type of the stored sequence
  */
@@ -404,8 +411,10 @@ struct CachedTokenSortRatio {
      *
      * @tparam Sentence2 sequence type with begin() and end()
      * @param s2 second sequence
-     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
-     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
      * @return the ratio as a double between 0 and 100
      */
     template <typename Sentence2>
@@ -456,7 +465,8 @@ template <typename Sentence1, typename Sentence2>
 double partial_token_sort_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
 /**
- * @brief Cached version of fuzz::partial_token_sort_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of fuzz::partial_token_sort_ratio: stores the preprocessed first sequence, so it can
+ * be compared with many sequences faster.
  *
  * @tparam CharT1 character type of the stored sequence
  */
@@ -492,8 +502,10 @@ struct CachedPartialTokenSortRatio {
      *
      * @tparam Sentence2 sequence type with begin() and end()
      * @param s2 second sequence
-     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
-     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
      * @return the ratio as a double between 0 and 100
      */
     template <typename Sentence2>
@@ -554,7 +566,8 @@ template <typename Sentence1, typename Sentence2>
 double token_set_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
 /**
- * @brief Cached version of fuzz::token_set_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of fuzz::token_set_ratio: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
  *
  * @tparam CharT1 character type of the stored sequence
  */
@@ -590,8 +603,10 @@ struct CachedTokenSetRatio {
      *
      * @tparam Sentence2 sequence type with begin() and end()
      * @param s2 second sequence
-     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
-     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
      * @return the ratio as a double between 0 and 100
      */
     template <typename Sentence2>
@@ -641,7 +656,8 @@ template <typename Sentence1, typename Sentence2>
 double partial_token_set_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
 /**
- * @brief Cached version of fuzz::partial_token_set_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of fuzz::partial_token_set_ratio: stores the preprocessed first sequence, so it can
+ * be compared with many sequences faster.
  *
  * @tparam CharT1 character type of the stored sequence
  */
@@ -677,8 +693,10 @@ struct CachedPartialTokenSetRatio {
      *
      * @tparam Sentence2 sequence type with begin() and end()
      * @param s2 second sequence
-     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
-     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
      * @return the ratio as a double between 0 and 100
      */
     template <typename Sentence2>
@@ -728,7 +746,8 @@ template <typename Sentence1, typename Sentence2>
 double token_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
 /**
- * @brief Cached version of fuzz::token_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of fuzz::token_ratio: stores the preprocessed first sequence, so it can be compared
+ * with many sequences faster.
  *
  * @tparam CharT1 character type of the stored sequence
  */
@@ -767,8 +786,10 @@ struct CachedTokenRatio {
      *
      * @tparam Sentence2 sequence type with begin() and end()
      * @param s2 second sequence
-     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
-     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
      * @return the ratio as a double between 0 and 100
      */
     template <typename Sentence2>
@@ -821,7 +842,8 @@ template <typename Sentence1, typename Sentence2>
 double partial_token_ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
 /**
- * @brief Cached version of fuzz::partial_token_ratio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of fuzz::partial_token_ratio: stores the preprocessed first sequence, so it can be
+ * compared with many sequences faster.
  *
  * @tparam CharT1 character type of the stored sequence
  */
@@ -859,8 +881,10 @@ struct CachedPartialTokenRatio {
      *
      * @tparam Sentence2 sequence type with begin() and end()
      * @param s2 second sequence
-     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
-     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
      * @return the ratio as a double between 0 and 100
      */
     template <typename Sentence2>
@@ -909,7 +933,8 @@ template <typename Sentence1, typename Sentence2>
 double WRatio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 
 /**
- * @brief Cached version of fuzz::WRatio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of fuzz::WRatio: stores the preprocessed first sequence, so it can be compared with
+ * many sequences faster.
  *
  * @tparam CharT1 character type of the stored sequence
  */
@@ -942,8 +967,10 @@ struct CachedWRatio {
      *
      * @tparam Sentence2 sequence type with begin() and end()
      * @param s2 second sequence
-     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
-     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
      * @return the ratio as a double between 0 and 100
      */
     template <typename Sentence2>
@@ -1053,7 +1080,8 @@ private:
 #endif
 
 /**
- * @brief Cached version of fuzz::QRatio: stores the preprocessed first sequence, so it can be compared with many sequences faster.
+ * @brief Cached version of fuzz::QRatio: stores the preprocessed first sequence, so it can be compared with
+ * many sequences faster.
  *
  * @tparam CharT1 character type of the stored sequence
  */
@@ -1087,8 +1115,10 @@ struct CachedQRatio {
      *
      * @tparam Sentence2 sequence type with begin() and end()
      * @param s2 second sequence
-     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned instead. Default is 0, which deactivates this behaviour.
-     * @param score_hint Expected score. Only used to select a faster implementation, never changes the result.
+     * @param score_cutoff Score threshold between 0 and 100. For a ratio < score_cutoff 0 is returned
+     * instead. Default is 0, which deactivates this behaviour.
+     * @param score_hint Expected score. Only used to select a faster implementation, never changes the
+     * result.
      * @return the ratio as a double between 0 and 100
      */
     template <typename Sentence2>

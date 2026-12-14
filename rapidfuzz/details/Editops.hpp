@@ -247,7 +247,8 @@ public:
         std::vector<EditOp>::swap(rhs);
     }
 
-    /** @brief Returns the edit operations selected by the slice `[start:stop:step]` (same semantics as in Python) */
+    /** @brief Returns the edit operations selected by the slice `[start:stop:step]` (same semantics as in
+     * Python) */
     Editops slice(int start, int stop, int step = 1) const
     {
         Editops ed_slice = detail::vector_slice(*this, start, stop, step);

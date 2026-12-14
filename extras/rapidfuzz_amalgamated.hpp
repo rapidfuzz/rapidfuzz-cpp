@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-13 19:16:08.688749
+//  Generated: 2026-12-14 05:05:12.008320
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -4884,7 +4884,9 @@ SplittedSentenceView<canonical_iterator_t<InputIt>> sorted_split(InputIt first_,
 } // namespace detail
 } // namespace rapidfuzz
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <type_traits>
 
 namespace rapidfuzz {
@@ -5376,45 +5378,102 @@ struct MultiNormalizedMetricBase {
     }
 
 protected:
-    template <typename InputIt2>
-    void _normalized_distance(double* scores, size_t score_count, const Range<InputIt2>& s2,
-                              double score_cutoff = 1.0) const
+    /* shortest and longest inserted string, recorded by the scorers in insert */
+    size_t min_len = std::numeric_limits<size_t>::max();
+    size_t max_len = 0;
+
+    void track_len(size_t len)
+    {
+        min_len = std::min(min_len, len);
+        max_len = std::max(max_len, len);
+    }
+
+    template <typename Convert, typename Keep>
+    bool length_skip(size_t len2, Convert convert, Keep keep) const
+    {
+        if (min_len > max_len) return false;
+        const T& derived = static_cast<const T&>(*this);
+        size_t len1 = std::min(std::max(len2, min_len), max_len);
+        return !keep(convert(derived.length_best_score(len1, len2), derived.length_maximum(len1, len2)));
+    }
+
+    template <typename U>
+    void fill_scores(U* scores, U value) const
+    {
+        const T& derived = static_cast<const T&>(*this);
+        std::fill(scores, scores + derived.result_count(), value);
+    }
+
+    template <typename InputIt2, typename U, typename Convert, typename Keep>
+    void _converted_scores(U* scores, size_t score_count, const Range<InputIt2>& s2, Convert convert,
+                           Keep keep, U fill) const
     {
         const T& derived = static_cast<const T&>(*this);
         if (score_count < derived.result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        // reinterpretation only works when the types have the same size
-        ResType* scores_orig = nullptr;
-
-        RAPIDFUZZ_IF_CONSTEXPR (sizeof(double) == sizeof(ResType))
-            scores_orig = reinterpret_cast<ResType*>(scores);
-        else
-            scores_orig = new ResType[derived.result_count()];
-
-        derived.distance(scores_orig, derived.result_count(), s2);
-
-        for (size_t i = 0; i < derived.get_input_count(); ++i) {
-            auto maximum = derived.maximum(i, s2);
-            double norm_dist =
-                (maximum != 0) ? static_cast<double>(scores_orig[i]) / static_cast<double>(maximum) : 0.0;
-            scores[i] = (norm_dist <= score_cutoff) ? norm_dist : 1.0;
+        if (length_skip(s2.size(), convert, keep)) {
+            fill_scores(scores, fill);
+            return;
         }
 
-        RAPIDFUZZ_IF_CONSTEXPR (sizeof(double) != sizeof(ResType)) delete[] scores_orig;
+        // reinterpretation only works when the types have the same size
+        ResType* native = nullptr;
+
+        RAPIDFUZZ_IF_CONSTEXPR (sizeof(U) == sizeof(ResType))
+            native = reinterpret_cast<ResType*>(scores);
+        else
+            native = new ResType[derived.result_count()];
+
+        derived._native_scores(native, s2);
+
+        for (size_t i = 0; i < derived.get_input_count(); ++i) {
+            U score = convert(native[i], derived.maximum(i, s2));
+            scores[i] = keep(score) ? score : fill;
+        }
+
+        RAPIDFUZZ_IF_CONSTEXPR (sizeof(U) != sizeof(ResType)) delete[] native;
+    }
+
+    static double norm_distance(ResType dist, ResType maximum)
+    {
+        return (maximum != 0) ? static_cast<double>(dist) / static_cast<double>(maximum) : 0.0;
+    }
+
+    template <typename InputIt2>
+    void _normalized_distance(double* scores, size_t score_count, const Range<InputIt2>& s2,
+                              double score_cutoff = 1.0) const
+    {
+        _converted_scores(
+            scores, score_count, s2,
+            [](ResType native, ResType maximum) {
+                return norm_distance(T::to_distance(native, maximum), maximum);
+            },
+            [score_cutoff](double norm_dist) { return norm_dist <= score_cutoff; }, 1.0);
     }
 
     template <typename InputIt2>
     void _normalized_similarity(double* scores, size_t score_count, const Range<InputIt2>& s2,
                                 double score_cutoff) const
     {
-        const T& derived = static_cast<const T&>(*this);
-        _normalized_distance(scores, score_count, s2);
+        _converted_scores(
+            scores, score_count, s2,
+            [](ResType native, ResType maximum) {
+                return 1.0 - norm_distance(T::to_distance(native, maximum), maximum);
+            },
+            [score_cutoff](double norm_sim) { return norm_sim >= score_cutoff; }, 0.0);
+    }
 
-        for (size_t i = 0; i < derived.get_input_count(); ++i) {
-            double norm_sim = 1.0 - scores[i];
-            scores[i] = (norm_sim >= score_cutoff) ? norm_sim : 0.0;
-        }
+    template <typename U = ResType>
+    static rapidfuzz::rf_enable_if_t<std::is_floating_point<U>::value, U> distance_fill(U)
+    {
+        return 1.0;
+    }
+
+    template <typename U = ResType>
+    static rapidfuzz::rf_enable_if_t<!std::is_floating_point<U>::value, U> distance_fill(U score_cutoff)
+    {
+        return score_cutoff + 1;
     }
 
     MultiNormalizedMetricBase()
@@ -5428,16 +5487,14 @@ struct MultiDistanceBase : public MultiNormalizedMetricBase<T, ResType> {
     void distance(ResType* scores, size_t score_count, InputIt2 first2, InputIt2 last2,
                   ResType score_cutoff = static_cast<ResType>(WorstDistance)) const
     {
-        const T& derived = static_cast<const T&>(*this);
-        derived._distance(scores, score_count, make_range(first2, last2), score_cutoff);
+        _checked_distance(scores, score_count, make_range(first2, last2), score_cutoff);
     }
 
     template <typename Sentence2>
     void distance(ResType* scores, size_t score_count, const Sentence2& s2,
                   ResType score_cutoff = static_cast<ResType>(WorstDistance)) const
     {
-        const T& derived = static_cast<const T&>(*this);
-        derived._distance(scores, score_count, make_range(s2), score_cutoff);
+        _checked_distance(scores, score_count, make_range(s2), score_cutoff);
     }
 
     template <typename InputIt2>
@@ -5455,18 +5512,44 @@ struct MultiDistanceBase : public MultiNormalizedMetricBase<T, ResType> {
     }
 
 protected:
+    static ResType to_distance(ResType dist, ResType)
+    {
+        return dist;
+    }
+
+    template <typename InputIt2>
+    void _native_scores(ResType* scores, const Range<InputIt2>& s2) const
+    {
+        const T& derived = static_cast<const T&>(*this);
+        derived._distance(scores, derived.result_count(), s2);
+    }
+
+    template <typename InputIt2>
+    void _checked_distance(ResType* scores, size_t score_count, const Range<InputIt2>& s2,
+                           ResType score_cutoff) const
+    {
+        const T& derived = static_cast<const T&>(*this);
+        if (score_count < derived.result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
+        if (this->length_skip(
+                s2.size(), [](ResType dist, ResType) { return dist; },
+                [score_cutoff](ResType dist) { return dist <= score_cutoff; }))
+        {
+            this->fill_scores(scores, this->distance_fill(score_cutoff));
+            return;
+        }
+
+        derived._distance(scores, score_count, s2, score_cutoff);
+    }
+
     template <typename InputIt2>
     void _similarity(ResType* scores, size_t score_count, const Range<InputIt2>& s2,
                      ResType score_cutoff) const
     {
-        const T& derived = static_cast<const T&>(*this);
-        derived._distance(scores, score_count, s2);
-
-        for (size_t i = 0; i < derived.get_input_count(); ++i) {
-            ResType maximum = derived.maximum(i, s2);
-            ResType sim = maximum - scores[i];
-            scores[i] = (sim >= score_cutoff) ? sim : 0;
-        }
+        this->_converted_scores(
+            scores, score_count, s2, [](ResType dist, ResType maximum) { return maximum - dist; },
+            [score_cutoff](ResType sim) { return sim >= score_cutoff; }, ResType(0));
     }
 
     MultiDistanceBase()
@@ -5494,44 +5577,54 @@ struct MultiSimilarityBase : public MultiNormalizedMetricBase<T, ResType> {
     void similarity(ResType* scores, size_t score_count, InputIt2 first2, InputIt2 last2,
                     ResType score_cutoff = static_cast<ResType>(WorstSimilarity)) const
     {
-        const T& derived = static_cast<const T&>(*this);
-        derived._similarity(scores, score_count, make_range(first2, last2), score_cutoff);
+        _checked_similarity(scores, score_count, make_range(first2, last2), score_cutoff);
     }
 
     template <typename Sentence2>
     void similarity(ResType* scores, size_t score_count, const Sentence2& s2,
                     ResType score_cutoff = static_cast<ResType>(WorstSimilarity)) const
     {
-        const T& derived = static_cast<const T&>(*this);
-        derived._similarity(scores, score_count, make_range(s2), score_cutoff);
+        _checked_similarity(scores, score_count, make_range(s2), score_cutoff);
     }
 
 protected:
+    static ResType to_distance(ResType sim, ResType maximum)
+    {
+        return maximum - sim;
+    }
+
+    template <typename InputIt2>
+    void _native_scores(ResType* scores, const Range<InputIt2>& s2) const
+    {
+        const T& derived = static_cast<const T&>(*this);
+        derived._similarity(scores, derived.result_count(), s2);
+    }
+
+    template <typename InputIt2>
+    void _checked_similarity(ResType* scores, size_t score_count, const Range<InputIt2>& s2,
+                             ResType score_cutoff) const
+    {
+        const T& derived = static_cast<const T&>(*this);
+        if (score_count < derived.result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
+        if (this->length_skip(
+                s2.size(), [](ResType sim, ResType) { return sim; },
+                [score_cutoff](ResType sim) { return sim >= score_cutoff; }))
+        {
+            this->fill_scores(scores, ResType(0));
+            return;
+        }
+
+        derived._similarity(scores, score_count, s2, score_cutoff);
+    }
+
     template <typename InputIt2>
     void _distance(ResType* scores, size_t score_count, const Range<InputIt2>& s2, ResType score_cutoff) const
     {
-        const T& derived = static_cast<const T&>(*this);
-        derived._similarity(scores, score_count, s2);
-
-        for (size_t i = 0; i < derived.get_input_count(); ++i) {
-            ResType maximum = derived.maximum(i, s2);
-            ResType dist = maximum - scores[i];
-            scores[i] = _apply_distance_score_cutoff(dist, score_cutoff);
-        }
-    }
-
-    template <typename U>
-    static rapidfuzz::rf_enable_if_t<std::is_floating_point<U>::value, U>
-    _apply_distance_score_cutoff(U score, U score_cutoff)
-    {
-        return (score <= score_cutoff) ? score : 1.0;
-    }
-
-    template <typename U>
-    static rapidfuzz::rf_enable_if_t<!std::is_floating_point<U>::value, U>
-    _apply_distance_score_cutoff(U score, U score_cutoff)
-    {
-        return (score <= score_cutoff) ? score : score_cutoff + 1;
+        this->_converted_scores(
+            scores, score_count, s2, &MultiSimilarityBase::to_distance,
+            [score_cutoff](ResType dist) { return dist <= score_cutoff; }, this->distance_fill(score_cutoff));
     }
 
     MultiSimilarityBase()
@@ -7913,6 +8006,9 @@ struct MultiLCSseq : public detail::MultiSimilarityBase<MultiLCSseq<MaxLen>, siz
 private:
     friend detail::MultiSimilarityBase<MultiLCSseq<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiLCSseq<MaxLen>, size_t>;
+    /* calls _similarity, after checking the length skip itself */
+    template <int>
+    friend struct MultiIndel;
 
     RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
     {
@@ -7981,6 +8077,7 @@ public:
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 
         str_lens[pos] = static_cast<size_t>(len);
+        this->track_len(static_cast<size_t>(len));
 
         for (; first1 != last1; ++first1) {
             PM.insert(block, *first1, block_pos);
@@ -8008,10 +8105,20 @@ private:
             detail::lcs_simd<uint64_t>(scores_, PM, s2, score_cutoff);
     }
 
+    static size_t length_best_score(size_t len1, size_t len2)
+    {
+        return std::min(len1, len2);
+    }
+
+    static size_t length_maximum(size_t len1, size_t len2)
+    {
+        return std::max(len1, len2);
+    }
+
     template <typename InputIt2>
     size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
     {
-        return std::max(str_lens[s1_idx], s2.size());
+        return length_maximum(str_lens[s1_idx], s2.size());
     }
 
     size_t get_input_count() const noexcept
@@ -8344,14 +8451,25 @@ public:
     {
         scorer.insert(first1, last1);
         str_lens.push_back(static_cast<size_t>(std::distance(first1, last1)));
+        this->track_len(str_lens.back());
     }
 
 private:
+    static size_t length_best_score(size_t len1, size_t len2)
+    {
+        return (len1 > len2) ? len1 - len2 : len2 - len1;
+    }
+
+    static size_t length_maximum(size_t len1, size_t len2)
+    {
+        return len1 + len2;
+    }
+
     template <typename InputIt2>
     void _distance(size_t* scores, size_t score_count, const detail::Range<InputIt2>& s2,
                    size_t score_cutoff = std::numeric_limits<size_t>::max()) const
     {
-        scorer.similarity(scores, score_count, s2);
+        scorer._similarity(scores, score_count, s2);
 
         for (size_t i = 0; i < get_input_count(); ++i) {
             size_t maximum_ = maximum(i, s2);
@@ -8363,7 +8481,7 @@ private:
     template <typename InputIt2>
     size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
     {
-        return str_lens[s1_idx] + s2.size();
+        return length_maximum(str_lens[s1_idx], s2.size());
     }
 
     size_t get_input_count() const noexcept
@@ -9456,6 +9574,9 @@ struct MultiJaro : public detail::MultiSimilarityBase<MultiJaro<MaxLen>, double,
 private:
     friend detail::MultiSimilarityBase<MultiJaro<MaxLen>, double, 0, 1>;
     friend detail::MultiNormalizedMetricBase<MultiJaro<MaxLen>, double>;
+    /* calls _similarity, after checking the length skip itself */
+    template <int>
+    friend struct MultiJaroWinkler;
 
     static_assert(MaxLen == 8 || MaxLen == 16 || MaxLen == 32 || MaxLen == 64, "incorrect MaxLen used");
 
@@ -9543,6 +9664,7 @@ public:
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 
         str_lens[pos] = static_cast<VecType>(len);
+        this->track_len(static_cast<size_t>(len));
         for (; first1 != last1; ++first1) {
             PM.insert(block, *first1, block_pos);
             block_pos++;
@@ -9560,6 +9682,18 @@ private:
 
         auto scores_ = detail::MutableRange<double>(scores, score_count);
         detail::jaro_similarity_simd<VecType>(scores_, PM, str_lens, str_lens_size, s2, score_cutoff);
+    }
+
+    static double length_best_score(size_t len1, size_t len2)
+    {
+        if (!len2) return len1 ? 0.0 : 1.0;
+        if (!len1) return 0.0;
+        return detail::jaro_calculate_similarity(len1, len2, std::min(len1, len2), 0);
+    }
+
+    static double length_maximum(size_t, size_t)
+    {
+        return 1.0;
     }
 
     template <typename InputIt2>
@@ -9645,6 +9779,18 @@ CachedJaro(InputIt1 first1, InputIt1 last1) -> CachedJaro<iter_value_t<InputIt1>
 namespace rapidfuzz {
 namespace detail {
 
+static inline double jaro_winkler_add_prefix(double Sim, size_t prefix, double prefix_weight)
+{
+    if (Sim > 0.7) {
+        // avoid fma
+        double prefix_sim = static_cast<double>(prefix) * prefix_weight;
+        double bonus = prefix_sim * (1.0 - Sim);
+        Sim += bonus;
+        Sim = std::min(Sim, 1.0);
+    }
+    return Sim;
+}
+
 static inline double cutoff_jaro_winkler_to_jaro(double score_cutoff, double prefix_sim)
 {
     double jaro_cutoff = (prefix_sim - score_cutoff) / (prefix_sim - 1.0);
@@ -9675,13 +9821,7 @@ double jaro_winkler_similarity(const Range<InputIt1>& P, const Range<InputIt2>& 
     }
 
     double Sim = jaro_similarity(P, T, jaro_score_cutoff);
-    if (Sim > 0.7) {
-        // avoid fma
-        double prefix_sim = static_cast<double>(prefix) * prefix_weight;
-        double bonus = prefix_sim * (1.0 - Sim);
-        Sim += bonus;
-        Sim = std::min(Sim, 1.0);
-    }
+    Sim = jaro_winkler_add_prefix(Sim, prefix, prefix_weight);
 
     return (Sim >= score_cutoff) ? Sim : 0;
 }
@@ -9710,13 +9850,7 @@ double jaro_winkler_similarity(const BlockPatternMatchVector& PM, const Range<In
     }
 
     double Sim = jaro_similarity(PM, P, T, jaro_score_cutoff);
-    if (Sim > 0.7) {
-        // avoid fma
-        double prefix_sim = static_cast<double>(prefix) * prefix_weight;
-        double bonus = prefix_sim * (1.0 - Sim);
-        Sim += bonus;
-        Sim = std::min(Sim, 1.0);
-    }
+    Sim = jaro_winkler_add_prefix(Sim, prefix, prefix_weight);
 
     return (Sim >= score_cutoff) ? Sim : 0;
 }
@@ -9925,6 +10059,7 @@ public:
 
         str_lens.push_back(len);
         prefixes.push_back(prefix);
+        this->track_len(len);
     }
 
 private:
@@ -9935,7 +10070,7 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        scorer.similarity(scores, score_count, s2, std::min(0.7, score_cutoff));
+        scorer._similarity(scores, score_count, s2, std::min(0.7, score_cutoff));
 
         for (size_t i = 0; i < get_input_count(); ++i) {
             if (scores[i] > 0.7) {
@@ -9945,15 +10080,23 @@ private:
                 for (; prefix < max_prefix; ++prefix)
                     if (static_cast<uint64_t>(s2[prefix]) != prefixes[i][prefix]) break;
 
-                // avoid fma
-                double prefix_sim = static_cast<double>(prefix) * prefix_weight;
-                double bonus = prefix_sim * (1.0 - scores[i]);
-                scores[i] += bonus;
-                scores[i] = std::min(scores[i], 1.0);
+                scores[i] = detail::jaro_winkler_add_prefix(scores[i], prefix, prefix_weight);
             }
 
             if (scores[i] < score_cutoff) scores[i] = 0.0;
         }
+    }
+
+    double length_best_score(size_t len1, size_t len2) const
+    {
+        double sim = MultiJaro<MaxLen>::length_best_score(len1, len2);
+        size_t prefix = std::min(std::min(len1, len2), size_t(4));
+        return std::nextafter(detail::jaro_winkler_add_prefix(sim, prefix, prefix_weight), 2.0);
+    }
+
+    static double length_maximum(size_t, size_t)
+    {
+        return 1.0;
     }
 
     template <typename InputIt2>
@@ -11868,6 +12011,7 @@ public:
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 
         str_lens[pos] = static_cast<size_t>(len);
+        this->track_len(static_cast<size_t>(len));
         for (; first1 != last1; ++first1) {
             PM.insert(block, *first1, block_pos);
             block_pos++;
@@ -11927,10 +12071,20 @@ private:
         }
     }
 
+    size_t length_best_score(size_t len1, size_t len2) const
+    {
+        return (len1 > len2) ? (len1 - len2) * weights.delete_cost : (len2 - len1) * weights.insert_cost;
+    }
+
+    size_t length_maximum(size_t len1, size_t len2) const
+    {
+        return detail::levenshtein_maximum(len1, len2, weights);
+    }
+
     template <typename InputIt2>
     size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
     {
-        return detail::levenshtein_maximum(str_lens[s1_idx], s2.size(), weights);
+        return length_maximum(str_lens[s1_idx], s2.size());
     }
 
     size_t get_input_count() const noexcept
@@ -13219,6 +13373,7 @@ public:
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 
         str_lens[pos] = static_cast<size_t>(len);
+        this->track_len(static_cast<size_t>(len));
         for (; first1 != last1; ++first1) {
             PM.insert(block, *first1, block_pos);
             block_pos++;
@@ -13245,10 +13400,20 @@ private:
             detail::osa_hyrroe2003_simd<uint64_t>(scores_, PM, str_lens, s2, score_cutoff);
     }
 
+    static size_t length_best_score(size_t len1, size_t len2)
+    {
+        return (len1 > len2) ? len1 - len2 : len2 - len1;
+    }
+
+    static size_t length_maximum(size_t len1, size_t len2)
+    {
+        return std::max(len1, len2);
+    }
+
     template <typename InputIt2>
     size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
     {
-        return std::max(str_lens[s1_idx], s2.size());
+        return length_maximum(str_lens[s1_idx], s2.size());
     }
 
     size_t get_input_count() const noexcept

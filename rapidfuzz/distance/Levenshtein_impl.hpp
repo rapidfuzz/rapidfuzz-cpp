@@ -1502,8 +1502,8 @@ void levenshtein_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<In
 
         if (editops.size() == 0) editops.resize(hpos.left_score + hpos.right_score);
 
-        levenshtein_align_hirschberg(editops, s1.subseq(0, hpos.s1_mid), s2.subseq(0, hpos.s2_mid),
-                                     src_pos, dest_pos, editop_pos, hpos.left_score);
+        levenshtein_align_hirschberg(editops, s1.subseq(0, hpos.s1_mid), s2.subseq(0, hpos.s2_mid), src_pos,
+                                     dest_pos, editop_pos, hpos.left_score);
         levenshtein_align_hirschberg(editops, s1.subseq(hpos.s1_mid), s2.subseq(hpos.s2_mid),
                                      src_pos + hpos.s1_mid, dest_pos + hpos.s2_mid,
                                      editop_pos + hpos.left_score, hpos.right_score);
