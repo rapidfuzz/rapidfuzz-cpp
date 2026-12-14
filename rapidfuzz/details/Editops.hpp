@@ -689,6 +689,10 @@ inline Opcodes::Opcodes(const Editops& other)
             continue;
         }
 
+        /* editops always move forward. Otherwise the operation does not start at the current position */
+        if (src_pos != other[i].src_pos || dest_pos != other[i].dest_pos)
+            throw std::invalid_argument("List of edit operations invalid");
+
         size_t src_begin = src_pos;
         size_t dest_begin = dest_pos;
         EditType type = other[i].type;
