@@ -518,7 +518,7 @@ This implementation supports different weights for insertion, deletion and subst
 <dd class="field-even"><ul class="simple">
 <li><p><strong>s1</strong> – first sequence </p></li>
 <li><p><strong>s2</strong> – second sequence </p></li>
-<li><p><strong>weights</strong> – Operation costs in the form <code class="docutils literal notranslate"><span class="pre">{insert_cost,</span> <span class="pre">delete_cost,</span> <span class="pre">replace_cost}</span></code>. Default is {1, 1, 1}. Weights that are neither uniform nor make replacements pointless use a quadratic time and memory implementation. For these the number of operations is not necessarily the distance. </p></li>
+<li><p><strong>weights</strong> – Operation costs in the form <code class="docutils literal notranslate"><span class="pre">{insert_cost,</span> <span class="pre">delete_cost,</span> <span class="pre">replace_cost}</span></code>. Default is {1, 1, 1}. The number of operations is only the distance for the default weights, otherwise the distance is the sum of the weights of the operations. Weights that are neither uniform nor make replacements pointless (replace_cost &gt;= insert_cost + delete_cost) use a quadratic time and memory implementation. </p></li>
 <li><p><strong>score_hint</strong> – Expected result. Only used to select a faster implementation, never changes the result. Default deactivates this behaviour. </p></li>
 </ul>
 </dd>
