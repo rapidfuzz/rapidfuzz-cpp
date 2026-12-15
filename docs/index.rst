@@ -43,8 +43,19 @@ See :doc:`usage` for the conventions shared by all functions, and the README for
    :hidden:
 
    usage
-   fuzz
-   distance/index
+
+.. toctree::
+   :caption: User Guide
+   :hidden:
+
+   guides/index
+
+.. toctree::
+   :caption: API Reference
+   :hidden:
+
+   reference/index
+
 
 .. toctree::
    :caption: Development
