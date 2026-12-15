@@ -75,7 +75,9 @@ auto SplittedSentenceView<InputIt>::join() const -> std::vector<CharT>
     }
 
     auto sentence_iter = m_sentence.begin();
-    std::vector<CharT> joined(sentence_iter->begin(), sentence_iter->end());
+    std::vector<CharT> joined;
+    joined.reserve(size());
+    joined.insert(joined.end(), sentence_iter->begin(), sentence_iter->end());
     ++sentence_iter;
     for (; sentence_iter != m_sentence.end(); ++sentence_iter) {
         joined.push_back(0x20);
