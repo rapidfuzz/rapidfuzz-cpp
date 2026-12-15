@@ -1,7 +1,6 @@
 Guides
 ======
 
-.. toctree::
-   :maxdepth: 2
+todo
 
-   sequences
+
