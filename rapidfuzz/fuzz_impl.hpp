@@ -71,6 +71,13 @@ static inline size_t score_cutoff_to_distance(double score_cutoff, size_t lensum
     return rapidfuzz::detail::cutoff_percent_to_dist(lensum, score_cutoff);
 }
 
+/* uint64_t -> size_t. A template, so -Wuseless-cast does not complain on platforms where they are the same */
+template <typename T>
+static inline size_t narrow_to_size(T value)
+{
+    return static_cast<size_t>(value);
+}
+
 /*
  * Visits the candidates of partial_ratio in a fixed order and returns the best alignment. The
  * similarity of a candidate is delegated to a provider, so the order (and therefore the chosen
@@ -185,7 +192,7 @@ ScoreAlignment<double> partial_ratio_search(size_t len1, size_t len2, Provider& 
         }
         /* dist / lensum < best_dist / best_len  <=>  dist * best_len < best_dist * lensum */
         /* 64 bit, since the product overflows a 32 bit size_t for long strings */
-        return static_cast<size_t>((static_cast<uint64_t>(best_dist) * lensum - 1) / best_len);
+        return narrow_to_size((static_cast<uint64_t>(best_dist) * lensum - 1) / best_len);
     };
 
     /* iterate from the longest prefix down, so an exact match (len1 == len2) is found immediately.
