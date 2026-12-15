@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-14 23:04:48.279474
+//  Generated: 2026-12-15 22:12:01.999323
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1830,7 +1830,9 @@ auto SplittedSentenceView<InputIt>::join() const -> std::vector<CharT>
     }
 
     auto sentence_iter = m_sentence.begin();
-    std::vector<CharT> joined(sentence_iter->begin(), sentence_iter->end());
+    std::vector<CharT> joined;
+    joined.reserve(size());
+    joined.insert(joined.end(), sentence_iter->begin(), sentence_iter->end());
     ++sentence_iter;
     for (; sentence_iter != m_sentence.end(); ++sentence_iter) {
         joined.push_back(0x20);
@@ -4518,6 +4520,7 @@ private:
 #include <cstring>
 #include <iterator>
 #include <type_traits>
+#include <utility>
 
 namespace rapidfuzz {
 namespace detail {
@@ -4545,7 +4548,7 @@ DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceVi
         }
     }
 
-    return {difference_ab, difference_ba, intersection};
+    return {std::move(difference_ab), std::move(difference_ba), std::move(intersection)};
 }
 
 template <class InputIt1, class InputIt2>
@@ -4886,7 +4889,7 @@ SplittedSentenceView<canonical_iterator_t<InputIt>> sorted_split(InputIt first_,
 
     std::sort(splitted.begin(), splitted.end());
 
-    return SplittedSentenceView<Iter>(splitted);
+    return SplittedSentenceView<Iter>(std::move(splitted));
 }
 
 } // namespace detail
@@ -16382,8 +16385,11 @@ static inline size_t score_cutoff_to_distance(double score_cutoff, size_t lensum
  * similarity of a candidate is delegated to a provider, so the order (and therefore the chosen
  * alignment on ties) is identical no matter how the similarities are calculated:
  *   provider.window_distance(i)         indel distance of s2[i:i+len1] to s1
- *   provider.prefix_similarity(i, cut)  ratio of s2[0:i] (0 if it is below cut or can be skipped)
- *   provider.suffix_similarity(i, cut)  ratio of s2[i:]   (0 if it is below cut or can be skipped)
+ *   provider.prefix_distance(i, max)    indel distance of s2[0:i] to s1 (any value > max if it is above max)
+ *   provider.suffix_distance(i, max)    indel distance of s2[i:] to s1  (any value > max if it is above max)
+ * Candidates are compared as the fractions dist / lensum with integer arithmetic only, so the result does
+ * not depend on the floating point precision of the platform. The ratio is only
+ * calculated once for the best candidate.
  */
 template <typename Provider>
 ScoreAlignment<double> partial_ratio_search(size_t len1, size_t len2, Provider& provider, double score_cutoff)
@@ -16394,11 +16400,13 @@ ScoreAlignment<double> partial_ratio_search(size_t len1, size_t len2, Provider& 
     res.dest_start = 0;
     res.dest_end = len1;
 
+    /* best candidate so far as the fraction best_dist / best_len. best_len == 0 means none was found */
+    size_t best_dist = 0;
+    size_t best_len = 0;
+
     if (len2 > len1) {
-        size_t maximum = len1 * 2;
         /* cutoff_dist is exclusive: only a window with a smaller distance is an improvement */
-        size_t cutoff_dist = rapidfuzz::detail::cutoff_percent_to_dist(maximum, score_cutoff) + 1;
-        size_t best_dist = std::numeric_limits<size_t>::max();
+        size_t cutoff_dist = rapidfuzz::detail::cutoff_percent_to_dist(len1 * 2, score_cutoff) + 1;
         constexpr size_t unknown = std::numeric_limits<size_t>::max();
 
         /* A range of windows [first, second] with the distances of its end points, once they are known.
@@ -16427,6 +16435,7 @@ ScoreAlignment<double> partial_ratio_search(size_t len1, size_t len2, Provider& 
                     window.first_dist = provider.window_distance(window.first);
                     if (window.first_dist < cutoff_dist) {
                         cutoff_dist = best_dist = window.first_dist;
+                        best_len = len1 * 2;
                         res.dest_start = window.first;
                         res.dest_end = window.first + len1;
                         if (best_dist == 0) {
@@ -16439,6 +16448,7 @@ ScoreAlignment<double> partial_ratio_search(size_t len1, size_t len2, Provider& 
                     window.second_dist = provider.window_distance(window.second);
                     if (window.second_dist < cutoff_dist) {
                         cutoff_dist = best_dist = window.second_dist;
+                        best_len = len1 * 2;
                         res.dest_start = window.second;
                         res.dest_end = window.second + len1;
                         if (best_dist == 0) {
@@ -16473,35 +16483,59 @@ ScoreAlignment<double> partial_ratio_search(size_t len1, size_t len2, Provider& 
             std::swap(windows, new_windows);
             new_windows.clear();
         }
-
-        double score = 1.0 - (static_cast<double>(best_dist) / static_cast<double>(maximum));
-        score *= 100;
-        if (score >= score_cutoff) score_cutoff = res.score = score;
     }
+
+    /* largest distance a candidate with the given lensum may have to be an improvement */
+    auto max_dist_for = [&](size_t lensum) -> size_t {
+        if (best_len == 0) {
+            /* a score of 0 is not an improvement */
+            return std::min(rapidfuzz::detail::cutoff_percent_to_dist(lensum, score_cutoff), lensum - 1);
+        }
+        /* dist / lensum < best_dist / best_len  <=>  dist * best_len < best_dist * lensum */
+        /* 64 bit, since the product overflows a 32 bit size_t for long strings */
+        return static_cast<size_t>((static_cast<uint64_t>(best_dist) * lensum - 1) / best_len);
+    };
 
     /* iterate from the longest prefix down, so an exact match (len1 == len2) is found immediately.
      * For len2 > len1 the prefix of length len1 was already handled by the window search. */
     size_t prefix_start = (len2 > len1) ? len1 - 1 : len1;
     for (size_t i = prefix_start; i > 0; --i) {
-        double ls_ratio = provider.prefix_similarity(i, score_cutoff);
-        if (ls_ratio > res.score) {
-            score_cutoff = res.score = ls_ratio;
+        size_t lensum = len1 + i;
+        size_t max_dist = max_dist_for(lensum);
+        size_t dist = provider.prefix_distance(i, max_dist);
+        if (dist <= max_dist) {
+            best_dist = dist;
+            best_len = lensum;
             res.dest_start = 0;
             res.dest_end = i;
-            if (res.score == 100.0) return res;
+            if (dist == 0) {
+                res.score = 100.0;
+                return res;
+            }
         }
     }
 
     /* for len1 == len2 the full string was already checked in the prefix loop */
     size_t suffix_start = (len2 > len1) ? len2 - len1 : 1;
     for (size_t i = suffix_start; i < len2; ++i) {
-        double ls_ratio = provider.suffix_similarity(i, score_cutoff);
-        if (ls_ratio > res.score) {
-            score_cutoff = res.score = ls_ratio;
+        size_t lensum = len1 + len2 - i;
+        size_t max_dist = max_dist_for(lensum);
+        size_t dist = provider.suffix_distance(i, max_dist);
+        if (dist <= max_dist) {
+            best_dist = dist;
+            best_len = lensum;
             res.dest_start = i;
             res.dest_end = len2;
-            if (res.score == 100.0) return res;
+            if (dist == 0) {
+                res.score = 100.0;
+                return res;
+            }
         }
+    }
+
+    if (best_len != 0) {
+        double score = (1.0 - static_cast<double>(best_dist) / static_cast<double>(best_len)) * 100;
+        if (score >= score_cutoff) res.score = score;
     }
 
     return res;
@@ -16522,18 +16556,18 @@ struct DirectPartialRatioProvider {
             detail::make_range(first, first + static_cast<ptrdiff_t>(len1)));
     }
 
-    double prefix_similarity(size_t i, double score_cutoff) const
+    size_t prefix_distance(size_t i, size_t max_dist) const
     {
         auto subseq = detail::make_range(s2.begin(), s2.begin() + static_cast<ptrdiff_t>(i));
-        if (!s1_char_set.find(subseq.back())) return 0.0;
-        return cached_ratio.similarity(subseq, score_cutoff);
+        if (!s1_char_set.find(subseq.back())) return max_dist + 1;
+        return cached_ratio.cached_indel.distance(subseq, max_dist);
     }
 
-    double suffix_similarity(size_t i, double score_cutoff) const
+    size_t suffix_distance(size_t i, size_t max_dist) const
     {
         auto subseq = detail::make_range(s2.begin() + static_cast<ptrdiff_t>(i), s2.end());
-        if (!s1_char_set.find(subseq.front())) return 0.0;
-        return cached_ratio.similarity(subseq, score_cutoff);
+        if (!s1_char_set.find(subseq.front())) return max_dist + 1;
+        return cached_ratio.cached_indel.distance(subseq, max_dist);
     }
 };
 
@@ -16551,30 +16585,17 @@ public:
         return 2 * (len1 - lcs.window_lcs(i));
     }
 
-    double prefix_similarity(size_t i, double score_cutoff) const
+    size_t prefix_distance(size_t i, size_t) const
     {
-        return lcs_to_ratio(lcs.prefix_lcs(i), len1 + i, score_cutoff);
+        return len1 + i - 2 * lcs.prefix_lcs(i);
     }
 
-    double suffix_similarity(size_t i, double score_cutoff) const
+    size_t suffix_distance(size_t i, size_t) const
     {
-        return lcs_to_ratio(lcs.suffix_lcs(i), len1 + len2 - i, score_cutoff);
+        return len1 + len2 - i - 2 * lcs.suffix_lcs(i);
     }
 
 private:
-    /* mirrors CachedIndel::normalized_similarity so we get the same probing pattern */
-    static double lcs_to_ratio(size_t lcs, size_t lensum, double score_cutoff)
-    {
-        double cutoff_score = rapidfuzz::detail::cutoff_percent_to_norm_dist(score_cutoff);
-        size_t cutoff_distance = rapidfuzz::detail::cutoff_norm_dist_to_dist(lensum, cutoff_score);
-        size_t dist = lensum - 2 * lcs;
-        if (dist > cutoff_distance) dist = cutoff_distance + 1;
-        double norm_dist = lensum ? static_cast<double>(dist) / static_cast<double>(lensum) : 0.0;
-        if (norm_dist > cutoff_score) norm_dist = 1.0;
-        double norm_sim = 1.0 - norm_dist;
-        return ratio_from_norm_sim(norm_sim, score_cutoff);
-    }
-
     detail::SeaweedLcs<T> lcs;
     size_t len1;
     size_t len2;
