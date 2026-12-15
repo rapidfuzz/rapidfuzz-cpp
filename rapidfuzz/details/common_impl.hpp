@@ -8,6 +8,7 @@
 #include <cstring>
 #include <iterator>
 #include <type_traits>
+#include <utility>
 
 namespace rapidfuzz {
 namespace detail {
@@ -35,7 +36,7 @@ DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceVi
         }
     }
 
-    return {difference_ab, difference_ba, intersection};
+    return {std::move(difference_ab), std::move(difference_ba), std::move(intersection)};
 }
 
 template <class InputIt1, class InputIt2>
@@ -376,7 +377,7 @@ SplittedSentenceView<canonical_iterator_t<InputIt>> sorted_split(InputIt first_,
 
     std::sort(splitted.begin(), splitted.end());
 
-    return SplittedSentenceView<Iter>(splitted);
+    return SplittedSentenceView<Iter>(std::move(splitted));
 }
 
 } // namespace detail

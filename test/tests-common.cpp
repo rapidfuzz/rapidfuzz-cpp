@@ -19,6 +19,22 @@
 #include <type_traits>
 #include <vector>
 
+TEST_CASE("joining sorted tokens and their set decomposition")
+{
+    const std::string left = "  red   blue red  ";
+    const std::string right = "green blue";
+    auto a = rapidfuzz::detail::sorted_split(left.begin(), left.end());
+    auto b = rapidfuzz::detail::sorted_split(right.begin(), right.end());
+    auto parts = rapidfuzz::detail::set_decomposition(a, b);
+
+    auto as_string = [](const std::vector<char>& chars) { return std::string(chars.begin(), chars.end()); };
+    CHECK(as_string(a.join()) == "blue red red");
+    CHECK(as_string(b.join()) == "blue green");
+    CHECK(as_string(parts.intersection.join()) == "blue");
+    CHECK(as_string(parts.difference_ab.join()) == "red");
+    CHECK(as_string(parts.difference_ba.join()) == "green");
+}
+
 TEST_CASE("remove affix")
 {
     std::string s1 = "aabbbbaaaa";
