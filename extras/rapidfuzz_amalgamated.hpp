@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-16 23:31:25.120123
+//  Generated: 2026-12-17 00:21:51.506144
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -7030,10 +7030,9 @@ struct MultiShortPatternStorage {
     template <typename InputIt1>
     size_t insert(InputIt1 first1, InputIt1 last1)
     {
-        auto len = std::distance(first1, last1);
         int block_pos = static_cast<int>((pos * MaxLen) % 64);
         auto block = (pos * MaxLen) / 64;
-        assert(len <= MaxLen);
+        assert(std::distance(first1, last1) <= MaxLen);
 
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 

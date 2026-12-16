@@ -66,10 +66,9 @@ struct MultiShortPatternStorage {
     template <typename InputIt1>
     size_t insert(InputIt1 first1, InputIt1 last1)
     {
-        auto len = std::distance(first1, last1);
         int block_pos = static_cast<int>((pos * MaxLen) % 64);
         auto block = (pos * MaxLen) / 64;
-        assert(len <= MaxLen);
+        assert(std::distance(first1, last1) <= MaxLen);
 
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 
