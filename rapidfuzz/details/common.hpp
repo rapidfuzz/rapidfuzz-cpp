@@ -10,6 +10,7 @@
 #include "rapidfuzz/details/types.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <limits>
 #include <type_traits>
@@ -46,14 +47,28 @@ TO opt_static_cast(const FROM& value)
     return static_cast<TO>(value);
 }
 
+/*
+ * Inlinable replacement for std::nextafter(x, -/+inf) (a libm call). NaN and inf cutoffs are not
+ * allowed: unlike std::nextafter, they are not special-cased and give an unspecified result.
+ */
 static inline double cutoff_step_down(double x)
 {
-    return std::nextafter(x, -std::numeric_limits<double>::infinity());
+    uint64_t bits;
+    std::memcpy(&bits, &x, sizeof(bits));
+    if ((bits & 0x7FFFFFFFFFFFFFFFULL) == 0) return -std::numeric_limits<double>::denorm_min();
+    bits = (bits >> 63) ? bits + 1 : bits - 1;
+    std::memcpy(&x, &bits, sizeof(x));
+    return x;
 }
 
 static inline double cutoff_step_up(double x)
 {
-    return std::nextafter(x, std::numeric_limits<double>::infinity());
+    uint64_t bits;
+    std::memcpy(&bits, &x, sizeof(bits));
+    if ((bits & 0x7FFFFFFFFFFFFFFFULL) == 0) return std::numeric_limits<double>::denorm_min();
+    bits = (bits >> 63) ? bits - 1 : bits + 1;
+    std::memcpy(&x, &bits, sizeof(x));
+    return x;
 }
 
 /* lower bound (percent, 0-100) -> lower bound (normalized similarity, 0-1) */
@@ -87,7 +102,8 @@ template <typename T>
 static inline rapidfuzz::rf_enable_if_t<!std::is_floating_point<T>::value, T>
 cutoff_norm_dist_to_dist(T maximum, double norm_dist_cutoff)
 {
-    double dist = std::floor(cutoff_step_up(static_cast<double>(maximum) * norm_dist_cutoff));
+    double dist = cutoff_step_up(static_cast<double>(maximum) * norm_dist_cutoff);
+    /* clamped to [0, maximum], so truncation is equivalent to floor and avoids the call */
     return static_cast<T>(std::max(0.0, std::min(static_cast<double>(maximum), dist)));
 }
 
