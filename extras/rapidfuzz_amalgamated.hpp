@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-16 17:18:34.270776
+//  Generated: 2026-12-16 23:31:25.120123
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -2438,6 +2438,12 @@ public:
         _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
     }
 
+    /* unaligned store */
+    void storeu(uint64_t* p) const noexcept
+    {
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return _mm256_add_epi64(xmm, b);
@@ -2732,6 +2738,12 @@ public:
     void store(uint8_t* p) const noexcept
     {
         _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint8_t* p) const noexcept
+    {
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
     }
 
     native_simd operator+(const native_simd b) const noexcept
@@ -3132,6 +3144,12 @@ public:
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
+    /* unaligned store */
+    void storeu(uint64_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return _mm_add_epi64(xmm, b);
@@ -3418,6 +3436,7 @@ public:
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
+    /* unaligned store */
     void storeu(int16_t* p) const noexcept
     {
         _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
@@ -3504,6 +3523,7 @@ public:
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
+    /* unaligned store */
     void storeu(int32_t* p) const noexcept
     {
         _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
@@ -3592,6 +3612,12 @@ public:
     void store(uint8_t* p) const noexcept
     {
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint8_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
     native_simd operator+(const native_simd b) const noexcept
@@ -3954,6 +3980,12 @@ public:
         vst1q_u64(p, vreinterpretq_u64_u8(vec));
     }
 
+    /* unaligned store */
+    void storeu(uint64_t* p) const noexcept
+    {
+        vst1q_u64(p, vreinterpretq_u64_u8(vec));
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return vreinterpretq_u8_u64(vaddq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
@@ -4235,6 +4267,12 @@ public:
     }
 
     void store(uint8_t* p) const noexcept
+    {
+        vst1q_u8(p, vec);
+    }
+
+    /* unaligned store */
+    void storeu(uint8_t* p) const noexcept
     {
         vst1q_u8(p, vec);
     }
@@ -6932,6 +6970,177 @@ private:
 } // namespace detail
 } // namespace rapidfuzz
 
+#include <algorithm>
+#include <stdexcept>
+#include <vector>
+
+#ifdef RAPIDFUZZ_SIMD
+
+namespace rapidfuzz {
+namespace detail {
+
+/**
+ * @brief bitvectors of strings with at most MaxLen (<= 64) characters, which are processed in groups of
+ * native_simd<VecType>::size strings (VecType is selected based on MaxLen).
+ *
+ * The strings are packed back to back into the 64 bit words of a BlockPatternMatchVector, so one simd load
+ * fetches the bitvectors of one string for every lane.
+ */
+template <int MaxLen>
+struct MultiShortPatternStorage {
+    static_assert(MaxLen <= 64, "expected MaxLen <= 64");
+
+    RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
+    {
+#    ifdef RAPIDFUZZ_AVX2
+        using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+        using namespace simd_neon;
+#    else
+        using namespace simd_sse2;
+#    endif
+        RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 8)
+            return native_simd<uint8_t>::size;
+        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 16)
+            return native_simd<uint16_t>::size;
+        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 32)
+            return native_simd<uint32_t>::size;
+        else
+            return native_simd<uint64_t>::size;
+    }
+
+    static size_t find_block_count(size_t count)
+    {
+        size_t vec_size = get_vec_size();
+        size_t simd_vec_count = ceil_div(count, vec_size);
+        return ceil_div(simd_vec_count * vec_size * MaxLen, 64);
+    }
+
+    explicit MultiShortPatternStorage(size_t count)
+        : input_count(count), pos(0), PM(find_block_count(count) * 64)
+    {}
+
+    /* number of results, which are written (multiple of the vector size) */
+    size_t result_count() const
+    {
+        size_t vec_size = get_vec_size();
+        return ceil_div(input_count, vec_size) * vec_size;
+    }
+
+    template <typename InputIt1>
+    size_t insert(InputIt1 first1, InputIt1 last1)
+    {
+        auto len = std::distance(first1, last1);
+        int block_pos = static_cast<int>((pos * MaxLen) % 64);
+        auto block = (pos * MaxLen) / 64;
+        assert(len <= MaxLen);
+
+        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
+
+        for (; first1 != last1; ++first1) {
+            PM.insert(block, *first1, block_pos);
+            block_pos++;
+        }
+        return pos++;
+    }
+
+    size_t input_count;
+    size_t pos;
+    BlockPatternMatchVector PM;
+};
+
+/**
+ * @brief bitvectors of arbitrary long strings, which are processed in groups of native_simd<uint64_t>::size
+ * strings (4 with AVX2, 2 with SSE2) using the blockwise algorithm.
+ *
+ * The bitvectors of a group are interleaved: for every character the 64 bit words of all strings of the
+ * group are stored next to each other for each block of 64 characters. So one simd load fetches the
+ * bitvectors of one block of all strings in the group. This is fastest when the strings are of similar
+ * length, since every group needs as many blocks as its longest string.
+ */
+struct MultiLongPatternStorage {
+    static constexpr size_t get_lanes()
+    {
+#    ifdef RAPIDFUZZ_AVX2
+        return simd_avx2::native_simd<uint64_t>::size;
+#    elif defined(RAPIDFUZZ_NEON)
+        return simd_neon::native_simd<uint64_t>::size;
+#    else
+        return simd_sse2::native_simd<uint64_t>::size;
+#    endif
+    }
+
+    /**
+     * @param count number of strings, that are going to be inserted
+     * @param longest_len length of the longest string, that is going to be inserted
+     */
+    MultiLongPatternStorage(size_t count, size_t longest_len)
+        : input_count(count),
+          pos(0),
+          block_stride(std::max<size_t>(1, ceil_div(longest_len, 64))),
+          PM(ceil_div(count, get_lanes()) * block_stride * get_lanes() * 64),
+          group_blocks(ceil_div(count, get_lanes()), 0)
+    {
+        str_lens.resize(result_count());
+    }
+
+    /* number of results, which are written (multiple of the lanes) */
+    size_t result_count() const
+    {
+        return ceil_div(input_count, get_lanes()) * get_lanes();
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
+        if (len > block_stride * 64) throw std::invalid_argument("string longer than max_len");
+
+        size_t group = pos / get_lanes();
+        size_t lane = pos % get_lanes();
+        str_lens[pos] = len;
+        group_blocks[group] = std::max(group_blocks[group], ceil_div(len, 64));
+
+        size_t i = 0;
+        for (; first1 != last1; ++first1, ++i) {
+            size_t word = (group * block_stride + i / 64) * get_lanes() + lane;
+            PM.insert(word, *first1, static_cast<int>(i % 64));
+        }
+        pos++;
+    }
+
+    /**
+     * @brief calls kernel(group_scores, PM, word_offset, words, lens1) for every group of strings. The
+     * 64 bit word of block b and lane j of a group is word `word_offset + b * lanes + j` of PM.
+     */
+    template <typename Kernel>
+    void for_each_group(size_t* scores, size_t score_count, Kernel kernel) const
+    {
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
+        constexpr size_t lanes = get_lanes();
+        for (size_t group = 0; group < group_blocks.size(); ++group)
+            kernel(scores + group * lanes, PM, group * block_stride * lanes, group_blocks[group],
+                   &str_lens[group * lanes]);
+    }
+
+    size_t input_count;
+    size_t pos;
+    /* blocks per group in PM */
+    size_t block_stride;
+    BlockPatternMatchVector PM;
+    /* blocks used by the longest string of each group */
+    std::vector<size_t> group_blocks;
+    std::vector<size_t> str_lens;
+};
+
+} // namespace detail
+} // namespace rapidfuzz
+
+#endif /* RAPIDFUZZ_SIMD */
+
 #include <cstring>
 #include <limits>
 
@@ -8037,36 +8246,8 @@ private:
     template <int>
     friend struct MultiIndel;
 
-    RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
-    {
-#    ifdef RAPIDFUZZ_AVX2
-        using namespace detail::simd_avx2;
-#    elif defined(RAPIDFUZZ_NEON)
-        using namespace detail::simd_neon;
-#    else
-        using namespace detail::simd_sse2;
-#    endif
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 8)
-            return native_simd<uint8_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 16)
-            return native_simd<uint16_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 32)
-            return native_simd<uint32_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 64)
-            return native_simd<uint64_t>::size;
-
-        static_assert(MaxLen <= 64, "expected MaxLen <= 64");
-    }
-
-    static size_t find_block_count(size_t count)
-    {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(count, vec_size);
-        return detail::ceil_div(simd_vec_count * vec_size * MaxLen, 64);
-    }
-
 public:
-    explicit MultiLCSseq(size_t count) : input_count(count), pos(0), PM(find_block_count(count) * 64)
+    explicit MultiLCSseq(size_t count) : storage(count)
     {
         str_lens.resize(result_count());
     }
@@ -8082,9 +8263,7 @@ public:
      */
     size_t result_count() const
     {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(input_count, vec_size);
-        return simd_vec_count * vec_size;
+        return storage.result_count();
     }
 
     template <typename Sentence1>
@@ -8096,21 +8275,9 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        auto len = std::distance(first1, last1);
-        int block_pos = static_cast<int>((pos * MaxLen) % 64);
-        auto block = (pos * MaxLen) / 64;
-        assert(len <= MaxLen);
-
-        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
-
-        str_lens[pos] = static_cast<size_t>(len);
-        this->track_len(static_cast<size_t>(len));
-
-        for (; first1 != last1; ++first1) {
-            PM.insert(block, *first1, block_pos);
-            block_pos++;
-        }
-        pos++;
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        str_lens[storage.insert(first1, last1)] = len;
+        this->track_len(len);
     }
 
 private:
@@ -8123,13 +8290,13 @@ private:
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::lcs_simd<uint8_t>(scores_, PM, s2, score_cutoff);
+            detail::lcs_simd<uint8_t>(scores_, storage.PM, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::lcs_simd<uint16_t>(scores_, PM, s2, score_cutoff);
+            detail::lcs_simd<uint16_t>(scores_, storage.PM, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::lcs_simd<uint32_t>(scores_, PM, s2, score_cutoff);
+            detail::lcs_simd<uint32_t>(scores_, storage.PM, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::lcs_simd<uint64_t>(scores_, PM, s2, score_cutoff);
+            detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, score_cutoff);
     }
 
     static size_t length_best_score(size_t len1, size_t len2)
@@ -8150,12 +8317,10 @@ private:
 
     size_t get_input_count() const noexcept
     {
-        return input_count;
+        return storage.input_count;
     }
 
-    size_t input_count;
-    size_t pos;
-    detail::BlockPatternMatchVector PM;
+    detail::MultiShortPatternStorage<MaxLen> storage;
     std::vector<size_t> str_lens;
 };
 } /* namespace experimental */
@@ -9613,17 +9778,6 @@ private:
                                   typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
         type;
 
-    constexpr static size_t get_vec_size()
-    {
-#    ifdef RAPIDFUZZ_AVX2
-        return detail::simd_avx2::native_simd<VecType>::size;
-#    elif defined(RAPIDFUZZ_NEON)
-        return detail::simd_neon::native_simd<VecType>::size;
-#    else
-        return detail::simd_sse2::native_simd<VecType>::size;
-#    endif
-    }
-
     constexpr static size_t get_vec_alignment()
     {
 #    ifdef RAPIDFUZZ_AVX2
@@ -9635,15 +9789,8 @@ private:
 #    endif
     }
 
-    static size_t find_block_count(size_t count)
-    {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(count, vec_size);
-        return detail::ceil_div(simd_vec_count * vec_size * MaxLen, 64);
-    }
-
 public:
-    explicit MultiJaro(size_t count) : input_count(count), PM(find_block_count(count) * 64)
+    explicit MultiJaro(size_t count) : storage(count)
     {
         /* align for avx2 so we can directly load into avx2 registers */
         str_lens_size = result_count();
@@ -9669,9 +9816,7 @@ public:
      */
     size_t result_count() const
     {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(input_count, vec_size);
-        return simd_vec_count * vec_size;
+        return storage.result_count();
     }
 
     template <typename Sentence1>
@@ -9683,20 +9828,9 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        auto len = std::distance(first1, last1);
-        int block_pos = static_cast<int>((pos * MaxLen) % 64);
-        auto block = (pos * MaxLen) / 64;
-        assert(len <= MaxLen);
-
-        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
-
-        str_lens[pos] = static_cast<VecType>(len);
-        this->track_len(static_cast<size_t>(len));
-        for (; first1 != last1; ++first1) {
-            PM.insert(block, *first1, block_pos);
-            block_pos++;
-        }
-        pos++;
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        str_lens[storage.insert(first1, last1)] = static_cast<VecType>(len);
+        this->track_len(len);
     }
 
 private:
@@ -9708,7 +9842,7 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::MutableRange<double>(scores, score_count);
-        detail::jaro_similarity_simd<VecType>(scores_, PM, str_lens, str_lens_size, s2, score_cutoff);
+        detail::jaro_similarity_simd<VecType>(scores_, storage.PM, str_lens, str_lens_size, s2, score_cutoff);
     }
 
     static double length_best_score(size_t len1, size_t len2)
@@ -9731,12 +9865,10 @@ private:
 
     size_t get_input_count() const noexcept
     {
-        return input_count;
+        return storage.input_count;
     }
 
-    size_t input_count;
-    size_t pos = 0;
-    detail::BlockPatternMatchVector PM;
+    detail::MultiShortPatternStorage<MaxLen> storage;
     VecType* str_lens;
     size_t str_lens_size;
 };
@@ -10673,6 +10805,151 @@ void levenshtein_hyrroe2003_simd(MutableRange<size_t> scores, const detail::Bloc
             scores[result_index] = (score <= score_cutoff) ? score : score_cutoff + 1;
             result_index++;
         }
+    }
+}
+
+/**
+ * @brief blockwise uniform Levenshtein distance of a group of native_simd<uint64_t>::size strings (one per
+ * lane) against s2. See MultiLongPatternStorage for the layout of the bitvectors.
+ *
+ * Instead of tracking the score of the last bit of every string, the distance is calculated from the
+ * vertical deltas in the final column: D[m][n] = D[0][n] + sum(VP) - sum(VN).
+ *
+ * The Ukkonen band only depends on the diagonals, which are the same for all lanes, so all lanes process
+ * the same blocks in every column. Strings which differ by more than max in length are ignored.
+ *
+ * @param dists   result array with `lanes` elements. Receives the distance for every lane, or max + 1 when
+ *                it exceeds max
+ */
+template <typename InputIt2>
+void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t word_offset,
+                                size_t words, const size_t* lens1, const Range<InputIt2>& s2, size_t max)
+{
+#    ifdef RAPIDFUZZ_AVX2
+    using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
+#    else
+    using namespace simd_sse2;
+#    endif
+    static constexpr size_t lanes = native_simd<uint64_t>::size;
+    static constexpr ptrdiff_t word_size = 64;
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
+    const size_t len2 = s2.size();
+    const ptrdiff_t n = static_cast<ptrdiff_t>(len2);
+
+    /* the band is the union of the diagonals [lo, hi] (column - row), that can be part of a path with at
+     * most max edits, of all lanes */
+    ptrdiff_t band_lo = 0;
+    ptrdiff_t band_hi = 0;
+    bool any_active = false;
+    bool active[lanes];
+
+    for (size_t j = 0; j < lanes; ++j) {
+        size_t m = lens1[j];
+        active[j] = false;
+        if (m == 0) {
+            dists[j] = (len2 <= max) ? len2 : max + 1;
+            continue;
+        }
+
+        dists[j] = max + 1;
+        size_t k = std::min(max, std::max(m, len2));
+        if (abs_diff(m, len2) > k) continue;
+
+        active[j] = true;
+        ptrdiff_t delta = n - static_cast<ptrdiff_t>(m);
+        ptrdiff_t half = static_cast<ptrdiff_t>((k - abs_diff(m, len2)) / 2);
+        ptrdiff_t lo = std::min<ptrdiff_t>(0, delta) - half;
+        ptrdiff_t hi = std::max<ptrdiff_t>(0, delta) + half;
+        band_lo = any_active ? std::min(band_lo, lo) : lo;
+        band_hi = any_active ? std::max(band_hi, hi) : hi;
+        any_active = true;
+    }
+
+    if (!any_active) return;
+
+    std::vector<uint64_t> VP(words * lanes, ~UINT64_C(0));
+    std::vector<uint64_t> VN(words * lanes, 0);
+
+    /* T is the score D[64 * first_block][column] of the row above the first block of the band */
+    std::array<uint64_t, lanes> T;
+    T.fill(0);
+    size_t first_block = 0;
+
+    const native_simd<uint64_t> one(static_cast<uint64_t>(1));
+
+    auto iter_s2 = s2.begin();
+    for (ptrdiff_t col = 1; col <= n; ++col, ++iter_s2) {
+        /* band in bit indices (row - 1) */
+        ptrdiff_t first_bit = col - band_hi - 1;
+        ptrdiff_t last_bit = col - band_lo - 1;
+        size_t new_first = first_bit > 0 ? static_cast<size_t>(first_bit / word_size) : 0;
+        size_t last_block = std::min(words - 1, static_cast<size_t>(last_bit / word_size));
+
+        /* the band left the matrix, so the distance is larger than max for all lanes */
+        if (new_first >= words) return;
+
+        /* the blocks above the band do not change anymore. Move their score into T */
+        for (; first_block < new_first; ++first_block) {
+            auto vp = popcount(native_simd<uint64_t>(&VP[first_block * lanes]));
+            auto vn = popcount(native_simd<uint64_t>(&VN[first_block * lanes]));
+            for (size_t j = 0; j < lanes; ++j)
+                T[j] += static_cast<uint64_t>(vp[j]) - static_cast<uint64_t>(vn[j]);
+        }
+        for (size_t j = 0; j < lanes; ++j)
+            T[j] += 1;
+
+        native_simd<uint64_t> HP_carry = one;
+        native_simd<uint64_t> HN_carry(static_cast<uint64_t>(0));
+        const uint64_t* PM_row = nullptr;
+        RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) PM_row = PM.get_row(word_offset, *iter_s2);
+
+        for (size_t block = first_block; block <= last_block; ++block) {
+            const uint64_t* PM_block = extended_ascii_only
+                                           ? PM_row + block * lanes
+                                           : PM.get_row(word_offset + block * lanes, *iter_s2);
+
+            native_simd<uint64_t> VP_b(&VP[block * lanes]);
+            native_simd<uint64_t> VN_b(&VN[block * lanes]);
+
+            /* Step 1: Computing D0 */
+            native_simd<uint64_t> X = native_simd<uint64_t>(PM_block) | HN_carry;
+            native_simd<uint64_t> D0 = (((X & VP_b) + VP_b) ^ VP_b) | X | VN_b;
+
+            /* Step 2: Computing HP and HN */
+            native_simd<uint64_t> HP = VN_b | ~(D0 | VP_b);
+            native_simd<uint64_t> HN = D0 & VP_b;
+
+            native_simd<uint64_t> HP_carry_next = HP >> 63;
+            native_simd<uint64_t> HN_carry_next = HN >> 63;
+
+            /* Step 4: Computing VP and VN */
+            HP = (HP << 1) | HP_carry;
+            HN = (HN << 1) | HN_carry;
+            HP_carry = HP_carry_next;
+            HN_carry = HN_carry_next;
+
+            (HN | ~(D0 | HP)).storeu(&VP[block * lanes]);
+            (HP & D0).storeu(&VN[block * lanes]);
+        }
+    }
+
+    for (size_t j = 0; j < lanes; ++j) {
+        size_t m = lens1[j];
+        if (!active[j]) continue;
+
+        uint64_t dist = T[j];
+        for (size_t block = first_block; block < words; ++block) {
+            size_t bits = (m > block * 64) ? std::min<size_t>(64, m - block * 64) : 0;
+            if (bits == 0) break;
+            uint64_t mask = (bits == 64) ? ~UINT64_C(0) : ((UINT64_C(1) << bits) - 1);
+            dist += popcount(VP[block * lanes + j] & mask);
+            dist -= popcount(VN[block * lanes + j] & mask);
+        }
+        dists[j] = (dist <= max) ? static_cast<size_t>(dist) : max + 1;
     }
 }
 #endif
@@ -12061,44 +12338,16 @@ Editops levenshtein_editops(const Sentence1& s1, const Sentence2& s2,
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiLevenshtein : public detail::MultiDistanceBase<MultiLevenshtein<MaxLen>, size_t, 0,
-                                                           std::numeric_limits<int64_t>::max()> {
+struct MultiLevenshteinShort : public detail::MultiDistanceBase<MultiLevenshteinShort<MaxLen>, size_t, 0,
+                                                                std::numeric_limits<int64_t>::max()> {
 private:
-    friend detail::MultiDistanceBase<MultiLevenshtein<MaxLen>, size_t, 0,
+    friend detail::MultiDistanceBase<MultiLevenshteinShort<MaxLen>, size_t, 0,
                                      std::numeric_limits<int64_t>::max()>;
-    friend detail::MultiNormalizedMetricBase<MultiLevenshtein<MaxLen>, size_t>;
-
-    RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
-    {
-#    ifdef RAPIDFUZZ_AVX2
-        using namespace detail::simd_avx2;
-#    elif defined(RAPIDFUZZ_NEON)
-        using namespace detail::simd_neon;
-#    else
-        using namespace detail::simd_sse2;
-#    endif
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 8)
-            return native_simd<uint8_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 16)
-            return native_simd<uint16_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 32)
-            return native_simd<uint32_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 64)
-            return native_simd<uint64_t>::size;
-
-        static_assert(MaxLen <= 64, "expected MaxLen <= 64");
-    }
-
-    static size_t find_block_count(size_t count)
-    {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(count, vec_size);
-        return detail::ceil_div(simd_vec_count * vec_size * MaxLen, 64);
-    }
+    friend detail::MultiNormalizedMetricBase<MultiLevenshteinShort<MaxLen>, size_t>;
 
 public:
-    explicit MultiLevenshtein(size_t count, LevenshteinWeightTable aWeights = {1, 1, 1})
-        : input_count(count), PM(find_block_count(count) * 64), weights(aWeights)
+    explicit MultiLevenshteinShort(size_t count, LevenshteinWeightTable aWeights = {1, 1, 1})
+        : storage(count), weights(aWeights)
     {
         str_lens.resize(result_count());
         bool uniform =
@@ -12118,9 +12367,7 @@ public:
      */
     size_t result_count() const
     {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(input_count, vec_size);
-        return simd_vec_count * vec_size;
+        return storage.result_count();
     }
 
     template <typename Sentence1>
@@ -12132,20 +12379,9 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        auto len = std::distance(first1, last1);
-        int block_pos = static_cast<int>((pos * MaxLen) % 64);
-        auto block = (pos * MaxLen) / 64;
-        assert(len <= MaxLen);
-
-        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
-
-        str_lens[pos] = static_cast<size_t>(len);
-        this->track_len(static_cast<size_t>(len));
-        for (; first1 != last1; ++first1) {
-            PM.insert(block, *first1, block_pos);
-            block_pos++;
-        }
-        pos++;
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        str_lens[storage.insert(first1, last1)] = len;
+        this->track_len(len);
     }
 
 private:
@@ -12161,13 +12397,13 @@ private:
         /* no substitutions are performed -> only the LCS is relevant */
         if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
             RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-                detail::lcs_simd<uint8_t>(scores_, PM, s2, 0);
+                detail::lcs_simd<uint8_t>(scores_, storage.PM, s2, 0);
             else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-                detail::lcs_simd<uint16_t>(scores_, PM, s2, 0);
+                detail::lcs_simd<uint16_t>(scores_, storage.PM, s2, 0);
             else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-                detail::lcs_simd<uint32_t>(scores_, PM, s2, 0);
+                detail::lcs_simd<uint32_t>(scores_, storage.PM, s2, 0);
             else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-                detail::lcs_simd<uint64_t>(scores_, PM, s2, 0);
+                detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, 0);
 
             for (size_t i = 0; i < score_count; ++i)
                 scores[i] = detail::levenshtein_no_replace_dist(str_lens[i], s2.size(), scores[i], weights,
@@ -12184,13 +12420,16 @@ private:
 
         size_t new_score_cutoff = detail::ceil_div(score_cutoff, weights.insert_cost);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, PM, str_lens, s2, new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens, s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, PM, str_lens, s2, new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens, s2,
+                                                          new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, PM, str_lens, s2, new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens, s2,
+                                                          new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, PM, str_lens, s2, new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens, s2,
+                                                          new_score_cutoff);
 
         if (weights.insert_cost != 1) {
             for (size_t i = 0; i < score_count; ++i) {
@@ -12218,13 +12457,100 @@ private:
 
     size_t get_input_count() const noexcept
     {
-        return input_count;
+        return storage.input_count;
     }
 
-    size_t input_count;
-    size_t pos = 0;
-    detail::BlockPatternMatchVector PM;
+    detail::MultiShortPatternStorage<MaxLen> storage;
     std::vector<size_t> str_lens;
+    LevenshteinWeightTable weights;
+};
+
+struct MultiLevenshteinLong
+    : public detail::MultiDistanceBase<MultiLevenshteinLong, size_t, 0, std::numeric_limits<int64_t>::max()> {
+private:
+    friend detail::MultiDistanceBase<MultiLevenshteinLong, size_t, 0, std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiLevenshteinLong, size_t>;
+
+public:
+    MultiLevenshteinLong(size_t count, size_t longest_len, LevenshteinWeightTable aWeights = {1, 1, 1})
+        : scorer(count, longest_len), weights(aWeights)
+    {
+        bool uniform =
+            weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
+        if (!uniform) throw std::invalid_argument("unsupported weights");
+    }
+
+    size_t result_count() const
+    {
+        return scorer.result_count();
+    }
+
+    template <typename Sentence1>
+    void insert(const Sentence1& s1_)
+    {
+        insert(detail::to_begin(s1_), detail::to_end(s1_));
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        scorer.insert(first1, last1);
+        str_lens.push_back(static_cast<size_t>(std::distance(first1, last1)));
+        this->track_len(str_lens.back());
+    }
+
+private:
+    template <typename InputIt2>
+    void _distance(size_t* scores, size_t score_count, const detail::Range<InputIt2>& s2,
+                   size_t score_cutoff = std::numeric_limits<size_t>::max()) const
+    {
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
+        if (weights.insert_cost == 0) {
+            std::fill(scores, scores + get_input_count(), 0);
+            return;
+        }
+
+        size_t new_score_cutoff = detail::ceil_div(score_cutoff, weights.insert_cost);
+        scorer.for_each_group(scores, score_count,
+                              [&](size_t* group_scores, const detail::BlockPatternMatchVector& PM,
+                                  size_t word_offset, size_t words, const size_t* lens1) {
+                                  detail::levenshtein_simd_blockwise(group_scores, PM, word_offset, words,
+                                                                     lens1, s2, new_score_cutoff);
+                              });
+
+        if (weights.insert_cost != 1) {
+            for (size_t i = 0; i < get_input_count(); ++i) {
+                size_t dist = scores[i] * weights.insert_cost;
+                scores[i] = (dist <= score_cutoff) ? dist : score_cutoff + 1;
+            }
+        }
+    }
+
+    size_t length_best_score(size_t len1, size_t len2) const
+    {
+        return (len1 > len2) ? (len1 - len2) * weights.delete_cost : (len2 - len1) * weights.insert_cost;
+    }
+
+    size_t length_maximum(size_t len1, size_t len2) const
+    {
+        return detail::levenshtein_maximum(len1, len2, weights);
+    }
+
+    template <typename InputIt2>
+    size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
+    {
+        return length_maximum(str_lens[s1_idx], s2.size());
+    }
+
+    size_t get_input_count() const noexcept
+    {
+        return str_lens.size();
+    }
+
+    std::vector<size_t> str_lens;
+    detail::MultiLongPatternStorage scorer;
     LevenshteinWeightTable weights;
 };
 } /* namespace experimental */
@@ -13435,36 +13761,8 @@ private:
     friend detail::MultiDistanceBase<MultiOSA<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiOSA<MaxLen>, size_t>;
 
-    RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
-    {
-#    ifdef RAPIDFUZZ_AVX2
-        using namespace detail::simd_avx2;
-#    elif defined(RAPIDFUZZ_NEON)
-        using namespace detail::simd_neon;
-#    else
-        using namespace detail::simd_sse2;
-#    endif
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 8)
-            return native_simd<uint8_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 16)
-            return native_simd<uint16_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 32)
-            return native_simd<uint32_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 64)
-            return native_simd<uint64_t>::size;
-
-        static_assert(MaxLen <= 64, "expected MaxLen <= 64");
-    }
-
-    static size_t find_block_count(size_t count)
-    {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(count, vec_size);
-        return detail::ceil_div(simd_vec_count * vec_size * MaxLen, 64);
-    }
-
 public:
-    explicit MultiOSA(size_t count) : input_count(count), PM(find_block_count(count) * 64)
+    explicit MultiOSA(size_t count) : storage(count)
     {
         str_lens.resize(result_count());
     }
@@ -13480,9 +13778,7 @@ public:
      */
     size_t result_count() const
     {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(input_count, vec_size);
-        return simd_vec_count * vec_size;
+        return storage.result_count();
     }
 
     template <typename Sentence1>
@@ -13494,20 +13790,9 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        auto len = std::distance(first1, last1);
-        int block_pos = static_cast<int>((pos * MaxLen) % 64);
-        auto block = (pos * MaxLen) / 64;
-        assert(len <= MaxLen);
-
-        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
-
-        str_lens[pos] = static_cast<size_t>(len);
-        this->track_len(static_cast<size_t>(len));
-        for (; first1 != last1; ++first1) {
-            PM.insert(block, *first1, block_pos);
-            block_pos++;
-        }
-        pos++;
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        str_lens[storage.insert(first1, last1)] = len;
+        this->track_len(len);
     }
 
 private:
@@ -13520,13 +13805,13 @@ private:
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::osa_hyrroe2003_simd<uint8_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::osa_hyrroe2003_simd<uint16_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::osa_hyrroe2003_simd<uint32_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::osa_hyrroe2003_simd<uint64_t>(scores_, PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
     }
 
     static size_t length_best_score(size_t len1, size_t len2)
@@ -13547,12 +13832,10 @@ private:
 
     size_t get_input_count() const noexcept
     {
-        return input_count;
+        return storage.input_count;
     }
 
-    size_t input_count;
-    size_t pos = 0;
-    detail::BlockPatternMatchVector PM;
+    detail::MultiShortPatternStorage<MaxLen> storage;
     std::vector<size_t> str_lens;
 };
 } /* namespace experimental */

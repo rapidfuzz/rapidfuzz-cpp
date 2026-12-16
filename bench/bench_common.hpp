@@ -1,8 +1,11 @@
 #pragma once
 
+#include <benchmark/benchmark.h>
+#include <limits>
 #include <random>
 #include <stddef.h>
 #include <string>
+#include <vector>
 
 /*
  * character sets, which exercise the different storage paths of the pattern match vectors
@@ -95,3 +98,44 @@ std::basic_string<T> str_multiply(std::basic_string<T> a, size_t b)
     BENCHMARK_TEMPLATE(func, U16Ascii, __VA_ARGS__);                                                         \
     BENCHMARK_TEMPLATE(func, U16Wide, __VA_ARGS__);                                                          \
     BENCHMARK_TEMPLATE(func, U16Wide300, __VA_ARGS__)
+
+/*
+ * Strings for the benchmarks of the scorers for long strings: variations of one base string with slightly
+ * different lengths, so they all need the same number of 64 bit blocks.
+ */
+static constexpr size_t string_count = 8;
+static constexpr size_t query_count = 2;
+
+template <typename Charset>
+struct LongStrings {
+    std::vector<Str<Charset>> seq1;
+    std::vector<Str<Charset>> seq2;
+    size_t max_len = 0;
+
+    explicit LongStrings(size_t len)
+    {
+        std::mt19937 engine = make_engine();
+        Str<Charset> base = generate<Charset>(engine, len);
+        for (size_t i = 0; i < string_count; ++i) {
+            seq1.push_back(mutate<Charset>(engine, base.substr(0, len - i % 5)));
+            max_len = std::max(max_len, seq1.back().size());
+        }
+        for (size_t i = 0; i < query_count; ++i)
+            seq2.push_back(mutate<Charset>(engine, base.substr(0, len - (i * 3) % 7)));
+    }
+};
+
+
+inline size_t get_cutoff(const benchmark::State& state)
+{
+    size_t cutoff = static_cast<size_t>(state.range(1));
+    return cutoff ? cutoff : std::numeric_limits<size_t>::max();
+}
+
+inline void set_counters(benchmark::State& state, size_t num)
+{
+    state.counters["Rate"] = benchmark::Counter(static_cast<double>(num), benchmark::Counter::kIsRate);
+    state.counters["InvRate"] = benchmark::Counter(static_cast<double>(num),
+                                                   benchmark::Counter::kIsRate | benchmark::Counter::kInvert);
+}
+

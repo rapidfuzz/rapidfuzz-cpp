@@ -5,8 +5,8 @@
 #    include <catch2/matchers/catch_matchers_floating_point.hpp>
 #endif
 
-#include <random>
 #include <deque>
+#include <random>
 #include <rapidfuzz/details/Range.hpp>
 #include <rapidfuzz/details/types.hpp>
 #include <rapidfuzz/distance/Levenshtein.hpp>
@@ -39,25 +39,25 @@ size_t levenshtein_distance(const Sentence1& s1, const Sentence2& s2,
         std::vector<size_t> results(256 / 8);
 
         if (s1.size() <= 8) {
-            rapidfuzz::experimental::MultiLevenshtein<8> simd_scorer(1);
+            rapidfuzz::experimental::MultiLevenshteinShort<8> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
         }
         if (s1.size() <= 16) {
-            rapidfuzz::experimental::MultiLevenshtein<16> simd_scorer(1);
+            rapidfuzz::experimental::MultiLevenshteinShort<16> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
         }
         if (s1.size() <= 32) {
-            rapidfuzz::experimental::MultiLevenshtein<32> simd_scorer(1);
+            rapidfuzz::experimental::MultiLevenshteinShort<32> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
         }
         if (s1.size() <= 64) {
-            rapidfuzz::experimental::MultiLevenshtein<64> simd_scorer(1);
+            rapidfuzz::experimental::MultiLevenshteinShort<64> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
@@ -246,9 +246,12 @@ TEST_CASE("Levenshtein_editops[weights]")
     auto cost = [](const rapidfuzz::Editops& ops, rapidfuzz::LevenshteinWeightTable w) {
         size_t total = 0;
         for (const auto& op : ops) {
-            if (op.type == rapidfuzz::EditType::Insert) total += w.insert_cost;
-            else if (op.type == rapidfuzz::EditType::Delete) total += w.delete_cost;
-            else if (op.type == rapidfuzz::EditType::Replace) total += w.replace_cost;
+            if (op.type == rapidfuzz::EditType::Insert)
+                total += w.insert_cost;
+            else if (op.type == rapidfuzz::EditType::Delete)
+                total += w.delete_cost;
+            else if (op.type == rapidfuzz::EditType::Replace)
+                total += w.replace_cost;
         }
         return total;
     };
@@ -566,7 +569,7 @@ TEST_CASE("Levenshtein large band (ocr example)")
 #ifdef RAPIDFUZZ_SIMD
 TEST_CASE("SIMD wraparound")
 {
-    rapidfuzz::experimental::MultiLevenshtein<8> scorer(4);
+    rapidfuzz::experimental::MultiLevenshteinShort<8> scorer(4);
     scorer.insert(std::string("a"));
     scorer.insert(std::string("b"));
     scorer.insert(std::string("aa"));
@@ -607,7 +610,7 @@ TEST_CASE("SIMD")
     {
         std::string s2 = "0";
         size_t count = 256 / 32 + 1;
-        rapidfuzz::experimental::MultiLevenshtein<32> scorer(count);
+        rapidfuzz::experimental::MultiLevenshteinShort<32> scorer(count);
         for (size_t i = 0; i < count - 1; ++i)
             scorer.insert(std::string(""));
 
@@ -710,3 +713,61 @@ TEST_CASE("Landau-Vishkin bidirectional Levenshtein distance")
                 (dist <= cutoff ? dist : cutoff + 1));
     }
 }
+
+#ifdef RAPIDFUZZ_SIMD
+template <typename CharT>
+static void check_multi_levenshtein_long(std::mt19937_64& gen)
+{
+    for (int iter = 0; iter < 150; ++iter) {
+        size_t alphabet = 1 + gen() % 30;
+        size_t count = 1 + gen() % 11;
+        size_t base_len = gen() % 700;
+        bool similar = iter % 2;
+        size_t cost = (iter % 5 == 0) ? 3 : 1;
+
+        std::vector<std::vector<CharT>> strings;
+        size_t max_len = 0;
+        auto base = random_string<CharT>(base_len, alphabet, gen);
+        for (size_t i = 0; i < count; ++i) {
+            auto s = similar ? mutate_string(base, gen() % 40, alphabet, gen)
+                             : random_string<CharT>(gen() % 700, alphabet, gen);
+            max_len = std::max(max_len, s.size());
+            strings.push_back(std::move(s));
+        }
+
+        rapidfuzz::LevenshteinWeightTable weights = {cost, cost, cost};
+        rapidfuzz::experimental::MultiLevenshteinLong scorer(count, max_len, weights);
+        for (const auto& s : strings)
+            scorer.insert(s);
+
+        auto s2 = similar ? mutate_string(base, gen() % 40, alphabet, gen)
+                          : random_string<CharT>(gen() % 700, alphabet, gen);
+        std::vector<size_t> results(scorer.result_count());
+
+        for (size_t cutoff : {std::numeric_limits<size_t>::max(), size_t(0), size_t(5), size_t(30),
+                              size_t(gen() % 300), size_t(gen() % 100)})
+        {
+            scorer.distance(&results[0], results.size(), s2, cutoff);
+            for (size_t i = 0; i < count; ++i)
+                REQUIRE(results[i] == rapidfuzz::levenshtein_distance(strings[i], s2, weights, cutoff));
+        }
+    }
+}
+
+TEST_CASE("MultiLevenshteinLong")
+{
+    std::mt19937_64 gen(42);
+    SECTION("char")
+    {
+        check_multi_levenshtein_long<char>(gen);
+    }
+    SECTION("uint16_t")
+    {
+        check_multi_levenshtein_long<uint16_t>(gen);
+    }
+    SECTION("uint32_t")
+    {
+        check_multi_levenshtein_long<uint32_t>(gen);
+    }
+}
+#endif

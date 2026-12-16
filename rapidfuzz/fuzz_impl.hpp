@@ -181,7 +181,6 @@ ScoreAlignment<double> partial_ratio_search(size_t len1, size_t len2, Provider& 
             std::swap(windows, new_windows);
             new_windows.clear();
         }
-
     }
 
     /* largest distance a candidate with the given lensum may have to be an improvement */
