@@ -15,6 +15,7 @@
 
 #include "../../rapidfuzz_reference/OSA.hpp"
 #include "../common.hpp"
+#include "similar_strings.hpp"
 
 template <typename Sentence1, typename Sentence2>
 size_t osa_distance(const Sentence1& s1, const Sentence2& s2, size_t max = std::numeric_limits<size_t>::max())
@@ -436,3 +437,75 @@ TEST_CASE("osa editops[score_hint with a tiny string]")
         check(s, std::string("abcdefghi"));
     }
 }
+
+#ifdef RAPIDFUZZ_SIMD
+/* swaps adjacent characters, so the OSA distance is smaller than the Levenshtein distance */
+template <typename CharT>
+static std::vector<CharT> swap_neighbours(std::vector<CharT> s, size_t swaps, std::mt19937_64& gen)
+{
+    for (size_t i = 0; i < swaps && s.size() > 1; ++i) {
+        size_t pos = gen() % (s.size() - 1);
+        std::swap(s[pos], s[pos + 1]);
+    }
+    return s;
+}
+
+template <typename CharT>
+static void check_multi_osa_long(std::mt19937_64& gen)
+{
+    /* lengths around the block boundaries, so transpositions cross them */
+    static const size_t lens[] = {0, 1, 2, 63, 64, 65, 66, 127, 128, 129, 200, 300, 500};
+
+    for (int iter = 0; iter < 200; ++iter) {
+        size_t alphabet = 1 + gen() % 6;
+        size_t count = 1 + gen() % 11;
+        size_t base_len = lens[gen() % (sizeof(lens) / sizeof(lens[0]))] + gen() % 3;
+        bool similar = iter % 3 != 0;
+
+        std::vector<std::vector<CharT>> strings;
+        size_t max_len = 0;
+        auto base = random_string<CharT>(base_len, alphabet, gen);
+        for (size_t i = 0; i < count; ++i) {
+            auto str =
+                similar ? swap_neighbours(mutate_string(base, gen() % 8, alphabet, gen), gen() % 40, gen)
+                        : random_string<CharT>(lens[gen() % (sizeof(lens) / sizeof(lens[0]))], alphabet, gen);
+            max_len = std::max(max_len, str.size());
+            strings.push_back(std::move(str));
+        }
+
+        rapidfuzz::experimental::MultiOSALong scorer(count, max_len);
+        for (const auto& str : strings)
+            scorer.insert(str);
+
+        auto s2 = similar
+                      ? swap_neighbours(mutate_string(base, gen() % 8, alphabet, gen), gen() % 40, gen)
+                      : random_string<CharT>(lens[gen() % (sizeof(lens) / sizeof(lens[0]))], alphabet, gen);
+        std::vector<size_t> results(scorer.result_count());
+
+        for (size_t cutoff : {std::numeric_limits<size_t>::max(), size_t(0), size_t(5), size_t(30),
+                              size_t(gen() % 300), size_t(gen() % 100)})
+        {
+            scorer.distance(&results[0], results.size(), s2, cutoff);
+            for (size_t i = 0; i < count; ++i)
+                REQUIRE(results[i] == rapidfuzz::osa_distance(strings[i], s2, cutoff));
+        }
+    }
+}
+
+TEST_CASE("MultiOSALong")
+{
+    std::mt19937_64 gen(42);
+    SECTION("char")
+    {
+        check_multi_osa_long<char>(gen);
+    }
+    SECTION("uint16_t")
+    {
+        check_multi_osa_long<uint16_t>(gen);
+    }
+    SECTION("uint32_t")
+    {
+        check_multi_osa_long<uint32_t>(gen);
+    }
+}
+#endif

@@ -247,6 +247,175 @@ void osa_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPattern
         }
     }
 }
+
+/**
+ * @brief blockwise OSA distance of a group of native_simd<uint64_t>::size strings (one per lane) against
+ * s2. See MultiLongPatternStorage for the layout of the bitvectors.
+ *
+ * Instead of tracking the score of the last bit of every string, the distance is calculated from the
+ * vertical deltas in the final column: D[m][n] = D[0][n] + sum(VP) - sum(VN).
+ *
+ * The Ukkonen band only depends on the diagonals, which are the same for all lanes, so all lanes process
+ * the same blocks in every column. Strings which differ by more than max in length are ignored.
+ *
+ * @param dists   result array with `lanes` elements. Receives the distance for every lane, or max + 1 when
+ *                it exceeds max
+ */
+template <typename InputIt2>
+void osa_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t word_offset, size_t words,
+                        const size_t* lens1, const Range<InputIt2>& s2, size_t max)
+{
+#    ifdef RAPIDFUZZ_AVX2
+    using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
+#    else
+    using namespace simd_sse2;
+#    endif
+    static constexpr size_t lanes = native_simd<uint64_t>::size;
+    static constexpr ptrdiff_t word_size = 64;
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
+    const size_t len2 = s2.size();
+    const ptrdiff_t n = static_cast<ptrdiff_t>(len2);
+
+    /* the band is the union of the diagonals [lo, hi] (column - row), that can be part of a path with at
+     * most max edits, of all lanes */
+    ptrdiff_t band_lo = 0;
+    ptrdiff_t band_hi = 0;
+    bool any_active = false;
+    bool active[lanes];
+
+    for (size_t j = 0; j < lanes; ++j) {
+        size_t m = lens1[j];
+        active[j] = false;
+        if (m == 0) {
+            dists[j] = (len2 <= max) ? len2 : max + 1;
+            continue;
+        }
+
+        dists[j] = max + 1;
+        size_t k = std::min(max, std::max(m, len2));
+        if (abs_diff(m, len2) > k) continue;
+
+        active[j] = true;
+        ptrdiff_t delta = n - static_cast<ptrdiff_t>(m);
+        ptrdiff_t half = static_cast<ptrdiff_t>((k - abs_diff(m, len2)) / 2);
+        ptrdiff_t lo = std::min<ptrdiff_t>(0, delta) - half;
+        ptrdiff_t hi = std::max<ptrdiff_t>(0, delta) + half;
+        band_lo = any_active ? std::min(band_lo, lo) : lo;
+        band_hi = any_active ? std::max(band_hi, hi) : hi;
+        any_active = true;
+    }
+
+    if (!any_active) return;
+
+    std::vector<uint64_t> VP(words * lanes, ~UINT64_C(0));
+    std::vector<uint64_t> VN(words * lanes, 0);
+    /* D0 and PM of the previous row of every block. They are required for transpositions */
+    std::vector<uint64_t> D0s(words * lanes, 0);
+    std::vector<uint64_t> PMs(words * lanes, 0);
+
+    /* T is the score D[64 * first_block][column] of the row above the first block of the band */
+    std::array<uint64_t, lanes> T;
+    T.fill(0);
+    size_t first_block = 0;
+
+    const native_simd<uint64_t> one(static_cast<uint64_t>(1));
+
+    auto iter_s2 = s2.begin();
+    for (ptrdiff_t col = 1; col <= n; ++col, ++iter_s2) {
+        /* band in bit indices (row - 1) */
+        ptrdiff_t first_bit = col - band_hi - 1;
+        ptrdiff_t last_bit = col - band_lo - 1;
+        size_t new_first = first_bit > 0 ? static_cast<size_t>(first_bit / word_size) : 0;
+        size_t last_block = std::min(words - 1, static_cast<size_t>(last_bit / word_size));
+
+        /* the band left the matrix, so the distance is larger than max for all lanes */
+        if (new_first >= words) return;
+
+        /* the blocks above the band do not change anymore. Move their score into T */
+        for (; first_block < new_first; ++first_block) {
+            auto vp = popcount(native_simd<uint64_t>(&VP[first_block * lanes]));
+            auto vn = popcount(native_simd<uint64_t>(&VN[first_block * lanes]));
+            for (size_t j = 0; j < lanes; ++j)
+                T[j] += static_cast<uint64_t>(vp[j]) - static_cast<uint64_t>(vn[j]);
+        }
+        for (size_t j = 0; j < lanes; ++j)
+            T[j] += 1;
+
+        native_simd<uint64_t> HP_carry = one;
+        native_simd<uint64_t> HN_carry(static_cast<uint64_t>(0));
+        const uint64_t* PM_row = nullptr;
+        RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) PM_row = PM.get_row(word_offset, *iter_s2);
+        auto get_PM_block = [&](size_t block) {
+            return extended_ascii_only ? PM_row + block * lanes
+                                       : PM.get_row(word_offset + block * lanes, *iter_s2);
+        };
+
+        /* a transposition can cross a block boundary. The bit that is shifted into the first block of the
+         * band comes from the block above it, which is not part of the band anymore. */
+        native_simd<uint64_t> TR_carry(static_cast<uint64_t>(0));
+        if (first_block > 0) {
+            native_simd<uint64_t> PM_prev(get_PM_block(first_block - 1));
+            native_simd<uint64_t> D0_prev(&D0s[(first_block - 1) * lanes]);
+            TR_carry = andnot(PM_prev, D0_prev) >> 63;
+        }
+
+        for (size_t block = first_block; block <= last_block; ++block) {
+            const uint64_t* PM_block = get_PM_block(block);
+
+            native_simd<uint64_t> VP_b(&VP[block * lanes]);
+            native_simd<uint64_t> VN_b(&VN[block * lanes]);
+
+            /* Step 1: Computing D0 */
+            native_simd<uint64_t> PM_b(PM_block);
+            native_simd<uint64_t> X = PM_b | HN_carry;
+            native_simd<uint64_t> D0 = (((X & VP_b) + VP_b) ^ VP_b) | X | VN_b;
+
+            /* transposition */
+            native_simd<uint64_t> D0_old(&D0s[block * lanes]);
+            native_simd<uint64_t> PM_old(&PMs[block * lanes]);
+            native_simd<uint64_t> T = andnot(PM_b, D0_old);
+            D0 = D0 | (((T << 1) | TR_carry) & PM_old);
+            TR_carry = T >> 63;
+            D0.storeu(&D0s[block * lanes]);
+            PM_b.storeu(&PMs[block * lanes]);
+
+            /* Step 2: Computing HP and HN */
+            native_simd<uint64_t> HP = VN_b | ~(D0 | VP_b);
+            native_simd<uint64_t> HN = D0 & VP_b;
+
+            native_simd<uint64_t> HP_carry_next = HP >> 63;
+            native_simd<uint64_t> HN_carry_next = HN >> 63;
+
+            /* Step 4: Computing VP and VN */
+            HP = (HP << 1) | HP_carry;
+            HN = (HN << 1) | HN_carry;
+            HP_carry = HP_carry_next;
+            HN_carry = HN_carry_next;
+
+            (HN | ~(D0 | HP)).storeu(&VP[block * lanes]);
+            (HP & D0).storeu(&VN[block * lanes]);
+        }
+    }
+
+    for (size_t j = 0; j < lanes; ++j) {
+        size_t m = lens1[j];
+        if (!active[j]) continue;
+
+        uint64_t dist = T[j];
+        for (size_t block = first_block; block < words; ++block) {
+            size_t bits = (m > block * 64) ? std::min<size_t>(64, m - block * 64) : 0;
+            if (bits == 0) break;
+            uint64_t mask = (bits == 64) ? ~UINT64_C(0) : ((UINT64_C(1) << bits) - 1);
+            dist += popcount(VP[block * lanes + j] & mask);
+            dist -= popcount(VN[block * lanes + j] & mask);
+        }
+        dists[j] = (dist <= max) ? static_cast<size_t>(dist) : max + 1;
+    }
+}
 #endif
 
 /**
