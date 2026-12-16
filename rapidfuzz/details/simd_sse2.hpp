@@ -59,6 +59,12 @@ public:
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
+    /* unaligned store */
+    void storeu(uint64_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return _mm_add_epi64(xmm, b);
@@ -345,6 +351,7 @@ public:
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
+    /* unaligned store */
     void storeu(int16_t* p) const noexcept
     {
         _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
@@ -431,6 +438,7 @@ public:
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
+    /* unaligned store */
     void storeu(int32_t* p) const noexcept
     {
         _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
@@ -519,6 +527,12 @@ public:
     void store(uint8_t* p) const noexcept
     {
         _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint8_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
     }
 
     native_simd operator+(const native_simd b) const noexcept

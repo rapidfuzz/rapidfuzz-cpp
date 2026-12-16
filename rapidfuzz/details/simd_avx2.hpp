@@ -61,6 +61,12 @@ public:
         _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
     }
 
+    /* unaligned store */
+    void storeu(uint64_t* p) const noexcept
+    {
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return _mm256_add_epi64(xmm, b);
@@ -355,6 +361,12 @@ public:
     void store(uint8_t* p) const noexcept
     {
         _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint8_t* p) const noexcept
+    {
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
     }
 
     native_simd operator+(const native_simd b) const noexcept

@@ -63,6 +63,12 @@ public:
         vst1q_u64(p, vreinterpretq_u64_u8(vec));
     }
 
+    /* unaligned store */
+    void storeu(uint64_t* p) const noexcept
+    {
+        vst1q_u64(p, vreinterpretq_u64_u8(vec));
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return vreinterpretq_u8_u64(vaddq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
@@ -344,6 +350,12 @@ public:
     }
 
     void store(uint8_t* p) const noexcept
+    {
+        vst1q_u8(p, vec);
+    }
+
+    /* unaligned store */
+    void storeu(uint8_t* p) const noexcept
     {
         vst1q_u8(p, vec);
     }
