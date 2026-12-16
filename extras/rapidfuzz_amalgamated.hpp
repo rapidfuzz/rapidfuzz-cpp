@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-17 00:38:17.478230
+//  Generated: 2026-12-17 00:48:24.738283
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -13013,9 +13013,9 @@ void osa_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t
             /* transposition */
             native_simd<uint64_t> D0_old(&D0s[block * lanes]);
             native_simd<uint64_t> PM_old(&PMs[block * lanes]);
-            native_simd<uint64_t> T = andnot(PM_b, D0_old);
-            D0 = D0 | (((T << 1) | TR_carry) & PM_old);
-            TR_carry = T >> 63;
+            native_simd<uint64_t> TR_bits = andnot(PM_b, D0_old);
+            D0 = D0 | (((TR_bits << 1) | TR_carry) & PM_old);
+            TR_carry = TR_bits >> 63;
             D0.storeu(&D0s[block * lanes]);
             PM_b.storeu(&PMs[block * lanes]);
 

@@ -377,9 +377,9 @@ void osa_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t
             /* transposition */
             native_simd<uint64_t> D0_old(&D0s[block * lanes]);
             native_simd<uint64_t> PM_old(&PMs[block * lanes]);
-            native_simd<uint64_t> T = andnot(PM_b, D0_old);
-            D0 = D0 | (((T << 1) | TR_carry) & PM_old);
-            TR_carry = T >> 63;
+            native_simd<uint64_t> TR_bits = andnot(PM_b, D0_old);
+            D0 = D0 | (((TR_bits << 1) | TR_carry) & PM_old);
+            TR_carry = TR_bits >> 63;
             D0.storeu(&D0s[block * lanes]);
             PM_b.storeu(&PMs[block * lanes]);
 
