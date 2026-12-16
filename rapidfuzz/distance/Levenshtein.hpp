@@ -2,6 +2,7 @@
 /* Copyright © 2022-present Max Bachmann */
 
 #pragma once
+#include "rapidfuzz/details/MultiPatternStorage.hpp"
 #include "rapidfuzz/details/Range.hpp"
 #include "rapidfuzz/distance/Levenshtein_impl.hpp"
 #include <limits>
@@ -207,37 +208,9 @@ private:
                                      std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiLevenshtein<MaxLen>, size_t>;
 
-    RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
-    {
-#    ifdef RAPIDFUZZ_AVX2
-        using namespace detail::simd_avx2;
-#    elif defined(RAPIDFUZZ_NEON)
-        using namespace detail::simd_neon;
-#    else
-        using namespace detail::simd_sse2;
-#    endif
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 8)
-            return native_simd<uint8_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 16)
-            return native_simd<uint16_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 32)
-            return native_simd<uint32_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 64)
-            return native_simd<uint64_t>::size;
-
-        static_assert(MaxLen <= 64, "expected MaxLen <= 64");
-    }
-
-    static size_t find_block_count(size_t count)
-    {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(count, vec_size);
-        return detail::ceil_div(simd_vec_count * vec_size * MaxLen, 64);
-    }
-
 public:
     explicit MultiLevenshtein(size_t count, LevenshteinWeightTable aWeights = {1, 1, 1})
-        : input_count(count), PM(find_block_count(count) * 64), weights(aWeights)
+        : storage(count), weights(aWeights)
     {
         str_lens.resize(result_count());
         bool uniform =
@@ -257,9 +230,7 @@ public:
      */
     size_t result_count() const
     {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(input_count, vec_size);
-        return simd_vec_count * vec_size;
+        return storage.result_count();
     }
 
     template <typename Sentence1>
@@ -271,20 +242,9 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        auto len = std::distance(first1, last1);
-        int block_pos = static_cast<int>((pos * MaxLen) % 64);
-        auto block = (pos * MaxLen) / 64;
-        assert(len <= MaxLen);
-
-        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
-
-        str_lens[pos] = static_cast<size_t>(len);
-        this->track_len(static_cast<size_t>(len));
-        for (; first1 != last1; ++first1) {
-            PM.insert(block, *first1, block_pos);
-            block_pos++;
-        }
-        pos++;
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        str_lens[storage.insert(first1, last1)] = len;
+        this->track_len(len);
     }
 
 private:
@@ -300,13 +260,13 @@ private:
         /* no substitutions are performed -> only the LCS is relevant */
         if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
             RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-                detail::lcs_simd<uint8_t>(scores_, PM, s2, 0);
+                detail::lcs_simd<uint8_t>(scores_, storage.PM, s2, 0);
             else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-                detail::lcs_simd<uint16_t>(scores_, PM, s2, 0);
+                detail::lcs_simd<uint16_t>(scores_, storage.PM, s2, 0);
             else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-                detail::lcs_simd<uint32_t>(scores_, PM, s2, 0);
+                detail::lcs_simd<uint32_t>(scores_, storage.PM, s2, 0);
             else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-                detail::lcs_simd<uint64_t>(scores_, PM, s2, 0);
+                detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, 0);
 
             for (size_t i = 0; i < score_count; ++i)
                 scores[i] = detail::levenshtein_no_replace_dist(str_lens[i], s2.size(), scores[i], weights,
@@ -323,13 +283,16 @@ private:
 
         size_t new_score_cutoff = detail::ceil_div(score_cutoff, weights.insert_cost);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, PM, str_lens, s2, new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens, s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, PM, str_lens, s2, new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens, s2,
+                                                          new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, PM, str_lens, s2, new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens, s2,
+                                                          new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, PM, str_lens, s2, new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens, s2,
+                                                          new_score_cutoff);
 
         if (weights.insert_cost != 1) {
             for (size_t i = 0; i < score_count; ++i) {
@@ -357,12 +320,10 @@ private:
 
     size_t get_input_count() const noexcept
     {
-        return input_count;
+        return storage.input_count;
     }
 
-    size_t input_count;
-    size_t pos = 0;
-    detail::BlockPatternMatchVector PM;
+    detail::MultiShortPatternStorage<MaxLen> storage;
     std::vector<size_t> str_lens;
     LevenshteinWeightTable weights;
 };

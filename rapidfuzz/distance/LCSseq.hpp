@@ -2,6 +2,7 @@
 /* Copyright © 2022-present Max Bachmann */
 
 #pragma once
+#include "rapidfuzz/details/MultiPatternStorage.hpp"
 #include "rapidfuzz/distance/LCSseq_impl.hpp"
 
 #include <algorithm>
@@ -173,36 +174,8 @@ private:
     template <int>
     friend struct MultiIndel;
 
-    RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
-    {
-#    ifdef RAPIDFUZZ_AVX2
-        using namespace detail::simd_avx2;
-#    elif defined(RAPIDFUZZ_NEON)
-        using namespace detail::simd_neon;
-#    else
-        using namespace detail::simd_sse2;
-#    endif
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 8)
-            return native_simd<uint8_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 16)
-            return native_simd<uint16_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 32)
-            return native_simd<uint32_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 64)
-            return native_simd<uint64_t>::size;
-
-        static_assert(MaxLen <= 64, "expected MaxLen <= 64");
-    }
-
-    static size_t find_block_count(size_t count)
-    {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(count, vec_size);
-        return detail::ceil_div(simd_vec_count * vec_size * MaxLen, 64);
-    }
-
 public:
-    explicit MultiLCSseq(size_t count) : input_count(count), pos(0), PM(find_block_count(count) * 64)
+    explicit MultiLCSseq(size_t count) : storage(count)
     {
         str_lens.resize(result_count());
     }
@@ -218,9 +191,7 @@ public:
      */
     size_t result_count() const
     {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(input_count, vec_size);
-        return simd_vec_count * vec_size;
+        return storage.result_count();
     }
 
     template <typename Sentence1>
@@ -232,21 +203,9 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        auto len = std::distance(first1, last1);
-        int block_pos = static_cast<int>((pos * MaxLen) % 64);
-        auto block = (pos * MaxLen) / 64;
-        assert(len <= MaxLen);
-
-        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
-
-        str_lens[pos] = static_cast<size_t>(len);
-        this->track_len(static_cast<size_t>(len));
-
-        for (; first1 != last1; ++first1) {
-            PM.insert(block, *first1, block_pos);
-            block_pos++;
-        }
-        pos++;
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        str_lens[storage.insert(first1, last1)] = len;
+        this->track_len(len);
     }
 
 private:
@@ -259,13 +218,13 @@ private:
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::lcs_simd<uint8_t>(scores_, PM, s2, score_cutoff);
+            detail::lcs_simd<uint8_t>(scores_, storage.PM, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::lcs_simd<uint16_t>(scores_, PM, s2, score_cutoff);
+            detail::lcs_simd<uint16_t>(scores_, storage.PM, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::lcs_simd<uint32_t>(scores_, PM, s2, score_cutoff);
+            detail::lcs_simd<uint32_t>(scores_, storage.PM, s2, score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::lcs_simd<uint64_t>(scores_, PM, s2, score_cutoff);
+            detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, score_cutoff);
     }
 
     static size_t length_best_score(size_t len1, size_t len2)
@@ -286,12 +245,10 @@ private:
 
     size_t get_input_count() const noexcept
     {
-        return input_count;
+        return storage.input_count;
     }
 
-    size_t input_count;
-    size_t pos;
-    detail::BlockPatternMatchVector PM;
+    detail::MultiShortPatternStorage<MaxLen> storage;
     std::vector<size_t> str_lens;
 };
 } /* namespace experimental */

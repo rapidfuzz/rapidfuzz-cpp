@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "rapidfuzz/details/MultiPatternStorage.hpp"
 #include "rapidfuzz/details/Range.hpp"
 #include "rapidfuzz/distance/Jaro_impl.hpp"
 #include <stdlib.h>
@@ -149,17 +150,6 @@ private:
                                   typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
         type;
 
-    constexpr static size_t get_vec_size()
-    {
-#    ifdef RAPIDFUZZ_AVX2
-        return detail::simd_avx2::native_simd<VecType>::size;
-#    elif defined(RAPIDFUZZ_NEON)
-        return detail::simd_neon::native_simd<VecType>::size;
-#    else
-        return detail::simd_sse2::native_simd<VecType>::size;
-#    endif
-    }
-
     constexpr static size_t get_vec_alignment()
     {
 #    ifdef RAPIDFUZZ_AVX2
@@ -171,15 +161,8 @@ private:
 #    endif
     }
 
-    static size_t find_block_count(size_t count)
-    {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(count, vec_size);
-        return detail::ceil_div(simd_vec_count * vec_size * MaxLen, 64);
-    }
-
 public:
-    explicit MultiJaro(size_t count) : input_count(count), PM(find_block_count(count) * 64)
+    explicit MultiJaro(size_t count) : storage(count)
     {
         /* align for avx2 so we can directly load into avx2 registers */
         str_lens_size = result_count();
@@ -205,9 +188,7 @@ public:
      */
     size_t result_count() const
     {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = detail::ceil_div(input_count, vec_size);
-        return simd_vec_count * vec_size;
+        return storage.result_count();
     }
 
     template <typename Sentence1>
@@ -219,20 +200,9 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        auto len = std::distance(first1, last1);
-        int block_pos = static_cast<int>((pos * MaxLen) % 64);
-        auto block = (pos * MaxLen) / 64;
-        assert(len <= MaxLen);
-
-        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
-
-        str_lens[pos] = static_cast<VecType>(len);
-        this->track_len(static_cast<size_t>(len));
-        for (; first1 != last1; ++first1) {
-            PM.insert(block, *first1, block_pos);
-            block_pos++;
-        }
-        pos++;
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        str_lens[storage.insert(first1, last1)] = static_cast<VecType>(len);
+        this->track_len(len);
     }
 
 private:
@@ -244,7 +214,7 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::MutableRange<double>(scores, score_count);
-        detail::jaro_similarity_simd<VecType>(scores_, PM, str_lens, str_lens_size, s2, score_cutoff);
+        detail::jaro_similarity_simd<VecType>(scores_, storage.PM, str_lens, str_lens_size, s2, score_cutoff);
     }
 
     static double length_best_score(size_t len1, size_t len2)
@@ -267,12 +237,10 @@ private:
 
     size_t get_input_count() const noexcept
     {
-        return input_count;
+        return storage.input_count;
     }
 
-    size_t input_count;
-    size_t pos = 0;
-    detail::BlockPatternMatchVector PM;
+    detail::MultiShortPatternStorage<MaxLen> storage;
     VecType* str_lens;
     size_t str_lens_size;
 };
