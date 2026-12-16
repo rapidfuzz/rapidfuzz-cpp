@@ -43,5 +43,5 @@ Passing the best score so far as ``score_cutoff`` lets the scorer skip choices t
 
 SIMD
 ----
-When compiled with ``RAPIDFUZZ_SIMD`` the ``experimental::Multi<Metric>`` classes (e.g. ``experimental::MultiLevenshtein``) compare up to
+When compiled with ``RAPIDFUZZ_SIMD`` the ``experimental::Multi<Metric>`` classes (e.g. ``experimental::MultiLevenshteinShort``) compare up to
 ``MaxLen`` characters per string of many strings at once using SSE2, AVX2 or NEON. They are experimental, so their interface may change.

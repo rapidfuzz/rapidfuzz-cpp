@@ -847,8 +847,12 @@ a distance of <code class="docutils literal notranslate"><span class="pre">score
 For similar strings the runtime is then proportional to the actual distance, since the total work of the
 repeated passes stays within a constant factor of the last one. Without a <code class="docutils literal notranslate"><span class="pre">score_hint</span></code> no
 repeated passes are done.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">experimental::MultiLevenshtein&lt;MaxLen&gt;</span></code> (requires <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code>) calculates the score of multiple strings in parallel
+<li><p><code class="docutils literal notranslate"><span class="pre">experimental::MultiLevenshteinShort&lt;MaxLen&gt;</span></code> (requires <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code>) calculates the score of multiple strings in parallel
 using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">experimental::MultiLevenshteinLong(count,</span> <span class="pre">longest_len)</span></code> (requires <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code>) does the same for
+strings of arbitrary length using the blockwise algorithm. The strings are processed in groups of
+<code class="docutils literal notranslate"><span class="pre">native_simd&lt;uint64_t&gt;::size</span></code> strings (4 with AVX2, 2 with SSE2 / NEON), so it is fastest when the strings
+are of similar length.</p></li>
 </ul>
 </section>
 <section id="indel">

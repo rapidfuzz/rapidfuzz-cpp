@@ -305,7 +305,7 @@ string once. They are immutable after construction, so one instance can be used 
 </section>
 <section id="simd">
 <h2>SIMD<a class="headerlink" href="#simd" title="Link to this heading">¶</a></h2>
-<p>When compiled with <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code> the <code class="docutils literal notranslate"><span class="pre">experimental::Multi&lt;Metric&gt;</span></code> classes (e.g. <code class="docutils literal notranslate"><span class="pre">experimental::MultiLevenshtein</span></code>) compare up to
+<p>When compiled with <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code> the <code class="docutils literal notranslate"><span class="pre">experimental::Multi&lt;Metric&gt;</span></code> classes (e.g. <code class="docutils literal notranslate"><span class="pre">experimental::MultiLevenshteinShort</span></code>) compare up to
 <code class="docutils literal notranslate"><span class="pre">MaxLen</span></code> characters per string of many strings at once using SSE2, AVX2 or NEON. They are experimental, so their interface may change.</p>
 </section>
 </section>
