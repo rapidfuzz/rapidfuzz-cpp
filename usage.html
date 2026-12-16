@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="fuzz" href="fuzz.html"><link rel="prev" title="" href="index.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Guides" href="guides/index.html"><link rel="prev" title="" href="index.html">
 
     <link rel="shortcut icon" href="_static/IconSmall.svg"><!-- Generated with Sphinx 9.1.1 and Furo 2025.12.19 -->
         <title>Usage - RapidFuzz C++ documentation</title>
@@ -193,19 +193,29 @@
 <div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
   <ul class="current">
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Usage</a></li>
-<li class="toctree-l1"><a class="reference internal" href="fuzz.html">fuzz</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="distance/index.html">distance</a><input aria-label="Toggle navigation of distance" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
-<li class="toctree-l2"><a class="reference internal" href="distance/DamerauLevenshtein.html">Damerau Levenshtein</a></li>
-<li class="toctree-l2"><a class="reference internal" href="distance/Hamming.html">Hamming</a></li>
-<li class="toctree-l2"><a class="reference internal" href="distance/Indel.html">Indel</a></li>
-<li class="toctree-l2"><a class="reference internal" href="distance/Jaro.html">Jaro</a></li>
-<li class="toctree-l2"><a class="reference internal" href="distance/JaroWinkler.html">Jaro-Winkler</a></li>
-<li class="toctree-l2"><a class="reference internal" href="distance/Levenshtein.html">Levenshtein</a></li>
-<li class="toctree-l2"><a class="reference internal" href="distance/LCSseq.html">Longest Common Subsequence</a></li>
-<li class="toctree-l2"><a class="reference internal" href="distance/OSA.html">Optimal String Alignment (OSA)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="distance/Prefix.html">Prefix</a></li>
-<li class="toctree-l2"><a class="reference internal" href="distance/Postfix.html">Postfix</a></li>
-<li class="toctree-l2"><a class="reference internal" href="distance/SmithWaterman.html">Smith-Waterman</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="guides/index.html">Guides</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="reference/index.html">API Reference</a><input aria-label="Toggle navigation of API Reference" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2 has-children"><a class="reference internal" href="reference/distance/index.html">distance</a><input aria-label="Toggle navigation of distance" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="reference/distance/DamerauLevenshtein.html">Damerau Levenshtein</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/distance/Hamming.html">Hamming</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/distance/Indel.html">Indel</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/distance/Jaro.html">Jaro</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/distance/JaroWinkler.html">Jaro-Winkler</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/distance/Levenshtein.html">Levenshtein</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/distance/LCSseq.html">Longest Common Subsequence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/distance/OSA.html">Optimal String Alignment (OSA)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/distance/Prefix.html">Prefix</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/distance/Postfix.html">Postfix</a></li>
+<li class="toctree-l3"><a class="reference internal" href="reference/distance/SmithWaterman.html">Smith-Waterman</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="reference/fuzz.html">fuzz</a></li>
 </ul>
 </li>
 </ul>
@@ -268,7 +278,7 @@ They are the template parameters <code class="docutils literal notranslate"><spa
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">distance</span></code> functions return a <code class="docutils literal notranslate"><span class="pre">size_t</span></code> (or a <code class="docutils literal notranslate"><span class="pre">double</span></code> for Jaro and Jaro-Winkler). <code class="docutils literal notranslate"><span class="pre">similarity</span></code> is <code class="docutils literal notranslate"><span class="pre">maximum</span> <span class="pre">-</span> <span class="pre">distance</span></code>, where
 <code class="docutils literal notranslate"><span class="pre">maximum</span></code> is the largest possible distance for the lengths of the two sequences.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">normalized_distance</span></code> and <code class="docutils literal notranslate"><span class="pre">normalized_similarity</span></code> are doubles between 0.0 and 1.0. The scorers in <a class="reference internal" href="fuzz.html"><span class="doc">fuzz</span></a> use a scale from 0 to 100.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">normalized_distance</span></code> and <code class="docutils literal notranslate"><span class="pre">normalized_similarity</span></code> are doubles between 0.0 and 1.0. The scorers in <a class="reference internal" href="reference/fuzz.html"><span class="doc">fuzz</span></a> use a scale from 0 to 100.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">score_cutoff</span></code> is the threshold that is of interest. A distance above the cutoff is reported as <code class="docutils literal notranslate"><span class="pre">score_cutoff</span> <span class="pre">+</span> <span class="pre">1</span></code>, a similarity below
 it as 0. Passing a cutoff lets the implementation select a faster algorithm, so pass one whenever you only care about close matches.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">score_hint</span></code> is the score you expect. It is only used to pick a faster algorithm and never changes the result, but a wrong hint costs performance.</p></li>
@@ -305,12 +315,12 @@ string once. They are immutable after construction, so one instance can be used 
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="fuzz.html">
+          <a class="next-page" href="guides/index.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">fuzz</div>
+                <div class="title">Guides</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

@@ -15,7 +15,7 @@ Scores and cutoffs
 ------------------
 - ``distance`` functions return a ``size_t`` (or a ``double`` for Jaro and Jaro-Winkler). ``similarity`` is ``maximum - distance``, where
   ``maximum`` is the largest possible distance for the lengths of the two sequences.
-- ``normalized_distance`` and ``normalized_similarity`` are doubles between 0.0 and 1.0. The scorers in :doc:`fuzz` use a scale from 0 to 100.
+- ``normalized_distance`` and ``normalized_similarity`` are doubles between 0.0 and 1.0. The scorers in :doc:`reference/fuzz` use a scale from 0 to 100.
 - ``score_cutoff`` is the threshold that is of interest. A distance above the cutoff is reported as ``score_cutoff + 1``, a similarity below
   it as 0. Passing a cutoff lets the implementation select a faster algorithm, so pass one whenever you only care about close matches.
 - ``score_hint`` is the score you expect. It is only used to pick a faster algorithm and never changes the result, but a wrong hint costs performance.
