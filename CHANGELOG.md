@@ -1,6 +1,6 @@
 ## Changelog
 
-## [4.1.0] -
+## [4.1.0] - 2026-12-17
 ### Performance
 - add optimization to MultiLevenshteinLong and MultiOSALong for small bands
 

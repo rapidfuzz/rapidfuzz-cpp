@@ -48,7 +48,7 @@ RapidFuzz is a CMake project. The simplest way to use it is `FetchContent`:
 include(FetchContent)
 FetchContent_Declare(rapidfuzz
   GIT_REPOSITORY https://github.com/rapidfuzz/rapidfuzz-cpp.git
-  GIT_TAG v4.0.0)
+  GIT_TAG v4.1.0)
 FetchContent_MakeAvailable(rapidfuzz)
 
 add_executable(foo main.cpp)
