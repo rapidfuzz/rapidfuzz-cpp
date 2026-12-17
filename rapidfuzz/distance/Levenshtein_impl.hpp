@@ -476,6 +476,130 @@ void levenshtein_hyrroe2003_simd(MutableRange<size_t> scores, const detail::Bloc
 }
 
 /**
+ * @brief Hyyroe 2003 small band algorithm (see levenshtein_hyrroe2003_small_band) for a group of
+ * native_simd<uint64_t>::size strings. The band (2 * max + 1 <= 63 diagonals) fits into a single word per
+ * string and the window of the band moves along s2 identically for all lanes. Only the tracking of the
+ * score in the last row depends on the length of the string of a lane.
+ *
+ * Requires max <= 31 and len1 > max for all active lanes.
+ */
+template <typename InputIt2>
+void levenshtein_simd_small_band(size_t* dists, const BlockPatternMatchVector& PM, size_t word_offset,
+                                 size_t words, const size_t* lens1, const bool* active,
+                                 const Range<InputIt2>& s2, size_t max)
+{
+#    ifdef RAPIDFUZZ_AVX2
+    using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
+#    else
+    using namespace simd_sse2;
+#    endif
+    static constexpr size_t lanes = native_simd<uint64_t>::size;
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
+    const size_t n = s2.size();
+
+    /* the lanes use the diagonal to track the score until column len1 - max and the last row afterwards */
+    std::array<uint64_t, lanes> switch_col_, break_score_, curr_dist_;
+    for (size_t j = 0; j < lanes; ++j) {
+        if (active[j]) {
+            switch_col_[j] = lens1[j] - max;
+            break_score_[j] = 2 * max + n - lens1[j];
+            curr_dist_[j] = max;
+        }
+        else {
+            /* fails in the first column */
+            switch_col_[j] = 0;
+            break_score_[j] = 0;
+            curr_dist_[j] = UINT64_C(1) << 32;
+        }
+    }
+
+    const native_simd<uint64_t> switch_col(switch_col_.data());
+    const native_simd<uint64_t> break_score(break_score_.data());
+    native_simd<uint64_t> curr_dist(curr_dist_.data());
+    native_simd<uint64_t> failed(static_cast<uint64_t>(0));
+    native_simd<uint64_t> horizontal_mask(static_cast<uint64_t>(0));
+    const native_simd<uint64_t> zero(static_cast<uint64_t>(0));
+    const native_simd<uint64_t> horizontal_start(UINT64_C(1) << 62);
+
+    native_simd<uint64_t> VP(~UINT64_C(0) << (64 - max - 1));
+    native_simd<uint64_t> VN(zero);
+
+    ptrdiff_t start_pos = static_cast<ptrdiff_t>(max) + 1 - 64;
+    size_t i = 0;
+    for (auto iter_s2 = s2.begin(); i < n; ++i, ++iter_s2, ++start_pos) {
+        /* Step 1: Computing D0 */
+        native_simd<uint64_t> X(zero);
+        if (start_pos < 0) {
+            const uint64_t* PM_block = PM.get_row(word_offset, *iter_s2);
+            X = native_simd<uint64_t>(PM_block) << static_cast<int>(-start_pos);
+        }
+        else {
+            size_t word = static_cast<size_t>(start_pos) / 64;
+            int word_pos = static_cast<int>(static_cast<size_t>(start_pos) % 64);
+
+            if (word < words) {
+                const uint64_t* PM_row = nullptr;
+                RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) PM_row = PM.get_row(word_offset, *iter_s2);
+
+                const uint64_t* PM_block = extended_ascii_only
+                                               ? PM_row + word * lanes
+                                               : PM.get_row(word_offset + word * lanes, *iter_s2);
+                X = native_simd<uint64_t>(PM_block) >> word_pos;
+
+                if (word + 1 < words && word_pos != 0) {
+                    const uint64_t* PM_block2 = extended_ascii_only
+                                                    ? PM_row + (word + 1) * lanes
+                                                    : PM.get_row(word_offset + (word + 1) * lanes, *iter_s2);
+                    X |= native_simd<uint64_t>(PM_block2) << (64 - word_pos);
+                }
+            }
+        }
+        native_simd<uint64_t> D0 = (((X & VP) + VP) ^ VP) | X | VN;
+
+        /* Step 2: Computing HP and HN */
+        native_simd<uint64_t> HP = VN | ~(D0 | VP);
+        native_simd<uint64_t> HN = D0 & VP;
+
+        /* Step 3: Computing the value D[m,j] */
+        const native_simd<uint64_t> col(static_cast<uint64_t>(i));
+        horizontal_mask |= (switch_col == col) & horizontal_start;
+        native_simd<uint64_t> on_diagonal = switch_col > col;
+
+        curr_dist += ((~D0) >> 63) & on_diagonal;
+        curr_dist -= ~((HP & horizontal_mask) == zero);
+        curr_dist += ~((HN & horizontal_mask) == zero);
+        horizontal_mask = horizontal_mask >> 1;
+
+        failed |= curr_dist > break_score;
+
+        /* Step 4: Computing Vp and VN */
+        VP = HN | ~((D0 >> 1) | HP);
+        VN = (D0 >> 1) & HP;
+
+        if ((i & 7) == 7) {
+            alignas(32) std::array<uint64_t, lanes> failed_;
+            failed.storeu(failed_.data());
+            bool all_failed = true;
+            for (size_t j = 0; j < lanes; ++j)
+                all_failed &= failed_[j] != 0;
+            if (all_failed) break;
+        }
+    }
+
+    std::array<uint64_t, lanes> failed_, dist_;
+    failed.storeu(failed_.data());
+    curr_dist.storeu(dist_.data());
+    for (size_t j = 0; j < lanes; ++j) {
+        if (!active[j]) continue;
+        dists[j] = (!failed_[j] && dist_[j] <= max) ? static_cast<size_t>(dist_[j]) : max + 1;
+    }
+}
+
+/**
  * @brief blockwise uniform Levenshtein distance of a group of native_simd<uint64_t>::size strings (one per
  * lane) against s2. See MultiLongPatternStorage for the layout of the bitvectors.
  *
@@ -538,6 +662,18 @@ void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM
 
     if (!any_active) return;
 
+    /* small band optimization: the band fits into a single word */
+    if (max <= 31) {
+        bool small_band = true;
+        for (size_t j = 0; j < lanes; ++j)
+            if (active[j] && lens1[j] <= max) small_band = false;
+
+        if (small_band) {
+            levenshtein_simd_small_band(dists, PM, word_offset, words, lens1, active, s2, max);
+            return;
+        }
+    }
+
     std::vector<uint64_t> VP(words * lanes, ~UINT64_C(0));
     std::vector<uint64_t> VN(words * lanes, 0);
 
@@ -548,6 +684,8 @@ void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM
 
     const native_simd<uint64_t> one(static_cast<uint64_t>(1));
 
+    /* the diagonal score is at most col, so it can not exceed max before column max + 1 */
+    ptrdiff_t next_check = static_cast<ptrdiff_t>(std::min<size_t>(max, len2)) + 1;
     auto iter_s2 = s2.begin();
     for (ptrdiff_t col = 1; col <= n; ++col, ++iter_s2) {
         /* band in bit indices (row - 1) */
@@ -601,6 +739,41 @@ void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM
 
             (HN | ~(D0 | HP)).storeu(&VP[block * lanes]);
             (HP & D0).storeu(&VN[block * lanes]);
+        }
+
+        /* D[row][col] can never be smaller than the value earlier on the same diagonal. So the score on the
+         * diagonal of the last cell is a lower bound of the distance. Stop once it exceeds max for all
+         * lanes. The score on a diagonal grows by at most 1 per column, so after a check which finds a
+         * lane with score d, none of the lanes can be sure to exceed max before max + 1 - d more columns. */
+        if (col >= next_check) {
+            bool any_alive = false;
+            ptrdiff_t skip = 32;
+            for (size_t j = 0; j < lanes; ++j) {
+                if (!active[j]) continue;
+
+                ptrdiff_t row = col - (n - static_cast<ptrdiff_t>(lens1[j]));
+                if (row < 1) {
+                    any_alive = true;
+                    break;
+                }
+
+                uint64_t dist = T[j];
+                size_t remaining = static_cast<size_t>(row) - first_block * 64;
+                for (size_t block = first_block; remaining > 0; ++block) {
+                    size_t bits = std::min<size_t>(64, remaining);
+                    uint64_t mask = (bits == 64) ? ~UINT64_C(0) : ((UINT64_C(1) << bits) - 1);
+                    dist += popcount(VP[block * lanes + j] & mask);
+                    dist -= popcount(VN[block * lanes + j] & mask);
+                    remaining -= bits;
+                }
+                if (dist <= max) {
+                    any_alive = true;
+                    skip = std::max<ptrdiff_t>(skip, static_cast<ptrdiff_t>(std::min<size_t>(max - dist, len2)) + 1);
+                    break;
+                }
+            }
+            if (!any_alive) return;
+            next_check = col + skip;
         }
     }
 

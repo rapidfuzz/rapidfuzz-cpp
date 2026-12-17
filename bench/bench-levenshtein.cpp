@@ -291,6 +291,13 @@ static const auto levenshtein_multi_long_args = [](auto* b) {
     }
 };
 
+/* small score cutoffs: 0-3, 4-31, 32-64 and larger */
+static const auto levenshtein_multi_long_cutoff_args = [](auto* b) {
+    for (int64_t len : {200, 1000, 5000})
+        for (int64_t cutoff : {2, 3, 8, 31, 32, 50, 64, 100, 200})
+            b->Args({len, cutoff});
+};
+
 BENCHMARK_TEMPLATE(BM_Levenshtein_Long_Scalar, Char)->Apply(levenshtein_multi_long_args);
 #ifdef RAPIDFUZZ_SIMD
 BENCHMARK_TEMPLATE(BM_Levenshtein_Long_Multi, Char)->Apply(levenshtein_multi_long_args);
@@ -302,6 +309,116 @@ BENCHMARK_TEMPLATE(BM_Levenshtein_Long_Multi, U16Wide)->Apply(levenshtein_multi_
 BENCHMARK_TEMPLATE(BM_Levenshtein_Long_Scalar, U16Wide300)->Apply(levenshtein_multi_long_args);
 #ifdef RAPIDFUZZ_SIMD
 BENCHMARK_TEMPLATE(BM_Levenshtein_Long_Multi, U16Wide300)->Apply(levenshtein_multi_long_args);
+#endif
+
+BENCHMARK_TEMPLATE(BM_Levenshtein_Long_Scalar, Char)->Apply(levenshtein_multi_long_cutoff_args);
+#ifdef RAPIDFUZZ_SIMD
+BENCHMARK_TEMPLATE(BM_Levenshtein_Long_Multi, Char)->Apply(levenshtein_multi_long_cutoff_args);
+#endif
+
+/* very small cutoffs on short strings, to compare with the short simd implementation */
+static const auto levenshtein_multi_short_len_args = [](auto* b) {
+    for (int64_t len : {8, 16, 32, 64})
+        for (int64_t cutoff : {2, 3})
+            b->Args({len, cutoff});
+};
+
+BENCHMARK_TEMPLATE(BM_Levenshtein_Long_Scalar, Char)->Apply(levenshtein_multi_short_len_args);
+#ifdef RAPIDFUZZ_SIMD
+BENCHMARK_TEMPLATE(BM_Levenshtein_Long_Multi, Char)->Apply(levenshtein_multi_short_len_args);
+#endif
+
+/* MultiLevenshteinShort vs CachedLevenshtein with very small score cutoffs.
+ * Similar == true: all strings are copies of one base string with 0-3 substitutions, so a large part of the
+ * pairs is within the cutoff. Otherwise independent random strings are used, which are almost all rejected. */
+template <typename Charset>
+struct ShortCutoffData {
+    std::vector<Str<Charset>> seq1;
+    std::vector<Str<Charset>> seq2;
+
+    ShortCutoffData(size_t len, bool similar)
+    {
+        std::mt19937 engine = make_engine();
+        auto variant = [&](const Str<Charset>& base, size_t edits) {
+            Str<Charset> str = base;
+            std::uniform_int_distribution<size_t> pos(0, str.size() - 1);
+            std::uniform_int_distribution<size_t> dist(0, Charset::size - 1);
+            for (size_t i = 0; i < edits; ++i)
+                str[pos(engine)] = Charset::get(dist(engine));
+            return str;
+        };
+
+        Str<Charset> base = generate<Charset>(engine, len);
+        for (size_t i = 0; i < 64; ++i)
+            seq1.push_back(similar ? variant(base, i % 4) : generate<Charset>(engine, len));
+        for (size_t i = 0; i < 1000; ++i)
+            seq2.push_back(similar ? variant(base, i % 4) : generate<Charset>(engine, len));
+    }
+};
+
+template <typename Charset, bool Similar>
+static void BM_ShortCutoff_Scalar(benchmark::State& state)
+{
+    ShortCutoffData<Charset> data(static_cast<size_t>(state.range(0)), Similar);
+    size_t cutoff = static_cast<size_t>(state.range(1));
+    std::vector<rapidfuzz::CachedLevenshtein<typename Charset::char_type>> scorers;
+    for (const auto& str : data.seq1)
+        scorers.emplace_back(str);
+
+    size_t num = 0;
+    for (auto _ : state) {
+        for (const auto& s2 : data.seq2)
+            for (const auto& scorer : scorers)
+                benchmark::DoNotOptimize(scorer.distance(s2, cutoff));
+        num += data.seq1.size() * data.seq2.size();
+    }
+    set_counters(state, num);
+}
+
+#ifdef RAPIDFUZZ_SIMD
+template <typename Charset, bool Similar, size_t MaxLen>
+static void BM_ShortCutoff_Multi(benchmark::State& state)
+{
+    ShortCutoffData<Charset> data(MaxLen, Similar);
+    size_t cutoff = static_cast<size_t>(state.range(0));
+    rapidfuzz::experimental::MultiLevenshteinShort<MaxLen> scorer(data.seq1.size());
+    for (const auto& str : data.seq1)
+        scorer.insert(str);
+    std::vector<size_t> results(scorer.result_count());
+
+    size_t num = 0;
+    for (auto _ : state) {
+        for (const auto& s2 : data.seq2) {
+            scorer.distance(results.data(), results.size(), s2, cutoff);
+            benchmark::DoNotOptimize(results.data());
+        }
+        num += data.seq1.size() * data.seq2.size();
+    }
+    set_counters(state, num);
+}
+#endif
+
+static const auto short_cutoff_scalar_args = [](auto* b) {
+    for (int64_t len : {8, 16, 32, 64})
+        for (int64_t cutoff : {0, 1, 2, 3})
+            b->Args({len, cutoff});
+};
+static const auto short_cutoff_multi_args = [](auto* b) {
+    for (int64_t cutoff : {0, 1, 2, 3})
+        b->Args({cutoff});
+};
+
+BENCHMARK_TEMPLATE(BM_ShortCutoff_Scalar, Char, false)->Apply(short_cutoff_scalar_args);
+BENCHMARK_TEMPLATE(BM_ShortCutoff_Scalar, Char, true)->Apply(short_cutoff_scalar_args);
+#ifdef RAPIDFUZZ_SIMD
+BENCHMARK_TEMPLATE(BM_ShortCutoff_Multi, Char, false, 8)->Apply(short_cutoff_multi_args);
+BENCHMARK_TEMPLATE(BM_ShortCutoff_Multi, Char, false, 16)->Apply(short_cutoff_multi_args);
+BENCHMARK_TEMPLATE(BM_ShortCutoff_Multi, Char, false, 32)->Apply(short_cutoff_multi_args);
+BENCHMARK_TEMPLATE(BM_ShortCutoff_Multi, Char, false, 64)->Apply(short_cutoff_multi_args);
+BENCHMARK_TEMPLATE(BM_ShortCutoff_Multi, Char, true, 8)->Apply(short_cutoff_multi_args);
+BENCHMARK_TEMPLATE(BM_ShortCutoff_Multi, Char, true, 16)->Apply(short_cutoff_multi_args);
+BENCHMARK_TEMPLATE(BM_ShortCutoff_Multi, Char, true, 32)->Apply(short_cutoff_multi_args);
+BENCHMARK_TEMPLATE(BM_ShortCutoff_Multi, Char, true, 64)->Apply(short_cutoff_multi_args);
 #endif
 
 BENCHMARK_MAIN();
