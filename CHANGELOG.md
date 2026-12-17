@@ -1,6 +1,6 @@
 ## Changelog
 
-## [4.0.0] -
+## [4.0.0] - 2026-12-17
 ### Removed
 - remove `editops_apply_str`, `editops_apply_vec`, `opcodes_apply_str` and `opcodes_apply_vec`. Use `Editops::apply` / `Opcodes::apply` instead, e.g. `ops.apply<std::string>(s1, s2)` instead of `editops_apply_str<char>(ops, s1, s2)`
 
