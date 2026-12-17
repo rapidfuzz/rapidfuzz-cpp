@@ -421,4 +421,58 @@ BENCHMARK_TEMPLATE(BM_ShortCutoff_Multi, Char, true, 32)->Apply(short_cutoff_mul
 BENCHMARK_TEMPLATE(BM_ShortCutoff_Multi, Char, true, 64)->Apply(short_cutoff_multi_args);
 #endif
 
+/* long strings that are all copies of one base string with 0-3 substitutions (all of equal length), so every
+ * pair needs the full computation when the cutoff is >= its distance */
+template <typename Charset>
+static void BM_Similar_Scalar(benchmark::State& state)
+{
+    ShortCutoffData<Charset> data(static_cast<size_t>(state.range(0)), true);
+    size_t cutoff = static_cast<size_t>(state.range(1));
+    std::vector<rapidfuzz::CachedLevenshtein<typename Charset::char_type>> scorers;
+    for (const auto& str : data.seq1)
+        scorers.emplace_back(str);
+
+    size_t num = 0;
+    for (auto _ : state) {
+        for (const auto& s2 : data.seq2)
+            for (const auto& scorer : scorers)
+                benchmark::DoNotOptimize(scorer.distance(s2, cutoff));
+        num += data.seq1.size() * data.seq2.size();
+    }
+    set_counters(state, num);
+}
+
+#ifdef RAPIDFUZZ_SIMD
+template <typename Charset>
+static void BM_Similar_Multi(benchmark::State& state)
+{
+    ShortCutoffData<Charset> data(static_cast<size_t>(state.range(0)), true);
+    size_t cutoff = static_cast<size_t>(state.range(1));
+    rapidfuzz::experimental::MultiLevenshteinLong scorer(data.seq1.size(), data.seq1[0].size());
+    for (const auto& str : data.seq1)
+        scorer.insert(str);
+    std::vector<size_t> results(scorer.result_count());
+
+    size_t num = 0;
+    for (auto _ : state) {
+        for (const auto& s2 : data.seq2) {
+            scorer.distance(results.data(), results.size(), s2, cutoff);
+            benchmark::DoNotOptimize(results.data());
+        }
+        num += data.seq1.size() * data.seq2.size();
+    }
+    set_counters(state, num);
+}
+#endif
+
+static const auto similar_args = [](auto* b) {
+    for (int64_t len : {100, 500, 2000})
+        for (int64_t cutoff : {0, 1, 2, 3})
+            b->Args({len, cutoff});
+};
+BENCHMARK_TEMPLATE(BM_Similar_Scalar, Char)->Apply(similar_args);
+#ifdef RAPIDFUZZ_SIMD
+BENCHMARK_TEMPLATE(BM_Similar_Multi, Char)->Apply(similar_args);
+#endif
+
 BENCHMARK_MAIN();
