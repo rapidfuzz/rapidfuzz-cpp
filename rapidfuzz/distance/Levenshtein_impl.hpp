@@ -799,7 +799,7 @@ void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM
                 }
                 if (dist <= max) {
                     any_alive = true;
-                    skip = std::max<ptrdiff_t>(skip, static_cast<ptrdiff_t>(std::min<size_t>(static_cast<size_t>(max - dist), len2)) + 1);
+                    skip = std::max<ptrdiff_t>(skip, static_cast<ptrdiff_t>(std::min<uint64_t>(max - dist, len2)) + 1);
                     break;
                 }
             }
