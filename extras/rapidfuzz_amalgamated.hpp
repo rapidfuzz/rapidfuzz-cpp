@@ -10841,7 +10841,7 @@ void levenshtein_simd_small_band(size_t* dists, const BlockPatternMatchVector& P
             switch_col_[j] = lens1[j] - max;
             break_score_[j] = 2 * max + n - lens1[j];
             failed_[j] = 0;
-            min_switch_col = std::min<size_t>(min_switch_col, switch_col_[j]);
+            min_switch_col = std::min<size_t>(min_switch_col, lens1[j] - max);
         }
         else {
             switch_col_[j] = 0;
@@ -13123,7 +13123,7 @@ void osa_simd_small_band(size_t* dists, const BlockPatternMatchVector& PM, size_
             switch_col_[j] = lens1[j] - max;
             break_score_[j] = 2 * max + n - lens1[j];
             failed_[j] = 0;
-            min_switch_col = std::min<size_t>(min_switch_col, switch_col_[j]);
+            min_switch_col = std::min<size_t>(min_switch_col, lens1[j] - max);
         }
         else {
             switch_col_[j] = 0;
