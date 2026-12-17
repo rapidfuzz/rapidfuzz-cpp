@@ -249,6 +249,138 @@ void osa_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPattern
 }
 
 /**
+ * @brief OSA small band algorithm (see osa_hyrroe2003_small_band) for a group of
+ * native_simd<uint64_t>::size strings. The band (2 * max + 1 <= 63 diagonals) fits into a single word per
+ * string and the window of the band moves along s2 identically for all lanes. Only the tracking of the
+ * score in the last row depends on the length of the string of a lane.
+ *
+ * Requires max <= 31 and len1 > max for all active lanes.
+ */
+template <typename InputIt2>
+void osa_simd_small_band(size_t* dists, const BlockPatternMatchVector& PM, size_t word_offset,
+                                 size_t words, const size_t* lens1, const bool* active,
+                                 const Range<InputIt2>& s2, size_t max)
+{
+#    ifdef RAPIDFUZZ_AVX2
+    using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
+#    else
+    using namespace simd_sse2;
+#    endif
+    static constexpr size_t lanes = native_simd<uint64_t>::size;
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
+    const size_t n = s2.size();
+
+    /* the lanes use the diagonal to track the score until column len1 - max and the last row afterwards */
+    std::array<uint64_t, lanes> switch_col_, break_score_, curr_dist_;
+    for (size_t j = 0; j < lanes; ++j) {
+        if (active[j]) {
+            switch_col_[j] = lens1[j] - max;
+            break_score_[j] = 2 * max + n - lens1[j];
+            curr_dist_[j] = max;
+        }
+        else {
+            /* fails in the first column */
+            switch_col_[j] = 0;
+            break_score_[j] = 0;
+            curr_dist_[j] = UINT64_C(1) << 32;
+        }
+    }
+
+    const native_simd<uint64_t> switch_col(switch_col_.data());
+    const native_simd<uint64_t> break_score(break_score_.data());
+    native_simd<uint64_t> curr_dist(curr_dist_.data());
+    native_simd<uint64_t> failed(static_cast<uint64_t>(0));
+    native_simd<uint64_t> horizontal_mask(static_cast<uint64_t>(0));
+    const native_simd<uint64_t> zero(static_cast<uint64_t>(0));
+    const native_simd<uint64_t> horizontal_start(UINT64_C(1) << 62);
+
+    native_simd<uint64_t> VP(~UINT64_C(0) << (64 - max - 1));
+    native_simd<uint64_t> VN(zero);
+    /* D0 and PM of the previous row (in the frame of the previous row) */
+    native_simd<uint64_t> D0_old(zero);
+    native_simd<uint64_t> PM_old(zero);
+
+    ptrdiff_t start_pos = static_cast<ptrdiff_t>(max) + 1 - 64;
+    size_t i = 0;
+    for (auto iter_s2 = s2.begin(); i < n; ++i, ++iter_s2, ++start_pos) {
+        /* Step 1: Computing D0 */
+        native_simd<uint64_t> X(zero);
+        if (start_pos < 0) {
+            const uint64_t* PM_block = PM.get_row(word_offset, *iter_s2);
+            X = native_simd<uint64_t>(PM_block) << static_cast<int>(-start_pos);
+        }
+        else {
+            size_t word = static_cast<size_t>(start_pos) / 64;
+            int word_pos = static_cast<int>(static_cast<size_t>(start_pos) % 64);
+
+            if (word < words) {
+                const uint64_t* PM_row = nullptr;
+                RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) PM_row = PM.get_row(word_offset, *iter_s2);
+
+                const uint64_t* PM_block = extended_ascii_only
+                                               ? PM_row + word * lanes
+                                               : PM.get_row(word_offset + word * lanes, *iter_s2);
+                X = native_simd<uint64_t>(PM_block) >> word_pos;
+
+                if (word + 1 < words && word_pos != 0) {
+                    const uint64_t* PM_block2 = extended_ascii_only
+                                                    ? PM_row + (word + 1) * lanes
+                                                    : PM.get_row(word_offset + (word + 1) * lanes, *iter_s2);
+                    X |= native_simd<uint64_t>(PM_block2) << (64 - word_pos);
+                }
+            }
+        }
+        /* transposition: the previous row is shifted by one bit relative to the current one */
+        native_simd<uint64_t> TR = andnot(X << 1, D0_old) & (PM_old >> 1);
+
+        native_simd<uint64_t> D0 = (((X & VP) + VP) ^ VP) | X | VN | TR;
+
+        /* Step 2: Computing HP and HN */
+        native_simd<uint64_t> HP = VN | ~(D0 | VP);
+        native_simd<uint64_t> HN = D0 & VP;
+
+        /* Step 3: Computing the value D[m,j] */
+        const native_simd<uint64_t> col(static_cast<uint64_t>(i));
+        horizontal_mask |= (switch_col == col) & horizontal_start;
+        native_simd<uint64_t> on_diagonal = switch_col > col;
+
+        curr_dist += ((~D0) >> 63) & on_diagonal;
+        curr_dist -= ~((HP & horizontal_mask) == zero);
+        curr_dist += ~((HN & horizontal_mask) == zero);
+        horizontal_mask = horizontal_mask >> 1;
+
+        failed |= curr_dist > break_score;
+
+        /* Step 4: Computing Vp and VN */
+        VP = HN | ~((D0 >> 1) | HP);
+        VN = (D0 >> 1) & HP;
+        D0_old = D0;
+        PM_old = X;
+
+        if ((i & 7) == 7) {
+            alignas(32) std::array<uint64_t, lanes> failed_;
+            failed.storeu(failed_.data());
+            bool all_failed = true;
+            for (size_t j = 0; j < lanes; ++j)
+                all_failed &= failed_[j] != 0;
+            if (all_failed) break;
+        }
+    }
+
+    std::array<uint64_t, lanes> failed_, dist_;
+    failed.storeu(failed_.data());
+    curr_dist.storeu(dist_.data());
+    for (size_t j = 0; j < lanes; ++j) {
+        if (!active[j]) continue;
+        dists[j] = (!failed_[j] && dist_[j] <= max) ? static_cast<size_t>(dist_[j]) : max + 1;
+    }
+}
+
+/**
  * @brief blockwise OSA distance of a group of native_simd<uint64_t>::size strings (one per lane) against
  * s2. See MultiLongPatternStorage for the layout of the bitvectors.
  *
@@ -310,6 +442,18 @@ void osa_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t
     }
 
     if (!any_active) return;
+
+    /* small band optimization: the band fits into a single word */
+    if (max <= 31) {
+        bool small_band = true;
+        for (size_t j = 0; j < lanes; ++j)
+            if (active[j] && lens1[j] <= max) small_band = false;
+
+        if (small_band) {
+            osa_simd_small_band(dists, PM, word_offset, words, lens1, active, s2, max);
+            return;
+        }
+    }
 
     std::vector<uint64_t> VP(words * lanes, ~UINT64_C(0));
     std::vector<uint64_t> VN(words * lanes, 0);

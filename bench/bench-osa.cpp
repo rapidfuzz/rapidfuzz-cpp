@@ -184,6 +184,13 @@ static const auto osa_multi_long_args = [](auto* b) {
     }
 };
 
+/* small score cutoffs: 0-3, 4-31, 32-64 and larger */
+static const auto osa_multi_long_cutoff_args = [](auto* b) {
+    for (int64_t len : {200, 1000, 5000})
+        for (int64_t cutoff : {2, 3, 8, 31, 32, 50, 64, 100, 200})
+            b->Args({len, cutoff});
+};
+
 BENCHMARK_TEMPLATE(BM_OSA_Long_Scalar, Char)->Apply(osa_multi_long_args);
 #ifdef RAPIDFUZZ_SIMD
 BENCHMARK_TEMPLATE(BM_OSA_Long_Multi, Char)->Apply(osa_multi_long_args);
@@ -191,6 +198,11 @@ BENCHMARK_TEMPLATE(BM_OSA_Long_Multi, Char)->Apply(osa_multi_long_args);
 BENCHMARK_TEMPLATE(BM_OSA_Long_Scalar, U16Wide)->Apply(osa_multi_long_args);
 #ifdef RAPIDFUZZ_SIMD
 BENCHMARK_TEMPLATE(BM_OSA_Long_Multi, U16Wide)->Apply(osa_multi_long_args);
+#endif
+
+BENCHMARK_TEMPLATE(BM_OSA_Long_Scalar, Char)->Apply(osa_multi_long_cutoff_args);
+#ifdef RAPIDFUZZ_SIMD
+BENCHMARK_TEMPLATE(BM_OSA_Long_Multi, Char)->Apply(osa_multi_long_cutoff_args);
 #endif
 
 BENCHMARK_MAIN();
