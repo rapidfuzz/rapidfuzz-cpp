@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-17 23:39:52.526774
+//  Generated: 2026-12-18 14:01:45.303135
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -9348,7 +9348,7 @@ static inline auto jaro_similarity_prepare_bound_long_s2(const VecType* s1_lengt
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
 static inline void
 jaro_similarity_simd_long_s2(MutableRange<double> scores, const detail::BlockPatternMatchVector& block,
-                             VecType* s1_lengths, Range<InputIt> s2, double score_cutoff) noexcept
+                             const VecType* s1_lengths, Range<InputIt> s2, double score_cutoff) noexcept
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
@@ -9487,7 +9487,7 @@ jaro_similarity_simd_long_s2(MutableRange<double> scores, const detail::BlockPat
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
 static inline void
 jaro_similarity_simd_short_s2(MutableRange<double> scores, const detail::BlockPatternMatchVector& block,
-                              VecType* s1_lengths, Range<InputIt> s2, double score_cutoff) noexcept
+                              const VecType* s1_lengths, Range<InputIt> s2, double score_cutoff) noexcept
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
@@ -9586,9 +9586,9 @@ jaro_similarity_simd_short_s2(MutableRange<double> scores, const detail::BlockPa
 
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
 static inline void jaro_similarity_simd(MutableRange<double> scores,
-                                        const detail::BlockPatternMatchVector& block, VecType* s1_lengths,
-                                        size_t s1_lengths_size, const Range<InputIt>& s2,
-                                        double score_cutoff) noexcept
+                                        const detail::BlockPatternMatchVector& block,
+                                        const VecType* s1_lengths, size_t s1_lengths_size,
+                                        const Range<InputIt>& s2, double score_cutoff) noexcept
 {
     if (score_cutoff > 1.0) {
         for (size_t i = 0; i < s1_lengths_size; i++)
@@ -9777,32 +9777,9 @@ private:
                                   typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
         type;
 
-    constexpr static size_t get_vec_alignment()
-    {
-#    ifdef RAPIDFUZZ_AVX2
-        return detail::simd_avx2::native_simd<VecType>::alignment;
-#    elif defined(RAPIDFUZZ_NEON)
-        return detail::simd_neon::native_simd<VecType>::alignment;
-#    else
-        return detail::simd_sse2::native_simd<VecType>::alignment;
-#    endif
-    }
-
 public:
-    explicit MultiJaro(size_t count) : storage(count)
-    {
-        /* align for avx2 so we can directly load into avx2 registers */
-        str_lens_size = result_count();
-
-        str_lens = static_cast<VecType*>(
-            detail::rf_aligned_alloc(get_vec_alignment(), sizeof(VecType) * str_lens_size));
-        std::fill(str_lens, str_lens + str_lens_size, VecType(0));
-    }
-
-    ~MultiJaro()
-    {
-        detail::rf_aligned_free(str_lens);
-    }
+    explicit MultiJaro(size_t count) : storage(count), str_lens(storage.result_count(), VecType(0))
+    {}
 
     /**
      * @brief get minimum size required for result vectors passed into
@@ -9841,7 +9818,8 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::MutableRange<double>(scores, score_count);
-        detail::jaro_similarity_simd<VecType>(scores_, storage.PM, str_lens, str_lens_size, s2, score_cutoff);
+        detail::jaro_similarity_simd<VecType>(scores_, storage.PM, str_lens.data(), str_lens.size(), s2,
+                                              score_cutoff);
     }
 
     static double length_best_score(size_t len1, size_t len2)
@@ -9868,8 +9846,7 @@ private:
     }
 
     detail::MultiShortPatternStorage<MaxLen> storage;
-    VecType* str_lens;
-    size_t str_lens_size;
+    std::vector<VecType> str_lens;
 };
 
 } /* namespace experimental */
@@ -10730,7 +10707,7 @@ auto levenshtein_hyrroe2003(const PM_Vec& PM, size_t len1, const Range<InputIt2>
 #ifdef RAPIDFUZZ_SIMD
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
 void levenshtein_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPatternMatchVector& block,
-                                 const std::vector<size_t>& s1_lengths, const Range<InputIt>& s2,
+                                 const VecType* s1_lengths, const VecType* s1_masks, const Range<InputIt>& s2,
                                  size_t score_cutoff) noexcept
 {
 #    ifdef RAPIDFUZZ_AVX2
@@ -10754,19 +10731,9 @@ void levenshtein_hyrroe2003_simd(MutableRange<size_t> scores, const detail::Bloc
         native_simd<VecType> VP(static_cast<VecType>(-1));
         native_simd<VecType> VN(VecType(0));
 
-        alignas(alignment) std::array<VecType, vec_width> currDist_;
-        unroll<size_t, vec_width>(
-            [&](size_t i) { currDist_[i] = static_cast<VecType>(s1_lengths[result_index + i]); });
-        native_simd<VecType> currDist(currDist_.data());
+        native_simd<VecType> currDist(s1_lengths + result_index);
         /* mask used when computing D[m,j] in the paper 10^(m-1) */
-        alignas(alignment) std::array<VecType, vec_width> mask_;
-        unroll<size_t, vec_width>([&](size_t i) {
-            if (s1_lengths[result_index + i] == 0)
-                mask_[i] = 0;
-            else
-                mask_[i] = static_cast<VecType>(UINT64_C(1) << (s1_lengths[result_index + i] - 1));
-        });
-        native_simd<VecType> mask(mask_.data());
+        native_simd<VecType> mask(s1_masks + result_index);
 
         for (const auto& ch : s2) {
             /* Step 1: Computing D0 */
@@ -11132,8 +11099,7 @@ void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM
                 if (dist <= max) {
                     any_alive = true;
                     skip = std::max<ptrdiff_t>(
-                        skip,
-                        static_cast<ptrdiff_t>(std::min<uint64_t>(max - dist, len2)) + 1);
+                        skip, static_cast<ptrdiff_t>(std::min<uint64_t>(max - dist, len2)) + 1);
                     break;
                 }
             }
@@ -12550,11 +12516,18 @@ private:
                                      std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiLevenshteinShort<MaxLen>, size_t>;
 
+    using VecType = typename std::conditional<
+        MaxLen == 8, uint8_t,
+        typename std::conditional<MaxLen == 16, uint16_t,
+                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
+        type;
+
 public:
     explicit MultiLevenshteinShort(size_t count, LevenshteinWeightTable aWeights = {1, 1, 1})
         : storage(count), weights(aWeights)
     {
         str_lens.resize(result_count());
+        str_masks.resize(result_count());
         bool uniform =
             weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
         bool no_replace = weights.replace_cost >= weights.insert_cost + weights.delete_cost;
@@ -12585,7 +12558,10 @@ public:
     void insert(InputIt1 first1, InputIt1 last1)
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
-        str_lens[storage.insert(first1, last1)] = len;
+        size_t idx = storage.insert(first1, last1);
+        str_lens[idx] = static_cast<VecType>(len);
+        /* mask used when computing D[m,j] in the paper 10^(m-1). Empty strings are not handled by it */
+        str_masks[idx] = len ? static_cast<VecType>(UINT64_C(1) << (len - 1)) : static_cast<VecType>(0);
         this->track_len(len);
     }
 
@@ -12625,16 +12601,17 @@ private:
 
         size_t new_score_cutoff = detail::ceil_div(score_cutoff, weights.insert_cost);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens, s2, new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens.data(),
+                                                         str_masks.data(), s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens, s2,
-                                                          new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens.data(),
+                                                          str_masks.data(), s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens, s2,
-                                                          new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens.data(),
+                                                          str_masks.data(), s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens, s2,
-                                                          new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens.data(),
+                                                          str_masks.data(), s2, new_score_cutoff);
 
         if (weights.insert_cost != 1) {
             for (size_t i = 0; i < score_count; ++i) {
@@ -12666,7 +12643,8 @@ private:
     }
 
     detail::MultiShortPatternStorage<MaxLen> storage;
-    std::vector<size_t> str_lens;
+    std::vector<VecType> str_lens;
+    std::vector<VecType> str_masks;
     LevenshteinWeightTable weights;
 };
 
@@ -13008,7 +12986,7 @@ auto osa_hyrroe2003(const PM_Vec& PM, size_t len1, const Range<InputIt2>& s2,
 #ifdef RAPIDFUZZ_SIMD
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
 void osa_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPatternMatchVector& block,
-                         const std::vector<size_t>& s1_lengths, const Range<InputIt>& s2,
+                         const VecType* s1_lengths, const VecType* s1_masks, const Range<InputIt>& s2,
                          size_t score_cutoff) noexcept
 {
 #    ifdef RAPIDFUZZ_AVX2
@@ -13034,19 +13012,9 @@ void osa_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPattern
         native_simd<VecType> D0(VecType(0));
         native_simd<VecType> PM_j_old(VecType(0));
 
-        alignas(alignment) std::array<VecType, vec_width> currDist_;
-        unroll<size_t, vec_width>(
-            [&](size_t i) { currDist_[i] = static_cast<VecType>(s1_lengths[result_index + i]); });
-        native_simd<VecType> currDist(currDist_.data());
+        native_simd<VecType> currDist(s1_lengths + result_index);
         /* mask used when computing D[m,j] in the paper 10^(m-1) */
-        alignas(alignment) std::array<VecType, vec_width> mask_;
-        unroll<size_t, vec_width>([&](size_t i) {
-            if (s1_lengths[result_index + i] == 0)
-                mask_[i] = 0;
-            else
-                mask_[i] = static_cast<VecType>(UINT64_C(1) << (s1_lengths[result_index + i] - 1));
-        });
-        native_simd<VecType> mask(mask_.data());
+        native_simd<VecType> mask(s1_masks + result_index);
 
         for (const auto& ch : s2) {
             /* Step 1: Computing D0 */
@@ -14309,10 +14277,17 @@ private:
     friend detail::MultiDistanceBase<MultiOSA<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiOSA<MaxLen>, size_t>;
 
+    using VecType = typename std::conditional<
+        MaxLen == 8, uint8_t,
+        typename std::conditional<MaxLen == 16, uint16_t,
+                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
+        type;
+
 public:
     explicit MultiOSA(size_t count) : storage(count)
     {
         str_lens.resize(result_count());
+        str_masks.resize(result_count());
     }
 
     /**
@@ -14339,7 +14314,10 @@ public:
     void insert(InputIt1 first1, InputIt1 last1)
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
-        str_lens[storage.insert(first1, last1)] = len;
+        size_t idx = storage.insert(first1, last1);
+        str_lens[idx] = static_cast<VecType>(len);
+        /* mask used when computing D[m,j] in the paper 10^(m-1). Empty strings are not handled by it */
+        str_masks[idx] = len ? static_cast<VecType>(UINT64_C(1) << (len - 1)) : static_cast<VecType>(0);
         this->track_len(len);
     }
 
@@ -14353,13 +14331,17 @@ private:
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::osa_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                 score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::osa_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                  score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::osa_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                  score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::osa_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                  score_cutoff);
     }
 
     static size_t length_best_score(size_t len1, size_t len2)
@@ -14384,7 +14366,8 @@ private:
     }
 
     detail::MultiShortPatternStorage<MaxLen> storage;
-    std::vector<size_t> str_lens;
+    std::vector<VecType> str_lens;
+    std::vector<VecType> str_masks;
 };
 
 struct MultiOSALong

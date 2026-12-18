@@ -171,10 +171,17 @@ private:
     friend detail::MultiDistanceBase<MultiOSA<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiOSA<MaxLen>, size_t>;
 
+    using VecType = typename std::conditional<
+        MaxLen == 8, uint8_t,
+        typename std::conditional<MaxLen == 16, uint16_t,
+                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
+        type;
+
 public:
     explicit MultiOSA(size_t count) : storage(count)
     {
         str_lens.resize(result_count());
+        str_masks.resize(result_count());
     }
 
     /**
@@ -201,7 +208,10 @@ public:
     void insert(InputIt1 first1, InputIt1 last1)
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
-        str_lens[storage.insert(first1, last1)] = len;
+        size_t idx = storage.insert(first1, last1);
+        str_lens[idx] = static_cast<VecType>(len);
+        /* mask used when computing D[m,j] in the paper 10^(m-1). Empty strings are not handled by it */
+        str_masks[idx] = len ? static_cast<VecType>(UINT64_C(1) << (len - 1)) : static_cast<VecType>(0);
         this->track_len(len);
     }
 
@@ -215,13 +225,17 @@ private:
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::osa_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                 score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::osa_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                  score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::osa_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                  score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::osa_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens, s2, score_cutoff);
+            detail::osa_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                  score_cutoff);
     }
 
     static size_t length_best_score(size_t len1, size_t len2)
@@ -246,7 +260,8 @@ private:
     }
 
     detail::MultiShortPatternStorage<MaxLen> storage;
-    std::vector<size_t> str_lens;
+    std::vector<VecType> str_lens;
+    std::vector<VecType> str_masks;
 };
 
 struct MultiOSALong

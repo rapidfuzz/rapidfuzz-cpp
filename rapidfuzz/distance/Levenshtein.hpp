@@ -208,11 +208,18 @@ private:
                                      std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiLevenshteinShort<MaxLen>, size_t>;
 
+    using VecType = typename std::conditional<
+        MaxLen == 8, uint8_t,
+        typename std::conditional<MaxLen == 16, uint16_t,
+                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
+        type;
+
 public:
     explicit MultiLevenshteinShort(size_t count, LevenshteinWeightTable aWeights = {1, 1, 1})
         : storage(count), weights(aWeights)
     {
         str_lens.resize(result_count());
+        str_masks.resize(result_count());
         bool uniform =
             weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
         bool no_replace = weights.replace_cost >= weights.insert_cost + weights.delete_cost;
@@ -243,7 +250,10 @@ public:
     void insert(InputIt1 first1, InputIt1 last1)
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
-        str_lens[storage.insert(first1, last1)] = len;
+        size_t idx = storage.insert(first1, last1);
+        str_lens[idx] = static_cast<VecType>(len);
+        /* mask used when computing D[m,j] in the paper 10^(m-1). Empty strings are not handled by it */
+        str_masks[idx] = len ? static_cast<VecType>(UINT64_C(1) << (len - 1)) : static_cast<VecType>(0);
         this->track_len(len);
     }
 
@@ -283,16 +293,17 @@ private:
 
         size_t new_score_cutoff = detail::ceil_div(score_cutoff, weights.insert_cost);
         RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens, s2, new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens.data(),
+                                                         str_masks.data(), s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens, s2,
-                                                          new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens.data(),
+                                                          str_masks.data(), s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens, s2,
-                                                          new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens.data(),
+                                                          str_masks.data(), s2, new_score_cutoff);
         else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens, s2,
-                                                          new_score_cutoff);
+            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens.data(),
+                                                          str_masks.data(), s2, new_score_cutoff);
 
         if (weights.insert_cost != 1) {
             for (size_t i = 0; i < score_count; ++i) {
@@ -324,7 +335,8 @@ private:
     }
 
     detail::MultiShortPatternStorage<MaxLen> storage;
-    std::vector<size_t> str_lens;
+    std::vector<VecType> str_lens;
+    std::vector<VecType> str_masks;
     LevenshteinWeightTable weights;
 };
 

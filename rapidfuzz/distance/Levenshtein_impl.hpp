@@ -398,7 +398,7 @@ auto levenshtein_hyrroe2003(const PM_Vec& PM, size_t len1, const Range<InputIt2>
 #ifdef RAPIDFUZZ_SIMD
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
 void levenshtein_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPatternMatchVector& block,
-                                 const std::vector<size_t>& s1_lengths, const Range<InputIt>& s2,
+                                 const VecType* s1_lengths, const VecType* s1_masks, const Range<InputIt>& s2,
                                  size_t score_cutoff) noexcept
 {
 #    ifdef RAPIDFUZZ_AVX2
@@ -422,19 +422,9 @@ void levenshtein_hyrroe2003_simd(MutableRange<size_t> scores, const detail::Bloc
         native_simd<VecType> VP(static_cast<VecType>(-1));
         native_simd<VecType> VN(VecType(0));
 
-        alignas(alignment) std::array<VecType, vec_width> currDist_;
-        unroll<size_t, vec_width>(
-            [&](size_t i) { currDist_[i] = static_cast<VecType>(s1_lengths[result_index + i]); });
-        native_simd<VecType> currDist(currDist_.data());
+        native_simd<VecType> currDist(s1_lengths + result_index);
         /* mask used when computing D[m,j] in the paper 10^(m-1) */
-        alignas(alignment) std::array<VecType, vec_width> mask_;
-        unroll<size_t, vec_width>([&](size_t i) {
-            if (s1_lengths[result_index + i] == 0)
-                mask_[i] = 0;
-            else
-                mask_[i] = static_cast<VecType>(UINT64_C(1) << (s1_lengths[result_index + i] - 1));
-        });
-        native_simd<VecType> mask(mask_.data());
+        native_simd<VecType> mask(s1_masks + result_index);
 
         for (const auto& ch : s2) {
             /* Step 1: Computing D0 */

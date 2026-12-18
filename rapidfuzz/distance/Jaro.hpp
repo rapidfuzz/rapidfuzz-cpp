@@ -150,32 +150,9 @@ private:
                                   typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
         type;
 
-    constexpr static size_t get_vec_alignment()
-    {
-#    ifdef RAPIDFUZZ_AVX2
-        return detail::simd_avx2::native_simd<VecType>::alignment;
-#    elif defined(RAPIDFUZZ_NEON)
-        return detail::simd_neon::native_simd<VecType>::alignment;
-#    else
-        return detail::simd_sse2::native_simd<VecType>::alignment;
-#    endif
-    }
-
 public:
-    explicit MultiJaro(size_t count) : storage(count)
-    {
-        /* align for avx2 so we can directly load into avx2 registers */
-        str_lens_size = result_count();
-
-        str_lens = static_cast<VecType*>(
-            detail::rf_aligned_alloc(get_vec_alignment(), sizeof(VecType) * str_lens_size));
-        std::fill(str_lens, str_lens + str_lens_size, VecType(0));
-    }
-
-    ~MultiJaro()
-    {
-        detail::rf_aligned_free(str_lens);
-    }
+    explicit MultiJaro(size_t count) : storage(count), str_lens(storage.result_count(), VecType(0))
+    {}
 
     /**
      * @brief get minimum size required for result vectors passed into
@@ -214,7 +191,8 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::MutableRange<double>(scores, score_count);
-        detail::jaro_similarity_simd<VecType>(scores_, storage.PM, str_lens, str_lens_size, s2, score_cutoff);
+        detail::jaro_similarity_simd<VecType>(scores_, storage.PM, str_lens.data(), str_lens.size(), s2,
+                                              score_cutoff);
     }
 
     static double length_best_score(size_t len1, size_t len2)
@@ -241,8 +219,7 @@ private:
     }
 
     detail::MultiShortPatternStorage<MaxLen> storage;
-    VecType* str_lens;
-    size_t str_lens_size;
+    std::vector<VecType> str_lens;
 };
 
 } /* namespace experimental */
