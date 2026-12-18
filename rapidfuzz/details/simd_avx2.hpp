@@ -67,6 +67,18 @@ public:
         _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
     }
 
+    /* minimum of all lanes */
+    uint64_t hmin() const noexcept
+    {
+        /* there is no 64 bit minimum before AVX512 */
+        uint64_t arr[4];
+        storeu(arr);
+        uint64_t res = arr[0];
+        for (int i = 1; i < 4; ++i)
+            res = arr[i] < res ? arr[i] : res;
+        return res;
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return _mm256_add_epi64(xmm, b);
@@ -158,6 +170,15 @@ public:
     void storeu(uint32_t* p) const noexcept
     {
         _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* minimum of all lanes */
+    uint32_t hmin() const noexcept
+    {
+        __m128i x = _mm_min_epu32(_mm256_castsi256_si128(xmm), _mm256_extracti128_si256(xmm, 1));
+        x = _mm_min_epu32(x, _mm_srli_si128(x, 8));
+        x = _mm_min_epu32(x, _mm_srli_si128(x, 4));
+        return static_cast<uint32_t>(_mm_cvtsi128_si32(x));
     }
 
     native_simd max(const native_simd& b) const noexcept
@@ -266,6 +287,13 @@ public:
         _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
     }
 
+    /* minimum of all lanes */
+    uint16_t hmin() const noexcept
+    {
+        __m128i x = _mm_min_epu16(_mm256_castsi256_si128(xmm), _mm256_extracti128_si256(xmm, 1));
+        return static_cast<uint16_t>(_mm_cvtsi128_si32(_mm_minpos_epu16(x)) & 0xFFFF);
+    }
+
     native_simd max(const native_simd& b) const noexcept
     {
         return _mm256_max_epu16(xmm, b);
@@ -367,6 +395,17 @@ public:
     void storeu(uint8_t* p) const noexcept
     {
         _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* minimum of all lanes */
+    uint8_t hmin() const noexcept
+    {
+        __m128i x = _mm_min_epu8(_mm256_castsi256_si128(xmm), _mm256_extracti128_si256(xmm, 1));
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 8));
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 4));
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 2));
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 1));
+        return static_cast<uint8_t>(_mm_cvtsi128_si32(x) & 0xFF);
     }
 
     native_simd operator+(const native_simd b) const noexcept

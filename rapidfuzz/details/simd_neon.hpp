@@ -69,6 +69,15 @@ public:
         vst1q_u64(p, vreinterpretq_u64_u8(vec));
     }
 
+    /* minimum of all lanes */
+    uint64_t hmin() const noexcept
+    {
+        const uint64x2_t v = vreinterpretq_u64_u8(vec);
+        const uint64_t lo = vgetq_lane_u64(v, 0);
+        const uint64_t hi = vgetq_lane_u64(v, 1);
+        return hi < lo ? hi : lo;
+    }
+
     native_simd operator+(const native_simd b) const noexcept
     {
         return vreinterpretq_u8_u64(vaddq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
@@ -156,6 +165,12 @@ public:
     void storeu(uint32_t* p) const noexcept
     {
         vst1q_u32(p, vreinterpretq_u32_u8(vec));
+    }
+
+    /* minimum of all lanes */
+    uint32_t hmin() const noexcept
+    {
+        return vminvq_u32(vreinterpretq_u32_u8(vec));
     }
 
     native_simd max(const native_simd& b) const noexcept
@@ -259,6 +274,12 @@ public:
         vst1q_u16(p, vreinterpretq_u16_u8(vec));
     }
 
+    /* minimum of all lanes */
+    uint16_t hmin() const noexcept
+    {
+        return vminvq_u16(vreinterpretq_u16_u8(vec));
+    }
+
     native_simd max(const native_simd& b) const noexcept
     {
         return vreinterpretq_u8_u16(vmaxq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
@@ -358,6 +379,12 @@ public:
     void storeu(uint8_t* p) const noexcept
     {
         vst1q_u8(p, vec);
+    }
+
+    /* minimum of all lanes */
+    uint8_t hmin() const noexcept
+    {
+        return vminvq_u8(vec);
     }
 
     native_simd operator+(const native_simd b) const noexcept
