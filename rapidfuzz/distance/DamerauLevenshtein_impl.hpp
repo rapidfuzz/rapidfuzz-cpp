@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright © 2022-present Max Bachmann */
 
+#pragma once
 #include "rapidfuzz/details/GrowingHashmap.hpp"
 #include "rapidfuzz/details/Matrix.hpp"
 #include "rapidfuzz/details/Range.hpp"
 #include "rapidfuzz/details/common.hpp"
 #include "rapidfuzz/details/distance.hpp"
+#include "rapidfuzz/distance/OSA_impl.hpp"
 #include <cassert>
 #include <cstddef>
 #include <limits>
@@ -155,6 +157,19 @@ size_t damerau_levenshtein_distance(Range<InputIt1> s1, Range<InputIt2> s2, size
 
     /* common affix does not effect Levenshtein distance */
     remove_common_affix(s1, s2);
+
+    if (s1.empty() || s2.empty()) {
+        size_t dist = std::max(s1.size(), s2.size());
+        return (dist <= max) ? dist : max + 1;
+    }
+
+    if (max == 0) return 1;
+
+    /* DL <= OSA always, DL == OSA when OSA <= 2, and DL <= 1 iff OSA <= 1 */
+    size_t osa_dist = OSA::distance(s1.begin(), s1.end(), s2.begin(), s2.end(), max, max);
+    if (osa_dist <= 2 && osa_dist <= max) return osa_dist;
+    if (max == 1) return max + 1;
+    max = std::min(max, osa_dist);
 
     size_t maxVal = std::max(s1.size(), s2.size()) + 1;
     if (std::numeric_limits<int16_t>::max() > maxVal)
