@@ -284,6 +284,88 @@ TEST_CASE("DamerauLevenshtein banded transpositions")
     }
 }
 
+TEST_CASE("DamerauLevenshtein OSA bound")
+{
+    SECTION("OSA <= 2 early exit (short and long)")
+    {
+        std::string long_base(80, 'x');
+        for (size_t i = 0; i < long_base.size(); ++i)
+            long_base[i] = static_cast<char>('a' + (i % 7));
+
+        std::string long_one_swap = long_base;
+        std::swap(long_one_swap[10], long_one_swap[11]);
+
+        std::string long_two_edits = long_base;
+        std::swap(long_two_edits[5], long_two_edits[6]);
+        long_two_edits[70] = 'z';
+
+        struct Case {
+            std::string s1;
+            std::string s2;
+            size_t expected;
+        };
+        std::vector<Case> cases = {
+            {"", "", 0},
+            {"abcdef", "abcdef", 0},
+            {long_base, long_base, 0},
+            {"abcdef", "abdcef", 1},
+            {"abcdef", "abcde", 1},
+            {"abcdef", "abxdef", 1},
+            {"abcdef", "abdcfe", 2},
+            {"abcdef", "axcdyf", 2},
+            {long_base, long_one_swap, 1},
+            {long_base, long_two_edits, 2},
+        };
+
+        for (const auto& tc : cases) {
+            REQUIRE(rapidfuzz::osa_distance(tc.s1, tc.s2) == tc.expected);
+            for (size_t cutoff : {size_t(0), size_t(1), size_t(2), size_t(3)}) {
+                size_t expected = tc.expected <= cutoff ? tc.expected : cutoff + 1;
+                REQUIRE(damerau_levenshtein_distance(tc.s1, tc.s2, cutoff) == expected);
+            }
+            REQUIRE(damerau_levenshtein_distance(tc.s1, tc.s2) == tc.expected);
+        }
+    }
+
+    SECTION("transposition cases where DL < OSA and score_cutoff around OSA")
+    {
+        std::string long_mid(70, 'z');
+        struct Case {
+            std::string s1;
+            std::string s2;
+            size_t expected_dl;
+            size_t expected_osa;
+        };
+        std::vector<Case> cases = {
+            {"CA", "ABC", 2, 3},
+            {"ABC", "CA", 2, 3},
+            {"ca" + long_mid + "ca", "abc" + long_mid + "abc", 4, 6},
+            {"ca" + long_mid + "xy", "abc" + long_mid + "yx", 3, 4},
+        };
+
+        for (const auto& tc : cases) {
+            REQUIRE(rapidfuzz::osa_distance(tc.s1, tc.s2) == tc.expected_osa);
+            REQUIRE(rapidfuzz_reference::damerau_levenshtein_distance(tc.s1, tc.s2) == tc.expected_dl);
+
+            std::vector<size_t> cutoffs = {0,
+                                           1,
+                                           2,
+                                           tc.expected_dl - 1,
+                                           tc.expected_dl,
+                                           tc.expected_dl + 1,
+                                           tc.expected_osa - 1,
+                                           tc.expected_osa,
+                                           tc.expected_osa + 1};
+            for (size_t cutoff : cutoffs) {
+                size_t expected = tc.expected_dl <= cutoff ? tc.expected_dl : cutoff + 1;
+                INFO("s1.size=" << tc.s1.size() << " cutoff=" << cutoff);
+                REQUIRE(damerau_levenshtein_distance(tc.s1, tc.s2, cutoff) == expected);
+            }
+            REQUIRE(damerau_levenshtein_distance(tc.s1, tc.s2) == tc.expected_dl);
+        }
+    }
+}
+
 TEST_CASE("DamerauLevenshtein editops")
 {
     auto check = [](const std::string& s1, const std::string& s2) {
