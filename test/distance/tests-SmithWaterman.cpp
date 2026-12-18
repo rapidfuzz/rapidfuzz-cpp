@@ -266,6 +266,46 @@ TEST_CASE("smith_waterman[weights]")
     REQUIRE(::smith_waterman_normalized_similarity(ab, ba, largest) == 0.5);
 }
 
+TEST_CASE("smith_waterman[early_exit]")
+{
+    using Alignment = rapidfuzz::ScoreAlignment<size_t>;
+
+    /* full containment hits maximum early (start, middle, end) */
+    std::string needle = "abcd";
+    REQUIRE(::smith_waterman_similarity(needle, std::string("abcdxxxxxx")) == 4);
+    REQUIRE(::smith_waterman_similarity(needle, std::string("xxxabcdxxx")) == 4);
+    REQUIRE(::smith_waterman_similarity(needle, std::string("xxxxxxabcd")) == 4);
+    REQUIRE(::smith_waterman_similarity(needle, std::string("abcdxxabcd"), {3, -2, -1}) == 12);
+    REQUIRE(::smith_waterman_alignment(needle, std::string("xxabcdxxabcd"), {3, -2, -1}) ==
+            Alignment(12, 0, 4, 2, 6));
+
+    /* peak score reached early, followed by non-matching tail where row_best drops */
+    std::string s1 = "abcdefgh";
+    std::string s2 = "xxabcdefzzzzzzzzzzzz";
+    /* similarity is 6 ("abcdef"); cutoff just below, equal, and just above */
+    REQUIRE(::smith_waterman_similarity(s1, s2, {1, -1, -1}, 5) == 6);
+    REQUIRE(::smith_waterman_similarity(s1, s2, {1, -1, -1}, 6) == 6);
+    REQUIRE(::smith_waterman_similarity(s1, s2, {1, -1, -1}, 7) == 0);
+    REQUIRE(::smith_waterman_alignment(s1, s2, {1, -1, -1}, 5) == Alignment(6, 0, 6, 2, 8));
+    REQUIRE(::smith_waterman_alignment(s1, s2, {1, -1, -1}, 6) == Alignment(6, 0, 6, 2, 8));
+    REQUIRE(::smith_waterman_alignment(s1, s2, {1, -1, -1}, 7) == Alignment(0, 0, 0, 0, 0));
+
+    /* custom weights: best >= score_cutoff early while row_best + rows_left * match < score_cutoff */
+    SmithWatermanWeightTable w = {5, -4, -3};
+    std::string q = "abcdef";
+    std::string c = "abcdxxxxxxxx";
+    REQUIRE(::smith_waterman_similarity(q, c, w, 0) == 20);
+    REQUIRE(::smith_waterman_similarity(q, c, w, 19) == 20);
+    REQUIRE(::smith_waterman_similarity(q, c, w, 20) == 20);
+    REQUIRE(::smith_waterman_similarity(q, c, w, 21) == 0);
+    REQUIRE(::smith_waterman_similarity(q, c, w, 25) == 0);
+    REQUIRE(::smith_waterman_similarity(q, c, w, 31) == 0);
+
+    /* zero-penalty mismatch/gap weights */
+    REQUIRE(::smith_waterman_similarity(std::string("ab"), std::string("axby"), {2, 0, 0}, 4) == 4);
+    REQUIRE(::smith_waterman_similarity(std::string("ab"), std::string("axyz"), {2, 0, 0}, 3) == 0);
+}
+
 TEST_CASE("smith_waterman[random]")
 {
     const SmithWatermanWeightTable tables[] = {{1, -1, -1}, {2, -1, -1}, {5, -4, -3}, {1, 0, -1}, {1, 0, 0}};

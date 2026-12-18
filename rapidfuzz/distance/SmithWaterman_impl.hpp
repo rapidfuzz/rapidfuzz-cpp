@@ -33,6 +33,14 @@ static inline size_t smith_waterman_maximum(size_t len1, size_t len2, SmithWater
     return std::min(len1, len2) * static_cast<size_t>(weights.match);
 }
 
+static inline bool smith_waterman_can_reach_target(size_t rows_left, size_t len1, size_t match,
+                                                   size_t row_best, size_t best, size_t score_cutoff)
+{
+    if (rows_left >= len1) return true;
+    size_t target = std::max(score_cutoff, best + 1);
+    return rows_left * match >= target - row_best;
+}
+
 /**
  * @brief score of the best local alignment with linear gap costs
  *
@@ -43,16 +51,19 @@ template <typename InputIt1, typename InputIt2>
 size_t smith_waterman_similarity(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
                                  SmithWatermanWeightTable weights, size_t score_cutoff)
 {
-    if (score_cutoff > smith_waterman_maximum(s1.size(), s2.size(), weights)) return 0;
+    size_t maximum = smith_waterman_maximum(s1.size(), s2.size(), weights);
+    if (maximum == 0 || score_cutoff > maximum) return 0;
 
     /* best score of an alignment that ends at the current character of s2 and each character of s1 */
     std::vector<int64_t> cache(s1.size());
     int64_t best = 0;
+    size_t rows_left = s2.size();
 
     for (const auto& ch2 : s2) {
         auto cache_iter = cache.begin();
         int64_t diag = 0;
         int64_t left = 0;
+        int64_t row_best = 0;
 
         for (const auto& ch1 : s1) {
             int64_t up = *cache_iter;
@@ -62,11 +73,20 @@ size_t smith_waterman_similarity(const Range<InputIt1>& s1, const Range<InputIt2
             /* only this depends on the previous cell. Having it last keeps the dependency chain short */
             score = std::max(score, left + weights.gap);
 
-            best = std::max(best, score);
+            row_best = std::max(row_best, score);
             *cache_iter = score;
             ++cache_iter;
             diag = up;
             left = score;
+        }
+
+        best = std::max(best, row_best);
+        --rows_left;
+        if (static_cast<size_t>(best) == maximum) return maximum;
+        if (!smith_waterman_can_reach_target(rows_left, s1.size(), static_cast<size_t>(weights.match),
+                                             static_cast<size_t>(row_best), static_cast<size_t>(best),
+                                             score_cutoff)) {
+            break;
         }
     }
 
@@ -93,7 +113,8 @@ ScoreAlignment<size_t> smith_waterman_alignment(const Range<InputIt1>& s1, const
     };
 
     ScoreAlignment<size_t> res;
-    if (score_cutoff > smith_waterman_maximum(s1.size(), s2.size(), weights)) return res;
+    size_t maximum = smith_waterman_maximum(s1.size(), s2.size(), weights);
+    if (maximum == 0 || score_cutoff > maximum) return res;
 
     std::vector<Cell> cache(s1.size() + 1, Cell{0, 0, 0});
 
@@ -101,6 +122,7 @@ ScoreAlignment<size_t> smith_waterman_alignment(const Range<InputIt1>& s1, const
     for (const auto& ch2 : s2) {
         auto cache_iter = cache.begin();
         Cell diag = *cache_iter;
+        int64_t row_best = 0;
 
         size_t s1_pos = 0;
         for (const auto& ch1 : s1) {
@@ -124,12 +146,19 @@ ScoreAlignment<size_t> smith_waterman_alignment(const Range<InputIt1>& s1, const
             ++s1_pos;
             diag = *cache_iter;
             *cache_iter = cell;
+            row_best = std::max(row_best, cell.score);
 
-            if (static_cast<size_t>(cell.score) > res.score)
+            if (static_cast<size_t>(cell.score) > res.score) {
                 res = ScoreAlignment<size_t>(static_cast<size_t>(cell.score), cell.s1_start, s1_pos,
                                              cell.s2_start, s2_pos + 1);
+                if (res.score == maximum) return res;
+            }
         }
         ++s2_pos;
+        if (!smith_waterman_can_reach_target(s2.size() - s2_pos, s1.size(), static_cast<size_t>(weights.match),
+                                             static_cast<size_t>(row_best), res.score, score_cutoff)) {
+            break;
+        }
     }
 
     return (res.score >= score_cutoff) ? res : ScoreAlignment<size_t>();
