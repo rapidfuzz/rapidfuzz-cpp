@@ -3,6 +3,10 @@
 ## [4.1.0] - 2026-12-17
 ### Performance
 - add optimization to MultiLevenshteinLong and MultiOSALong for small bands
+- Damerau Levenshtein distance uses a bit-parallel implementation (up to ~60x faster for long strings, up to ~100x for short ones). It works on 64 characters at a time, so strings with a score_cutoff that is small compared to their length still use the banded algorithm of Zhao and Sahni
+
+### Added
+- add `experimental::MultiDamerauLevenshtein<MaxLen>` (requires `RAPIDFUZZ_SIMD`), which calculates the Damerau Levenshtein distance of multiple strings up to 64 characters in parallel
 
 ## [4.0.0] - 2026-12-17
 ### Removed

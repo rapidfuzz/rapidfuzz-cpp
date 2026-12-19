@@ -17,22 +17,25 @@ Reference
 
 Implementation Notes
 ^^^^^^^^^^^^^^^^^^^^
-The implementation is based on the linear space algorithm by Zhao and Sahni :cite:t:`2020:zhaosahni`.
-It has a worst-case time complexity of ``O(NM)`` and a memory usage of ``O(N + M)``.
-
 - If ``score_cutoff`` is smaller than the length difference of the two strings the result
   can be returned directly.
 
 - A common prefix/suffix of the two compared strings does not affect the distance,
   so the affix is removed before calculating the distance.
 
-- Only the cells of the matrix inside of an Ukkonen band :cite:`1985:ukkonen` are calculated.
-  The distance never exceeds the length of the longer string, so the band is already restricted without a
-  ``score_cutoff``, which skips the two corners of the matrix. A smaller ``score_cutoff`` narrows the band
-  further, so the time complexity becomes ``O(score_cutoff * M)``.
+- The distance is calculated with a bit-parallel algorithm, which extends the algorithm of Hyyroe
+  for the OSA distance :cite:`2003:hyrroe` to transpositions with insertions / deletions in between.
+  The algorithm is described by :cite:t:`2026:vesalainen`.
+  It processes 64 characters of the shorter string at a time, so the time complexity is ``O(N * M / 64)``.
 
-- Depending on the length of the strings the matrix is stored using 16, 32 or 64 bit integers,
-  which improves the cache efficiency.
+- If ``score_cutoff`` is small compared to the length of the strings the algorithm by Zhao and Sahni
+  :cite:t:`2020:zhaosahni` is used instead. It has a time complexity of ``O(score_cutoff * M)`` and a memory usage
+  of ``O(N + M)``. Only the cells of the matrix inside of an Ukkonen band :cite:`1985:ukkonen` are calculated
+  and the matrix is stored using 16, 32 or 64 bit integers depending on the length of the strings.
+
+- ``experimental::MultiDamerauLevenshtein<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple
+  strings in parallel using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough
+  (up to 64 characters).
 
 Editops / Opcodes
 ~~~~~~~~~~~~~~~~~

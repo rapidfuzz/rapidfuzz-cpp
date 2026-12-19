@@ -29,6 +29,36 @@ size_t damerau_levenshtein_distance(const Sentence1& s1, const Sentence2& s2,
     rapidfuzz::CachedDamerauLevenshtein<rapidfuzz::char_type<Sentence1>> scorer(s1);
     size_t res4 = scorer.distance(s2, max);
     size_t res5 = scorer.distance(s2.begin(), s2.end(), max);
+#ifdef RAPIDFUZZ_SIMD
+    if (s1.size() <= 64) {
+        std::vector<size_t> results(256 / 8);
+
+        if (s1.size() <= 8) {
+            rapidfuzz::experimental::MultiDamerauLevenshtein<8> simd_scorer(1);
+            simd_scorer.insert(s1);
+            simd_scorer.distance(&results[0], results.size(), s2, max);
+            REQUIRE(res1 == results[0]);
+        }
+        if (s1.size() <= 16) {
+            rapidfuzz::experimental::MultiDamerauLevenshtein<16> simd_scorer(1);
+            simd_scorer.insert(s1);
+            simd_scorer.distance(&results[0], results.size(), s2, max);
+            REQUIRE(res1 == results[0]);
+        }
+        if (s1.size() <= 32) {
+            rapidfuzz::experimental::MultiDamerauLevenshtein<32> simd_scorer(1);
+            simd_scorer.insert(s1);
+            simd_scorer.distance(&results[0], results.size(), s2, max);
+            REQUIRE(res1 == results[0]);
+        }
+        if (s1.size() <= 64) {
+            rapidfuzz::experimental::MultiDamerauLevenshtein<64> simd_scorer(1);
+            simd_scorer.insert(s1);
+            simd_scorer.distance(&results[0], results.size(), s2, max);
+            REQUIRE(res1 == results[0]);
+        }
+    }
+#endif
     REQUIRE(res1 == res2);
     REQUIRE(res1 == res3);
     REQUIRE(res1 == res4);
@@ -139,14 +169,17 @@ void check_all_cutoffs(const std::string& s1, const std::string& s2)
 {
     size_t reference = rapidfuzz_reference::damerau_levenshtein_distance(s1, s2);
     size_t maxlen = std::max(s1.size(), s2.size());
+    rapidfuzz::CachedDamerauLevenshtein<char> cached(s1);
     for (size_t cutoff = 0; cutoff <= maxlen + 2; ++cutoff) {
         size_t expected = reference <= cutoff ? reference : cutoff + 1;
         size_t result = rapidfuzz::damerau_levenshtein_distance(s1, s2, cutoff);
         INFO("s1 = " << s1 << ", s2 = " << s2 << ", cutoff = " << cutoff);
         REQUIRE(result == expected);
+        REQUIRE(cached.distance(s2, cutoff) == expected);
     }
     INFO("s1 = " << s1 << ", s2 = " << s2 << " (no cutoff)");
     REQUIRE(rapidfuzz::damerau_levenshtein_distance(s1, s2) == reference);
+    REQUIRE(cached.distance(s2) == reference);
 }
 } // namespace
 
@@ -283,6 +316,286 @@ TEST_CASE("DamerauLevenshtein banded transpositions")
         }
     }
 }
+
+namespace {
+template <typename Str>
+void check_bitparallel(const Str& s1, const Str& s2)
+{
+    if (s1.empty() || s2.empty()) return;
+    size_t reference = rapidfuzz_reference::damerau_levenshtein_distance(s1, s2);
+    auto r1 = rapidfuzz::detail::make_range(s1);
+    auto r2 = rapidfuzz::detail::make_range(s2);
+    INFO("len1 = " << s1.size() << ", len2 = " << s2.size());
+    REQUIRE(rapidfuzz::detail::damerau_levenshtein_bitparallel(r1, r2) == reference);
+    if (s1.size() <= 64) {
+        REQUIRE(rapidfuzz::detail::damerau_levenshtein_bitparallel_word(
+                    rapidfuzz::detail::PatternMatchVector(r1), s1.size(), r2) == reference);
+    }
+    /* the block kernel is also valid for short patterns */
+    REQUIRE(rapidfuzz::detail::damerau_levenshtein_bitparallel_block(rapidfuzz::detail::BlockPatternMatchVector(r1),
+                                                                     s1.size(), r2) == reference);
+}
+
+template <typename CharT>
+std::basic_string<CharT> random_edits(std::mt19937& engine, std::basic_string<CharT> s, size_t alphabet,
+                                      size_t max_edits)
+{
+    auto rnd_char = [&]() { return static_cast<CharT>(1 + engine() % alphabet); };
+    for (size_t e = 0, n = engine() % (max_edits + 1); e < n && s.size() > 1; ++e) {
+        size_t pos = engine() % s.size();
+        switch (engine() % 6) {
+        case 0: s.erase(pos, 1); break;
+        case 1: s.insert(pos, 1, rnd_char()); break;
+        case 2: s[pos] = rnd_char(); break;
+        case 3: std::swap(s[pos], s[std::min(s.size() - 1, pos + 1)]); break;
+        /* transposition with intermediate characters, which often crosses a block boundary */
+        case 4: std::swap(s[pos], s[std::min(s.size() - 1, pos + 2 + engine() % 80)]); break;
+        default: std::swap(s[pos], s[std::min(s.size() - 1, pos + 1 + engine() % 8)]); break;
+        }
+    }
+    return s;
+}
+} // namespace
+
+TEST_CASE("DamerauLevenshtein bit-parallel")
+{
+    SECTION("transpositions across block boundaries")
+    {
+        for (size_t len : {63, 64, 65, 127, 128, 129, 192, 200}) {
+            for (size_t gap : {0, 1, 2, 5, 63, 64, 65}) {
+                for (size_t start = 0; start + gap + 2 <= len; start += (start < 60 || start > len - 70) ? 1 : 29) {
+                    std::string s1;
+                    for (size_t i = 0; i < len; ++i)
+                        s1 += static_cast<char>('c' + i % 20);
+                    std::string s2 = s1;
+                    std::swap(s2[start], s2[start + gap + 1]);
+                    check_bitparallel(s1, s2);
+                    check_bitparallel(s2, s1);
+                    /* additionally an insertion in front, so both are offset against each other */
+                    check_bitparallel(s1, "x" + s2);
+                    check_bitparallel(s1.substr(1), s2);
+                }
+            }
+        }
+    }
+
+    SECTION("random strings with small alphabets")
+    {
+        std::mt19937 engine(2024);
+        for (int iter = 0; iter < 20000; ++iter) {
+            size_t alphabet = 2 + engine() % 5;
+            size_t len = engine() % 3 ? 1 + engine() % 70 : 1 + engine() % 300;
+            std::string s1;
+            for (size_t i = 0; i < len; ++i)
+                s1 += static_cast<char>('a' + engine() % alphabet);
+            std::string s2;
+            if (engine() % 5 == 0) {
+                for (size_t i = 0, n = 1 + engine() % 300; i < n; ++i)
+                    s2 += static_cast<char>('a' + engine() % alphabet);
+            }
+            else
+                s2 = random_edits(engine, s1, alphabet, 12);
+            check_bitparallel(s1, s2);
+            check_bitparallel(s2, s1);
+        }
+    }
+
+    SECTION("wide characters and hash collisions in the pattern match vector")
+    {
+        std::mt19937 engine(7);
+        for (int iter = 0; iter < 3000; ++iter) {
+            size_t alphabet = 2 + engine() % 6;
+            size_t len = 1 + engine() % 220;
+            std::u32string s1;
+            for (size_t i = 0; i < len; ++i)
+                s1 += static_cast<char32_t>(engine() % alphabet) * 1000003u + 300u;
+            std::u32string s2 = random_edits(engine, s1, alphabet, 10);
+            /* characters have to stay inside the used alphabet */
+            for (auto& ch : s2)
+                if (ch < 300u) ch = 300u;
+            check_bitparallel(s1, s2);
+        }
+    }
+
+    SECTION("exact 64 / 128 character patterns, fully different and identical strings")
+    {
+        for (size_t len : {64, 128}) {
+            std::string a(len, 'a');
+            std::string b(len, 'b');
+            check_bitparallel(a, b);
+            check_bitparallel(a, a);
+            std::string ab, ba;
+            for (size_t i = 0; i < len; i += 2) {
+                ab += "ab";
+                ba += "ba";
+            }
+            check_bitparallel(ab, ba);
+            check_bitparallel(ab, std::string(ba.rbegin(), ba.rend()));
+        }
+    }
+}
+
+TEST_CASE("CachedDamerauLevenshtein")
+{
+    auto check = [](const auto& s1, const auto& s2) {
+        using CharT = typename std::decay_t<decltype(s1)>::value_type;
+        size_t reference = rapidfuzz_reference::damerau_levenshtein_distance(s1, s2);
+        rapidfuzz::CachedDamerauLevenshtein<CharT> scorer(s1);
+        size_t maxlen = std::max(s1.size(), s2.size());
+        INFO("len1 = " << s1.size() << ", len2 = " << s2.size());
+        REQUIRE(scorer.distance(s2) == reference);
+        REQUIRE(scorer.distance(s2.begin(), s2.end()) == reference);
+        for (size_t cutoff : {size_t(0), size_t(1), size_t(2), size_t(7), size_t(40), reference - (reference > 0),
+                              reference, reference + 1, maxlen, maxlen + 5})
+        {
+            size_t expected = reference <= cutoff ? reference : cutoff + 1;
+            REQUIRE(scorer.distance(s2, cutoff) == expected);
+        }
+        REQUIRE_THAT(scorer.normalized_similarity(s2),
+                     WithinAbs(maxlen ? 1.0 - double(reference) / double(maxlen) : 1.0, 0.0001));
+    };
+
+    SECTION("empty strings")
+    {
+        check(std::string(""), std::string(""));
+        check(std::string(""), std::string("abc"));
+        check(std::string("abc"), std::string(""));
+    }
+
+    SECTION("random strings of all size classes, with and without a common affix")
+    {
+        std::mt19937 engine(31337);
+        for (int iter = 0; iter < 4000; ++iter) {
+            size_t alphabet = 2 + engine() % 6;
+            auto gen = [&](size_t len) {
+                std::string str;
+                for (size_t i = 0; i < len; ++i)
+                    str += static_cast<char>('a' + engine() % alphabet);
+                return str;
+            };
+            size_t len1 = engine() % 3 ? 1 + engine() % 70 : 1 + engine() % 400;
+            std::string s1 = gen(len1);
+            std::string s2;
+            switch (engine() % 6) {
+            case 0: s2 = gen(1 + engine() % 10); break;                      /* much shorter */
+            case 1: s2 = gen(len1 * 4 + engine() % 50); break;               /* much longer */
+            case 2: s2 = gen(len1); break;                                   /* unrelated */
+            case 3: /* long common prefix and suffix, edit in the middle */
+                s2 = s1;
+                if (s2.size() > 4) std::swap(s2[s2.size() / 2], s2[s2.size() / 2 + 1]);
+                break;
+            case 4: /* only a short affix is shared */
+                s2 = s1.substr(0, 1 + engine() % 3) + gen(len1) + s1.substr(s1.size() - std::min<size_t>(2, s1.size()));
+                break;
+            default: s2 = random_edits(engine, s1, alphabet, 15); break;
+            }
+            check(s1, s2);
+        }
+    }
+
+    SECTION("wide characters")
+    {
+        std::mt19937 engine(99);
+        for (int iter = 0; iter < 800; ++iter) {
+            size_t alphabet = 2 + engine() % 6;
+            size_t len = 1 + engine() % 250;
+            std::u32string s1;
+            for (size_t i = 0; i < len; ++i)
+                s1 += static_cast<char32_t>(1 + engine() % alphabet) * 70001u + 1000u;
+            std::u32string s2 = random_edits(engine, s1, alphabet, 10);
+            for (auto& ch : s2)
+                if (ch < 1000u) ch = 1000u;
+            check(s1, s2);
+        }
+    }
+
+    SECTION("a scorer is reusable and independent of earlier calls")
+    {
+        std::string s1(150, 'a');
+        s1[3] = 'b';
+        s1[100] = 'c';
+        rapidfuzz::CachedDamerauLevenshtein<char> scorer(s1);
+        std::mt19937 engine(5);
+        for (int iter = 0; iter < 200; ++iter) {
+            std::string s2 = random_edits(engine, s1, 3, 20);
+            for (auto& ch : s2)
+                ch = static_cast<char>('a' + (ch - 1) % 3);
+            REQUIRE(scorer.distance(s2) == rapidfuzz_reference::damerau_levenshtein_distance(s1, s2));
+        }
+    }
+}
+
+#ifdef RAPIDFUZZ_SIMD
+namespace {
+template <int MaxLen, typename CharT>
+void check_multi_damerau_levenshtein(std::mt19937& engine, size_t alphabet, size_t count)
+{
+    using Str = std::basic_string<CharT>;
+    auto gen = [&](size_t len) {
+        Str str;
+        for (size_t i = 0; i < len; ++i)
+            str += static_cast<CharT>(1 + engine() % alphabet);
+        return str;
+    };
+
+    /* strings of different lengths (incl. empty strings and exactly MaxLen) in the different simd lanes */
+    std::vector<Str> inputs;
+    for (size_t i = 0; i < count; ++i) {
+        size_t len = (i % 7 == 0) ? 0 : (i % 5 == 0) ? MaxLen : engine() % (MaxLen + 1);
+        inputs.push_back(gen(len));
+    }
+
+    rapidfuzz::experimental::MultiDamerauLevenshtein<MaxLen> scorer(count);
+    for (const auto& s1 : inputs)
+        scorer.insert(s1);
+
+    std::vector<size_t> results(scorer.result_count());
+    for (int iter = 0; iter < 12; ++iter) {
+        Str s2;
+        switch (engine() % 4) {
+        case 0: s2 = gen(engine() % (MaxLen * 3 + 1)); break;
+        case 1: s2 = inputs[engine() % inputs.size()]; break;
+        default:
+            s2 = inputs[engine() % inputs.size()];
+            for (size_t e = 0, n = engine() % 5; e < n && s2.size() > 1; ++e) {
+                size_t pos = engine() % (s2.size() - 1);
+                if (engine() % 2)
+                    std::swap(s2[pos], s2[std::min(s2.size() - 1, pos + 1 + engine() % 5)]);
+                else
+                    s2[pos] = static_cast<CharT>(1 + engine() % alphabet);
+            }
+        }
+
+        for (size_t cutoff : {std::numeric_limits<size_t>::max(), size_t(0), size_t(2), size_t(MaxLen / 2)}) {
+            scorer.distance(results.data(), results.size(), s2, cutoff);
+            for (size_t i = 0; i < inputs.size(); ++i) {
+                size_t reference = rapidfuzz_reference::damerau_levenshtein_distance(inputs[i], s2);
+                size_t expected = reference <= cutoff ? reference : cutoff + 1;
+                INFO("MaxLen = " << MaxLen << ", lane = " << i << ", len1 = " << inputs[i].size()
+                                 << ", len2 = " << s2.size() << ", cutoff = " << cutoff);
+                REQUIRE(results[i] == expected);
+            }
+        }
+    }
+}
+} // namespace
+
+TEST_CASE("MultiDamerauLevenshtein")
+{
+    std::mt19937 engine(2718);
+    for (int iter = 0; iter < 40; ++iter) {
+        size_t alphabet = 2 + engine() % 5;
+        size_t count = 1 + engine() % 70;
+        check_multi_damerau_levenshtein<8, char>(engine, alphabet, count);
+        check_multi_damerau_levenshtein<16, char>(engine, alphabet, count);
+        check_multi_damerau_levenshtein<32, char>(engine, alphabet, count);
+        check_multi_damerau_levenshtein<64, char>(engine, alphabet, count);
+        /* characters outside of the extended ascii range use the hashmap of the pattern match vector */
+        check_multi_damerau_levenshtein<16, char32_t>(engine, alphabet + 300, count);
+        check_multi_damerau_levenshtein<64, char32_t>(engine, alphabet + 300, count);
+    }
+}
+#endif
 
 TEST_CASE("DamerauLevenshtein editops")
 {

@@ -2,6 +2,8 @@
 /* Copyright © 2022-present Max Bachmann */
 
 #pragma once
+#include "rapidfuzz/details/MultiPatternStorage.hpp"
+#include "rapidfuzz/details/common.hpp"
 #include "rapidfuzz/distance/DamerauLevenshtein_impl.hpp"
 #include <algorithm>
 
@@ -159,6 +161,101 @@ double damerau_levenshtein_normalized_similarity(const Sentence1& s1, const Sent
     return detail::DamerauLevenshtein::normalized_similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+#ifdef RAPIDFUZZ_SIMD
+namespace experimental {
+template <int MaxLen>
+struct MultiDamerauLevenshtein
+    : public detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()> {
+private:
+    friend detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiDamerauLevenshtein<MaxLen>, size_t>;
+
+    using VecType = typename std::conditional<
+        MaxLen == 8, uint8_t,
+        typename std::conditional<MaxLen == 16, uint16_t,
+                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
+        type;
+
+public:
+    explicit MultiDamerauLevenshtein(size_t count) : storage(count)
+    {
+        str_lens.resize(result_count());
+        str_masks.resize(result_count());
+    }
+
+    size_t result_count() const
+    {
+        return storage.result_count();
+    }
+
+    template <typename Sentence1>
+    void insert(const Sentence1& s1_)
+    {
+        insert(detail::to_begin(s1_), detail::to_end(s1_));
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        size_t idx = storage.insert(first1, last1);
+        str_lens[idx] = static_cast<VecType>(len);
+        /* mask used when computing D[m,j] in the paper 10^(m-1). Empty strings are not handled by it */
+        str_masks[idx] = len ? static_cast<VecType>(UINT64_C(1) << (len - 1)) : static_cast<VecType>(0);
+        this->track_len(len);
+    }
+
+private:
+    template <typename InputIt2>
+    void _distance(size_t* scores, size_t score_count, const detail::Range<InputIt2>& s2,
+                   size_t score_cutoff = std::numeric_limits<size_t>::max()) const
+    {
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
+        auto scores_ = detail::MutableRange<size_t>(scores, score_count);
+        RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
+            detail::damerau_levenshtein_bitparallel_simd<uint8_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                 score_cutoff);
+        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
+            detail::damerau_levenshtein_bitparallel_simd<uint16_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                  score_cutoff);
+        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
+            detail::damerau_levenshtein_bitparallel_simd<uint32_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                  score_cutoff);
+        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
+            detail::damerau_levenshtein_bitparallel_simd<uint64_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                                  score_cutoff);
+    }
+
+    static size_t length_best_score(size_t len1, size_t len2)
+    {
+        return (len1 > len2) ? len1 - len2 : len2 - len1;
+    }
+
+    static size_t length_maximum(size_t len1, size_t len2)
+    {
+        return std::max(len1, len2);
+    }
+
+    template <typename InputIt2>
+    size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
+    {
+        return length_maximum(str_lens[s1_idx], s2.size());
+    }
+
+    size_t get_input_count() const noexcept
+    {
+        return storage.input_count;
+    }
+
+    detail::MultiShortPatternStorage<MaxLen> storage;
+    std::vector<VecType> str_lens;
+    std::vector<VecType> str_masks;
+};
+} /* namespace experimental */
+#endif
+
 /**
  * @brief Cached version of the Damerau Levenshtein scorer: stores the preprocessed first sequence, so it can
  * be compared with many sequences faster.
@@ -175,7 +272,8 @@ struct CachedDamerauLevenshtein : public detail::CachedDistanceBase<CachedDamera
      * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
      */
     template <typename InputIt1>
-    CachedDamerauLevenshtein(InputIt1 first1, InputIt1 last1) : s1(first1, last1)
+    CachedDamerauLevenshtein(InputIt1 first1, InputIt1 last1)
+        : s1(first1, last1), PM(detail::make_range(first1, last1))
     {}
 
     /**
@@ -202,10 +300,11 @@ private:
     template <typename InputIt2>
     size_t _distance(const detail::Range<InputIt2>& s2, size_t score_cutoff, size_t) const
     {
-        return rapidfuzz::damerau_levenshtein_distance(s1, s2, score_cutoff);
+        return detail::damerau_levenshtein_distance(PM, detail::make_range(s1), s2, score_cutoff);
     }
 
     std::vector<CharT1> s1;
+    detail::BlockPatternMatchVector PM;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
