@@ -527,8 +527,8 @@ protected:
     }
 
     template <typename InputIt2, typename U, typename Convert, typename Keep>
-    void _converted_scores(U* scores, size_t score_count, const Range<InputIt2>& s2, Convert convert,
-                           Keep keep, U fill) const
+    void _converted_scores(U* scores, size_t score_count, const Range<InputIt2>& s2, ResType dist_cutoff,
+                           Convert convert, Keep keep, U fill) const
     {
         const T& derived = static_cast<const T&>(*this);
         if (score_count < derived.result_count())
@@ -547,7 +547,7 @@ protected:
         else
             native = new ResType[derived.result_count()];
 
-        derived._native_scores(native, s2);
+        derived._native_scores(native, s2, dist_cutoff);
 
         for (size_t i = 0; i < derived.get_input_count(); ++i) {
             U score = convert(native[i], derived.maximum(i, s2));
@@ -562,12 +562,20 @@ protected:
         return (maximum != 0) ? static_cast<double>(dist) / static_cast<double>(maximum) : 0.0;
     }
 
+    /* the maximum is monotonic in the length, so the longest string gives the largest distance cutoff */
+    template <typename InputIt2>
+    ResType longest_maximum(const Range<InputIt2>& s2) const
+    {
+        const T& derived = static_cast<const T&>(*this);
+        return derived.length_maximum(max_len, s2.size());
+    }
+
     template <typename InputIt2>
     void _normalized_distance(double* scores, size_t score_count, const Range<InputIt2>& s2,
                               double score_cutoff = 1.0) const
     {
         _converted_scores(
-            scores, score_count, s2,
+            scores, score_count, s2, cutoff_norm_dist_to_dist<ResType>(longest_maximum(s2), score_cutoff),
             [](ResType native, ResType maximum) {
                 return norm_distance(T::to_distance(native, maximum), maximum);
             },
@@ -579,7 +587,7 @@ protected:
                                 double score_cutoff) const
     {
         _converted_scores(
-            scores, score_count, s2,
+            scores, score_count, s2, cutoff_norm_dist_to_dist<ResType>(longest_maximum(s2), cutoff_norm_sim_to_norm_dist(score_cutoff)),
             [](ResType native, ResType maximum) {
                 return 1.0 - norm_distance(T::to_distance(native, maximum), maximum);
             },
@@ -640,10 +648,10 @@ protected:
     }
 
     template <typename InputIt2>
-    void _native_scores(ResType* scores, const Range<InputIt2>& s2) const
+    void _native_scores(ResType* scores, const Range<InputIt2>& s2, ResType dist_cutoff) const
     {
         const T& derived = static_cast<const T&>(*this);
-        derived._distance(scores, derived.result_count(), s2);
+        derived._distance(scores, derived.result_count(), s2, dist_cutoff);
     }
 
     template <typename InputIt2>
@@ -669,8 +677,12 @@ protected:
     void _similarity(ResType* scores, size_t score_count, const Range<InputIt2>& s2,
                      ResType score_cutoff) const
     {
+        ResType maximum = static_cast<const T&>(*this).length_maximum(this->max_len, s2.size());
+        ResType dist_cutoff = (maximum > score_cutoff) ? maximum - score_cutoff : 0;
+
         this->_converted_scores(
-            scores, score_count, s2, [](ResType dist, ResType maximum) { return maximum - dist; },
+            scores, score_count, s2, dist_cutoff,
+            [](ResType dist, ResType maximum) { return (dist <= maximum) ? maximum - dist : 0; },
             [score_cutoff](ResType sim) { return sim >= score_cutoff; }, ResType(0));
     }
 
@@ -716,10 +728,12 @@ protected:
     }
 
     template <typename InputIt2>
-    void _native_scores(ResType* scores, const Range<InputIt2>& s2) const
+    void _native_scores(ResType* scores, const Range<InputIt2>& s2, ResType dist_cutoff) const
     {
         const T& derived = static_cast<const T&>(*this);
-        derived._similarity(scores, derived.result_count(), s2);
+        ResType maximum = derived.length_maximum(this->min_len, s2.size());
+        ResType sim_cutoff = (maximum > dist_cutoff) ? maximum - dist_cutoff : 0;
+        derived._similarity(scores, derived.result_count(), s2, sim_cutoff);
     }
 
     template <typename InputIt2>
@@ -745,7 +759,7 @@ protected:
     void _distance(ResType* scores, size_t score_count, const Range<InputIt2>& s2, ResType score_cutoff) const
     {
         this->_converted_scores(
-            scores, score_count, s2, &MultiSimilarityBase::to_distance,
+            scores, score_count, s2, score_cutoff, &MultiSimilarityBase::to_distance,
             [score_cutoff](ResType dist) { return dist <= score_cutoff; }, this->distance_fill(score_cutoff));
     }
 
