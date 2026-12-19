@@ -853,6 +853,13 @@ using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (u
 strings of arbitrary length using the blockwise algorithm. The strings are processed in groups of
 <code class="docutils literal notranslate"><span class="pre">native_simd&lt;uint64_t&gt;::size</span></code> strings (4 with AVX2, 2 with SSE2 / NEON), so it is fastest when the strings
 are of similar length.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">experimental::MultiLevenshteinSmallBand&lt;MaxCutoff&gt;(count,</span> <span class="pre">longest_len)</span></code> (requires <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code>) is
+faster than <code class="docutils literal notranslate"><span class="pre">MultiLevenshteinLong</span></code> for small score cutoffs. <code class="docutils literal notranslate"><span class="pre">MaxCutoff</span></code> is the largest supported
+<code class="docutils literal notranslate"><span class="pre">score_cutoff</span></code> (multiplied by the insertion cost for weighted distances) and has to be 3, 7 or 15. It selects
+the width of a SIMD lane, since the band of <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">*</span> <span class="pre">score_cutoff</span> <span class="pre">+</span> <span class="pre">1</span></code> diagonals has to fit into a lane:
+8 bit (32 strings at once with AVX2), 16 bit (16 strings) and 32 bit (8 strings). A <code class="docutils literal notranslate"><span class="pre">score_cutoff</span></code> has to be
+passed to every call and may not exceed <code class="docutils literal notranslate"><span class="pre">MaxCutoff</span></code>, otherwise <code class="docutils literal notranslate"><span class="pre">std::invalid_argument</span></code> is thrown.
+Only uniform weights are supported.</p></li>
 </ul>
 </section>
 <section id="indel">

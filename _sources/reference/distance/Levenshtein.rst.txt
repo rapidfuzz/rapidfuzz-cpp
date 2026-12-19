@@ -121,6 +121,14 @@ performance of ``O([N/64]M)``. It uses the following optimized implementations:
   ``native_simd<uint64_t>::size`` strings (4 with AVX2, 2 with SSE2 / NEON), so it is fastest when the strings
   are of similar length.
 
+- ``experimental::MultiLevenshteinSmallBand<MaxCutoff>(count, longest_len)`` (requires ``RAPIDFUZZ_SIMD``) is
+  faster than ``MultiLevenshteinLong`` for small score cutoffs. ``MaxCutoff`` is the largest supported
+  ``score_cutoff`` (multiplied by the insertion cost for weighted distances) and has to be 3, 7 or 15. It selects
+  the width of a SIMD lane, since the band of ``2 * score_cutoff + 1`` diagonals has to fit into a lane:
+  8 bit (32 strings at once with AVX2), 16 bit (16 strings) and 32 bit (8 strings). A ``score_cutoff`` has to be
+  passed to every call and may not exceed ``MaxCutoff``, otherwise ``std::invalid_argument`` is thrown.
+  Only uniform weights are supported.
+
 Indel
 ~~~~~
 The Indel distance is available as a stand alone implementation. Further details
