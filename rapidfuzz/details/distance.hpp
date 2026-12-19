@@ -682,7 +682,7 @@ protected:
 
         this->_converted_scores(
             scores, score_count, s2, dist_cutoff,
-            [](ResType dist, ResType maximum) { return (dist <= maximum) ? maximum - dist : 0; },
+            [](ResType dist, ResType max_dist) { return (dist <= max_dist) ? max_dist - dist : 0; },
             [score_cutoff](ResType sim) { return sim >= score_cutoff; }, ResType(0));
     }
 

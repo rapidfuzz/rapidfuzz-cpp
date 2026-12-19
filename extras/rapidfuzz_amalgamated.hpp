@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-19 19:25:57.788902
+//  Generated: 2026-12-19 19:37:31.166579
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -6244,7 +6244,7 @@ protected:
 
         this->_converted_scores(
             scores, score_count, s2, dist_cutoff,
-            [](ResType dist, ResType maximum) { return (dist <= maximum) ? maximum - dist : 0; },
+            [](ResType dist, ResType max_dist) { return (dist <= max_dist) ? max_dist - dist : 0; },
             [score_cutoff](ResType sim) { return sim >= score_cutoff; }, ResType(0));
     }
 
