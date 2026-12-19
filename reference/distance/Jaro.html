@@ -676,7 +676,7 @@ All scores are doubles between 0.0 and 1.0, so <code class="docutils literal not
 </section>
 <section id="implementation-notes">
 <h2>Implementation Notes<a class="headerlink" href="#implementation-notes" title="Link to this heading">¶</a></h2>
-<p>The Jaro similarity <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id9" title="Matthew A. Jaro. Advances in record-linkage methodology as applied to matching the 1985 census of tampa, florida. Journal of the American Statistical Association, 84(406):414–420, 1989.">Jar89</a>]</span> is calculated with a worst-case performance of <code class="docutils literal notranslate"><span class="pre">O([N/64]M)</span></code>.</p>
+<p>The Jaro similarity <span class="bibtex-citation" id="id1">[<a class="reference internal" href="../../references.html#id10" title="Matthew A. Jaro. Advances in record-linkage methodology as applied to matching the 1985 census of tampa, florida. Journal of the American Statistical Association, 84(406):414–420, 1989.">Jar89</a>]</span> is calculated with a worst-case performance of <code class="docutils literal notranslate"><span class="pre">O([N/64]M)</span></code>.</p>
 <ul class="simple">
 <li><p>If the length difference of the two strings makes it impossible to reach <code class="docutils literal notranslate"><span class="pre">score_cutoff</span></code>, the
 result is returned directly.</p></li>

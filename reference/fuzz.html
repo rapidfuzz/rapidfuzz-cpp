@@ -1729,7 +1729,7 @@ A naive implementation calculates the ratio for each of these candidates, which 
 of the strings.</p>
 <ul class="simple">
 <li><p>Semi-local LCS: the candidates are all substrings of the longer string, so they can be looked up in a
-semi-local LCS (seaweed combing, <span class="bibtex-citation" id="id1">Tiskin [<a class="reference internal" href="../references.html#id8" title="Alexander Tiskin. Semi-local string comparison: algorithmic techniques and applications. Mathematics in Computer Science, 1(4):571–603, 2008.">Tis08</a>]</span>), which is calculated once in <code class="docutils literal notranslate"><span class="pre">O(NM)</span></code> time and
+semi-local LCS (seaweed combing, <span class="bibtex-citation" id="id1">Tiskin [<a class="reference internal" href="../references.html#id9" title="Alexander Tiskin. Semi-local string comparison: algorithmic techniques and applications. Mathematics in Computer Science, 1(4):571–603, 2008.">Tis08</a>]</span>), which is calculated once in <code class="docutils literal notranslate"><span class="pre">O(NM)</span></code> time and
 <code class="docutils literal notranslate"><span class="pre">O(N</span> <span class="pre">+</span> <span class="pre">M)</span></code> memory. It is used for needles of a sufficient length (depending on the SIMD support
 and the length of the haystack), since the bit-parallel search below is faster for short needles.</p></li>
 <li><p>Bit-parallel search: otherwise the Indel distance of the candidates is calculated with the bit-parallel
