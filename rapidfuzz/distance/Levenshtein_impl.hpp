@@ -621,6 +621,219 @@ void levenshtein_simd_small_band(size_t* dists, const BlockPatternMatchVector& P
 }
 
 /**
+ * @brief lanes of a batch, which can be within max edits of s2, and for these lanes e = len - n + max (in
+ * [0, 2 * max]), where n is the length of s2. Only lanes with more than max_cutoff characters are active.
+ */
+template <typename T>
+struct SmallBandCandidates {
+    typename SmallBandSimd<T>::type active;
+    typename SmallBandSimd<T>::type e;
+};
+
+template <typename T>
+static inline SmallBandCandidates<T> small_band_candidates(const SmallBandBatch<T>& sb, size_t n, size_t max)
+{
+    using V = typename SmallBandSimd<T>::type;
+    using Storage = MultiSmallBandStorage<T>;
+    static constexpr int lanes = V::size;
+
+    auto make = [](size_t x) { return V(static_cast<T>(x)); };
+    const V maxv = make(max);
+    const V zero = make(0);
+
+    /* len - n modulo 2^W is exact, unless a length is at least 2^W - max away from n */
+    const size_t far = (static_cast<size_t>(1) << Storage::W) - max;
+    if (n - std::min(n, sb.min_len) < far && std::max(n, sb.max_len) - n < far) {
+        const V d = V(sb.lens) - make(n);
+        const V pos_ok = ~(d > maxv);
+        const V neg_ok = ~(d == zero) & ~((zero - d) > maxv);
+        const V active = V(sb.regular) & (pos_ok | neg_ok);
+        return {active, (d + maxv) & active};
+    }
+
+    alignas(32) T active_[lanes];
+    alignas(32) T e_[lanes];
+    for (int j = 0; j < lanes; ++j) {
+        const size_t len = sb.str_lens[j];
+        const bool close = len > Storage::max_cutoff && len + max >= n && len <= n + max;
+        active_[j] = close ? static_cast<T>(~static_cast<T>(0)) : static_cast<T>(0);
+        e_[j] = close ? static_cast<T>(len + max - n) : static_cast<T>(0);
+    }
+    return {V(active_), V(e_)};
+}
+
+/**
+ * @brief small band algorithm for max <= (W - 2) / 2 with one string per lane (W is the number of bits of T).
+ * Handles strings with more than (W - 2) / 2 characters. The result of all other lanes is max + 1.
+ */
+template <typename T, typename InputIt2>
+void levenshtein_simd_narrow_band(size_t* dists, const SmallBandBatch<T>& sb, const Range<InputIt2>& s2,
+                                  size_t max)
+{
+    using V = typename SmallBandSimd<T>::type;
+    using Storage = MultiSmallBandStorage<T>;
+    static constexpr int lanes = V::size;
+    static constexpr int W = Storage::W;
+    static constexpr size_t words_per_vec = Storage::words_per_vec;
+
+    const size_t n = s2.size();
+
+    if (!sb.has_regular || n + max < sb.min_len || n > sb.max_len + max) {
+        std::fill(dists, dists + lanes, max + 1);
+        return;
+    }
+
+    auto make = [](size_t x) { return V(static_cast<T>(x)); };
+
+    const SmallBandCandidates<T> candidates = small_band_candidates(sb, n, max);
+    const V active = candidates.active;
+    const V e = candidates.e;
+
+    /* all active lanes switch to the last row in the last 2 * max columns */
+    const size_t base = n > 2 * max ? n - 2 * max : 0;
+    const V switch_rel = (e + make(n - 2 * max - base)) & active;
+    const V break_score = (make(3 * max) - e) & active;
+    V failed = ~active;
+
+    const V maxv = make(max);
+    const V zero = make(0);
+    const V horizontal_start = make(static_cast<size_t>(1) << (W - 2));
+    V horizontal_mask(zero);
+    V VP = make(~static_cast<size_t>(0) << (W - max - 1));
+    V VN(zero);
+    V curr = make(max);
+
+    struct Column {
+        V D0, HP, HN;
+    };
+
+    auto column = [&](size_t i) -> Column {
+        const size_t sp = max + i + 1;
+        const size_t jb = sp / W;
+        const int r = static_cast<int>(sp % W);
+        const size_t word = sb.word_base + jb * words_per_vec;
+        const V lo(sb.PM->get_row(word, s2[i]));
+        const V hi(sb.PM->get_row(word + words_per_vec, s2[i]));
+        const V X = (lo >> r) | (hi << (W - r));
+
+        V D0 = (((X & VP) + VP) ^ VP) | X | VN;
+        V HP = VN | ~(D0 | VP);
+        V HN = D0 & VP;
+        V D0s = D0 >> 1;
+        VP = HN | ~(D0s | HP);
+        VN = D0s & HP;
+        return {D0, HP, HN};
+    };
+
+    auto all_failed = [&]() {
+        alignas(32) uint64_t arr[words_per_vec];
+        failed.storeu(reinterpret_cast<T*>(arr));
+        uint64_t all = ~UINT64_C(0);
+        for (size_t j = 0; j < words_per_vec; ++j)
+            all &= arr[j];
+        return all == ~UINT64_C(0);
+    };
+
+    if (all_failed()) {
+        std::fill(dists, dists + lanes, max + 1);
+        return;
+    }
+
+    size_t i = 0;
+    const size_t phase1_end = std::min(base, n);
+    while (i < phase1_end) {
+        const size_t block_end = std::min(phase1_end, i + 4);
+        for (; i < block_end; ++i)
+            curr += (~column(i).D0) >> (W - 1);
+
+        failed |= curr > break_score;
+        if (all_failed()) break;
+    }
+    failed |= curr > break_score;
+
+    if (!all_failed()) {
+        for (; i < n; ++i) {
+            const auto c = column(i);
+
+            const V rel = make(i - base);
+            horizontal_mask |= (switch_rel == rel) & horizontal_start;
+            const V on_diagonal = switch_rel > rel;
+
+            curr += (((~c.D0) >> (W - 1)) & on_diagonal);
+            curr -= ~((c.HP & horizontal_mask) == zero);
+            curr += ~((c.HN & horizontal_mask) == zero);
+            horizontal_mask = horizontal_mask >> 1;
+
+            failed |= curr > break_score;
+            if ((i & 3) == 3 && all_failed()) break;
+        }
+    }
+
+    const V ok = ~failed & ~(curr > maxv);
+    const V res = (curr & ok) | (make(max + 1) & ~ok);
+    alignas(32) T res_[lanes];
+    res.storeu(res_);
+    for (int j = 0; j < lanes; ++j)
+        dists[j] = res_[j];
+}
+
+/**
+ * @brief Hyyroe 2003 algorithm for the strings with at most (W - 2) / 2 characters, which fit into a lane.
+ * Overwrites the results of these lanes in dists.
+ *
+ * Requires sb.has_short.
+ */
+template <typename T, typename InputIt2>
+void levenshtein_simd_narrow_short(size_t* dists, const SmallBandBatch<T>& sb, const Range<InputIt2>& s2,
+                                   size_t max)
+{
+    using V = typename SmallBandSimd<T>::type;
+    using Storage = MultiSmallBandStorage<T>;
+    static constexpr int lanes = V::size;
+    static constexpr size_t words_per_vec = Storage::words_per_vec;
+
+    const size_t n = s2.size();
+
+    /* longer s2 is more than max edits away from all of these strings, which also prevents overflows */
+    if (n > Storage::max_cutoff + max) return;
+
+    const V zero(static_cast<T>(0));
+    const V one(static_cast<T>(1));
+    V VP(static_cast<T>(~static_cast<T>(0)));
+    V VN(zero);
+    V curr(sb.short_lens);
+    const V mask(sb.short_masks);
+
+    const size_t word = sb.word_base + words_per_vec;
+    for (const auto& ch : s2) {
+        const V X(sb.PM->get_row(word, ch));
+        const V D0 = (((X & VP) + VP) ^ VP) | X | VN;
+
+        V HP = VN | ~(D0 | VP);
+        V HN = D0 & VP;
+
+        curr -= ~((HP & mask) == zero);
+        curr += ~((HN & mask) == zero);
+
+        HP = (HP << 1) | one;
+        HN = HN << 1;
+
+        VP = HN | ~(D0 | HP);
+        VN = HP & D0;
+    }
+
+    alignas(32) T res_[lanes];
+    curr.storeu(res_);
+    for (int j = 0; j < lanes; ++j) {
+        const size_t len1 = sb.str_lens[j];
+        if (len1 > Storage::max_cutoff) continue;
+
+        const size_t score = len1 ? static_cast<size_t>(res_[j]) : n;
+        dists[j] = score <= max ? score : max + 1;
+    }
+}
+
+/**
  * @brief blockwise uniform Levenshtein distance of a group of native_simd<uint64_t>::size strings (one per
  * lane) against s2. See MultiLongPatternStorage for the layout of the bitvectors.
  *

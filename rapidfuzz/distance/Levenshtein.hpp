@@ -3,9 +3,11 @@
 
 #pragma once
 #include "rapidfuzz/details/MultiPatternStorage.hpp"
+#include "rapidfuzz/details/MultiSmallBandStorage.hpp"
 #include "rapidfuzz/details/Range.hpp"
 #include "rapidfuzz/distance/Levenshtein_impl.hpp"
 #include <limits>
+#include <memory>
 
 namespace rapidfuzz {
 
@@ -416,6 +418,110 @@ private:
 
     std::vector<size_t> str_lens;
     detail::MultiLongPatternStorage scorer;
+    LevenshteinWeightTable weights;
+};
+
+template <int MaxCutoff>
+struct MultiLevenshteinSmallBand
+    : public detail::MultiDistanceBase<MultiLevenshteinSmallBand<MaxCutoff>, size_t, 0,
+                                       std::numeric_limits<int64_t>::max()> {
+    static_assert(MaxCutoff == 3 || MaxCutoff == 7 || MaxCutoff == 15, "MaxCutoff has to be 3, 7 or 15");
+
+private:
+    friend detail::MultiDistanceBase<MultiLevenshteinSmallBand<MaxCutoff>, size_t, 0,
+                                     std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiLevenshteinSmallBand<MaxCutoff>, size_t>;
+
+    using Lane = typename std::conditional<MaxCutoff == 3, uint8_t,
+                                           typename std::conditional<MaxCutoff == 7, uint16_t, uint32_t>::type>::type;
+    using Storage = detail::MultiSmallBandStorage<Lane>;
+
+public:
+    static constexpr size_t max_score_cutoff = static_cast<size_t>(MaxCutoff);
+    static constexpr size_t batch_size = Storage::batch_size;
+
+    MultiLevenshteinSmallBand(size_t count, size_t longest_len, LevenshteinWeightTable aWeights = {1, 1, 1})
+        : storage(count, longest_len), weights(aWeights)
+    {
+        bool uniform =
+            weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
+        if (!uniform) throw std::invalid_argument("unsupported weights");
+    }
+
+    size_t result_count() const
+    {
+        return storage.result_count();
+    }
+
+    template <typename Sentence1>
+    void insert(const Sentence1& s1_)
+    {
+        insert(detail::to_begin(s1_), detail::to_end(s1_));
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        storage.insert(first1, last1);
+        this->track_len(static_cast<size_t>(std::distance(first1, last1)));
+    }
+
+private:
+    template <typename InputIt2>
+    void _distance(size_t* scores, size_t score_count, const detail::Range<InputIt2>& s2,
+                   size_t score_cutoff = std::numeric_limits<size_t>::max()) const
+    {
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
+        if (storage.pos != storage.input_count)
+            throw std::logic_error("MultiLevenshteinSmallBand requires all announced strings to be inserted");
+
+        if (weights.insert_cost == 0) {
+            std::fill(scores, scores + get_input_count(), 0);
+            return;
+        }
+
+        const size_t max = detail::ceil_div(score_cutoff, weights.insert_cost);
+        if (max > max_score_cutoff)
+            throw std::invalid_argument(
+                "score_cutoff has to be <= MaxCutoff * insert_cost for MultiLevenshteinSmallBand");
+
+        storage.for_each_batch(scores, [&](size_t* batch_scores, const detail::SmallBandBatch<Lane>& batch) {
+            detail::levenshtein_simd_narrow_band<Lane>(batch_scores, batch, s2, max);
+            if (batch.has_short) detail::levenshtein_simd_narrow_short<Lane>(batch_scores, batch, s2, max);
+        });
+
+        if (weights.insert_cost != 1) {
+            for (size_t i = 0; i < get_input_count(); ++i) {
+                size_t dist = scores[i] * weights.insert_cost;
+                scores[i] = (dist <= score_cutoff) ? dist : score_cutoff + 1;
+            }
+        }
+    }
+
+    size_t length_best_score(size_t len1, size_t len2) const
+    {
+        return (len1 > len2) ? (len1 - len2) * weights.delete_cost : (len2 - len1) * weights.insert_cost;
+    }
+
+    size_t length_maximum(size_t len1, size_t len2) const
+    {
+        return detail::levenshtein_maximum(len1, len2, weights);
+    }
+
+    template <typename InputIt2>
+    size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
+    {
+        return length_maximum(storage.str_lens[s1_idx], s2.size());
+    }
+
+    size_t get_input_count() const noexcept
+    {
+        return storage.input_count;
+    }
+
+    Storage storage;
     LevenshteinWeightTable weights;
 };
 } /* namespace experimental */

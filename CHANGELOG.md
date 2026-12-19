@@ -1,13 +1,20 @@
 ## Changelog
 
-## [4.1.0] - 2026-12-17
+## [4.2.0]
+
+### Added
+- add `experimental::MultiLevenshteinSmallBand<MaxCutoff>`, which uses 8, 16 or 32 bit SIMD lanes for score cutoffs up to 3, 7 or 15. It is faster than `MultiLevenshteinLong` for these cutoffs
+
 ### Performance
-- add optimization to MultiLevenshteinLong and MultiOSALong for small bands
 - Damerau Levenshtein distance uses a bit-parallel implementation (up to ~60x faster for long strings, up to ~100x for short ones). It works on 64 characters at a time and only calculates the blocks inside of an Ukkonen band when a score_cutoff is passed
 
 ### Added
 - add `experimental::MultiDamerauLevenshtein<MaxLen>` (requires `RAPIDFUZZ_SIMD`), which calculates the Damerau Levenshtein distance of multiple strings up to 64 characters in parallel
 - add `experimental::MultiDamerauLevenshteinLong` (requires `RAPIDFUZZ_SIMD`), which does the same for longer strings
+
+## [4.1.0] - 2026-12-17
+### Performance
+- add optimization to MultiLevenshteinLong and MultiOSALong for small bands
 
 ## [4.0.0] - 2026-12-17
 ### Removed
