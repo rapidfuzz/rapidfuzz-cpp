@@ -332,8 +332,23 @@ void check_bitparallel(const Str& s1, const Str& s2)
                     rapidfuzz::detail::PatternMatchVector(r1), s1.size(), r2) == reference);
     }
     /* the block kernel is also valid for short patterns */
-    REQUIRE(rapidfuzz::detail::damerau_levenshtein_bitparallel_block(
-                rapidfuzz::detail::BlockPatternMatchVector(r1), s1.size(), r2) == reference);
+    rapidfuzz::detail::BlockPatternMatchVector PM(r1);
+    REQUIRE(rapidfuzz::detail::damerau_levenshtein_bitparallel_block(PM, s1.size(), r2) == reference);
+
+    /* Ukkonen band: cutoffs around the distance and a few others have to give the reference or cutoff + 1 */
+    std::vector<size_t> cutoffs = {0, 1, 2, 3, reference / 2, reference + 2, reference + 70};
+    if (reference > 0) cutoffs.push_back(reference - 1);
+    cutoffs.push_back(reference);
+    cutoffs.push_back(reference + 1);
+    for (size_t cutoff : cutoffs) {
+        size_t expected = reference <= cutoff ? reference : cutoff + 1;
+        INFO("cutoff = " << cutoff << ", reference = " << reference);
+        REQUIRE(rapidfuzz::detail::damerau_levenshtein_bitparallel_block(PM, s1.size(), r2, cutoff) ==
+                expected);
+        /* the single word kernel ignores the cutoff, a value above the cutoff is sufficient */
+        size_t result = rapidfuzz::detail::damerau_levenshtein_bitparallel(r1, r2, cutoff);
+        REQUIRE((reference <= cutoff ? result == reference : result > cutoff));
+    }
 }
 
 template <typename CharT>
@@ -397,6 +412,21 @@ TEST_CASE("DamerauLevenshtein bit-parallel")
             }
             else
                 s2 = random_edits(engine, s1, alphabet, 12);
+            check_bitparallel(s1, s2);
+            check_bitparallel(s2, s1);
+        }
+    }
+
+    SECTION("long similar strings with many edits (narrow band, blocks entering / leaving the band)")
+    {
+        std::mt19937 engine(99);
+        for (int iter = 0; iter < 3000; ++iter) {
+            size_t alphabet = 2 + engine() % 20;
+            size_t len = 65 + engine() % 700;
+            std::string s1;
+            for (size_t i = 0; i < len; ++i)
+                s1 += static_cast<char>('a' + engine() % alphabet);
+            std::string s2 = random_edits(engine, s1, alphabet, 1 + engine() % 60);
             check_bitparallel(s1, s2);
             check_bitparallel(s2, s1);
         }

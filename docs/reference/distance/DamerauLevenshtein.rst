@@ -28,10 +28,9 @@ Implementation Notes
   The algorithm is described by :cite:t:`2026:vesalainen`.
   It processes 64 characters of the shorter string at a time, so the time complexity is ``O(N * M / 64)``.
 
-- If ``score_cutoff`` is small compared to the length of the strings the algorithm by Zhao and Sahni
-  :cite:t:`2020:zhaosahni` is used instead. It has a time complexity of ``O(score_cutoff * M)`` and a memory usage
-  of ``O(N + M)``. Only the cells of the matrix inside of an Ukkonen band :cite:`1985:ukkonen` are calculated
-  and the matrix is stored using 16, 32 or 64 bit integers depending on the length of the strings.
+- If ``score_cutoff`` is small compared to the length of the strings, only the blocks of 64 characters which
+  contain a cell inside of an Ukkonen band :cite:`1985:ukkonen` are calculated. This reduces the time
+  complexity to ``O(score_cutoff * M / 64)``.
 
 - ``experimental::MultiDamerauLevenshtein<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple
   strings in parallel using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough

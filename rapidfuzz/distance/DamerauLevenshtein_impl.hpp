@@ -285,17 +285,26 @@ void damerau_levenshtein_bitparallel_simd(MutableRange<size_t> scores, const Blo
 /*
  * Blockwise version of damerau_levenshtein_bitparallel_word for longer strings.
  *
- * Within a column the blocks are processed from the lowest to the highest row. Besides the horizontal
- * delta (as in the blockwise algorithm of Myers) the following values are passed on to the next block:
- *  - the carry of the addition used to find the end of a transposition with deletions in between. The
- *    bit can travel through an arbitrary number of blocks.
- *  - the bit that is shifted out of (PM_j & ~TX) << 1 and of (TXI & PM_j) << 1
- * The horizontal delta only modifies the match vector used to calculate D0. The transposition vectors
- * always use the real match vector.
+ * Blocks of one column are processed from the lowest to the highest row. Besides the horizontal delta
+ * (as in the blockwise algorithm of Myers) the following is passed on to the next block:
+ *  - the carry of the addition that finds the end of a transposition with deletions in between
+ *    (it can travel through any number of blocks)
+ *  - the bits shifted out of (PM_j & ~TX) << 1 and (TXI & PM_j) << 1
+ * The horizontal delta only modifies the match vector used for D0, the transposition vectors always use
+ * the real match vector.
+ *
+ * Only blocks containing a cell of a diagonal band are calculated. Cells outside of it can not be part of an
+ * alignment with cost <= max, so ignoring them (carries, transposition candidates, vertical deltas) only
+ * increases cells outside of the band. A block entering the band starts with vertical delta +1 in every row
+ * and no transposition candidates. This is no valid matrix column, so the transposition vector is treated
+ * like a match when propagating zero diagonal deltas (see PM_m).
+ *
+ * Returns the distance, or a value > max if the distance is larger than max.
  */
 template <typename InputIt2>
 size_t damerau_levenshtein_bitparallel_block(const BlockPatternMatchVector& PM, size_t len1,
-                                             const Range<InputIt2>& s2)
+                                             const Range<InputIt2>& s2,
+                                             size_t max = std::numeric_limits<size_t>::max())
 {
     assert(len1 != 0);
 
@@ -313,33 +322,64 @@ size_t damerau_levenshtein_bitparallel_block(const BlockPatternMatchVector& PM, 
     static constexpr bool extended_ascii_only =
         BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
 
-    const size_t words = PM.size();
-    const unsigned last_shift = static_cast<unsigned>((len1 - 1) % 64);
-    std::vector<Row> vecs(words);
-    size_t dist = len1;
+    const size_t len2 = s2.size();
+    if (max < abs_diff(len1, len2)) return max + 1;
 
+    const size_t word_size = 64;
+    const size_t words = PM.size();
+    const unsigned last_shift = static_cast<unsigned>((len1 - 1) % word_size);
+
+    /* diagonal band (cell (i, j), 1-based, is on diagonal j - i), widened by one diagonal since transposition
+     * candidates lie one diagonal further out */
+    const ptrdiff_t delta = static_cast<ptrdiff_t>(len2) - static_cast<ptrdiff_t>(len1);
+    const ptrdiff_t abs_delta = delta < 0 ? -delta : delta;
+    const ptrdiff_t band_max = static_cast<ptrdiff_t>(std::min(max, std::max(len1, len2)));
+    const ptrdiff_t slack = (band_max - abs_delta) / 2;
+    const ptrdiff_t diag_lo = std::min<ptrdiff_t>(0, delta) - slack - 1;
+    const ptrdiff_t diag_hi = std::max<ptrdiff_t>(0, delta) + slack + 1;
+
+    /* first / last block containing a cell of the band in column j (1-based) */
+    auto band_first_block = [&](ptrdiff_t j) {
+        ptrdiff_t row = std::max<ptrdiff_t>(1, j - diag_hi);
+        return static_cast<size_t>(row - 1) / word_size;
+    };
+    auto band_last_block = [&](ptrdiff_t j) {
+        ptrdiff_t row = std::min<ptrdiff_t>(static_cast<ptrdiff_t>(len1), j - diag_lo);
+        return static_cast<size_t>(row - 1) / word_size;
+    };
+
+    std::vector<Row> vecs(words);
+    /* score in the last row of each block */
+    std::vector<size_t> scores(words);
+    for (size_t i = 0; i + 1 < words; ++i)
+        scores[i] = (i + 1) * word_size;
+    scores[words - 1] = len1;
+
+    size_t first_block = 0;
+    size_t last_block = band_last_block(1);
+
+    size_t col = 0;
     for (const auto& ch : s2) {
-        /* PM_row[0] is the match vector of the current word. Rows of 1 byte characters cover all words,
-         * for other characters a row covers the group_size words of one group, so the (hashmap) lookup is
-         * only required once per group and the vector of the next word is reused in the next iteration */
-        const uint64_t* PM_row = PM.get_row(0, ch);
-        uint64_t PM_j = PM_row[0];
+        /* blocks entering the band start with vertical delta +1 */
+        {
+            const size_t target = band_last_block(static_cast<ptrdiff_t>(col) + 1);
+            while (last_block < target) {
+                ++last_block;
+                vecs[last_block] = Row();
+                size_t chars_in_block = (last_block + 1 == words) ? ((len1 - 1) % word_size + 1) : word_size;
+                scores[last_block] = scores[last_block - 1] + chars_in_block;
+            }
+            first_block = band_first_block(static_cast<ptrdiff_t>(col) + 1);
+        }
+
         uint64_t HP_carry = 1;
         uint64_t HN_carry = 0;
         uint64_t add_carry = 0;
         uint64_t shift_carry_pm = 0;
         uint64_t shift_carry_txi = 0;
 
-        for (size_t word = 0; word < words; ++word) {
+        auto advance_block = [&](size_t word, uint64_t PM_j, uint64_t PM_next) {
             Row& r = vecs[word];
-            uint64_t PM_next = 0;
-            if (word + 1 < words) {
-                if (extended_ascii_only || (word + 1) % BlockPatternMatchVector::group_size != 0)
-                    ++PM_row;
-                else
-                    PM_row = PM.get_row(word + 1, ch);
-                PM_next = PM_row[0];
-            }
             const unsigned out_shift = (word + 1 == words) ? last_shift : 63;
 
             const uint64_t pm_tx = PM_j & ~r.TX;
@@ -352,9 +392,11 @@ size_t damerau_levenshtein_bitparallel_block(const BlockPatternMatchVector& PM, 
             shift_carry_txi = txi_pm >> 63;
             const uint64_t TX = TXD | txi_shifted;
 
-            /* a negative horizontal delta is handled like a match in the lowest row */
-            const uint64_t PM_m = PM_j | HN_carry;
-            const uint64_t D0 = (((PM_m & r.VP) + r.VP) ^ r.VP) | PM_m | r.VN | TX;
+            /* a negative horizontal delta acts like a match in the lowest row. A transposition acts like a
+             * match as well, so its zero diagonal delta is propagated along following +1 vertical deltas
+             * (only needed for blocks entering the band late, not in a real column) */
+            const uint64_t PM_m = PM_j | HN_carry | TX;
+            const uint64_t D0 = (((PM_m & r.VP) + r.VP) ^ r.VP) | PM_m | r.VN;
             uint64_t HP = r.VN | ~(D0 | r.VP);
             uint64_t HN = r.VP & D0;
 
@@ -362,6 +404,8 @@ size_t damerau_levenshtein_bitparallel_block(const BlockPatternMatchVector& PM, 
 
             const uint64_t HP_out = (HP >> out_shift) & 1;
             const uint64_t HN_out = (HN >> out_shift) & 1;
+            scores[word] += static_cast<size_t>(HP_out);
+            scores[word] -= static_cast<size_t>(HN_out);
 
             HP = (HP << 1) | HP_carry;
             HN = (HN << 1) | HN_carry;
@@ -372,22 +416,42 @@ size_t damerau_levenshtein_bitparallel_block(const BlockPatternMatchVector& PM, 
 
             HP_carry = HP_out;
             HN_carry = HN_out;
+        };
+
+        /* PM_row[0] is the match vector of the current word. A row covers all words for 1 byte characters and
+         * one group of words otherwise, so the lookup is only needed once per group and the vector of the
+         * next word is reused in the next iteration. PM_next feeds the top bit of TXI. */
+        const uint64_t* PM_row = PM.get_row(first_block, ch);
+        uint64_t PM_j = PM_row[0];
+        for (size_t word = first_block; word <= last_block; ++word) {
+            uint64_t PM_next = 0;
+            if (word + 1 < words) {
+                if (extended_ascii_only || (word + 1) % BlockPatternMatchVector::group_size != 0)
+                    ++PM_row;
+                else
+                    PM_row = PM.get_row(word + 1, ch);
+                PM_next = PM_row[0];
+            }
+            advance_block(word, PM_j, PM_next);
             PM_j = PM_next;
         }
 
-        dist += HP_carry;
-        dist -= HN_carry;
+        ++col;
     }
 
-    return dist;
+    if (last_block + 1 != words) return max + 1;
+
+    size_t dist = scores[words - 1];
+    return (dist <= max) ? dist : max + 1;
 }
 
 template <typename InputIt1, typename InputIt2>
-size_t damerau_levenshtein_bitparallel(const Range<InputIt1>& s1, const Range<InputIt2>& s2)
+size_t damerau_levenshtein_bitparallel(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                       size_t max = std::numeric_limits<size_t>::max())
 {
     if (s1.size() <= 64) return damerau_levenshtein_bitparallel_word(PatternMatchVector(s1), s1.size(), s2);
 
-    return damerau_levenshtein_bitparallel_block(BlockPatternMatchVector(s1), s1.size(), s2);
+    return damerau_levenshtein_bitparallel_block(BlockPatternMatchVector(s1), s1.size(), s2, max);
 }
 
 template <typename InputIt1, typename InputIt2>
@@ -400,14 +464,6 @@ size_t damerau_levenshtein_distance_banded(const Range<InputIt1>& s1, const Rang
         return damerau_levenshtein_distance_zhao<int32_t>(s1, s2, max);
     else
         return damerau_levenshtein_distance_zhao<int64_t>(s1, s2, max);
-}
-
-// todo: drop once we have ukkonen bands in the bitparallel implementation
-inline bool damerau_levenshtein_use_bitparallel(size_t len1, size_t len2, size_t max)
-{
-    size_t blocks = ceil_div(std::min(len1, len2), 64);
-    size_t band = 2 * std::min(max, std::max(len1, len2)) + 1;
-    return blocks == 1 || band >= blocks * 2;
 }
 
 template <typename InputIt1, typename InputIt2>
@@ -424,13 +480,9 @@ size_t damerau_levenshtein_distance(Range<InputIt1> s1, Range<InputIt2> s2, size
         return (dist <= max) ? dist : max + 1;
     }
 
-    if (damerau_levenshtein_use_bitparallel(s1.size(), s2.size(), max)) {
-        size_t dist = (s1.size() <= s2.size()) ? damerau_levenshtein_bitparallel(s1, s2)
-                                               : damerau_levenshtein_bitparallel(s2, s1);
-        return (dist <= max) ? dist : max + 1;
-    }
-
-    return damerau_levenshtein_distance_banded(s1, s2, max);
+    size_t dist = (s1.size() <= s2.size()) ? damerau_levenshtein_bitparallel(s1, s2, max)
+                                           : damerau_levenshtein_bitparallel(s2, s1, max);
+    return (dist <= max) ? dist : max + 1;
 }
 
 template <typename InputIt1, typename InputIt2>
@@ -449,13 +501,9 @@ size_t damerau_levenshtein_distance(const BlockPatternMatchVector& PM, Range<Inp
     const size_t blocks2 = ceil_div(s2.size(), 64);
     if (2 * blocks2 * s1.size() < blocks1 * s2.size()) return damerau_levenshtein_distance(s1, s2, max);
 
-    if (damerau_levenshtein_use_bitparallel(s1.size(), s2.size(), max)) {
-        size_t dist = (s1.size() <= 64) ? damerau_levenshtein_bitparallel_word(PM, s1.size(), s2)
-                                        : damerau_levenshtein_bitparallel_block(PM, s1.size(), s2);
-        return (dist <= max) ? dist : max + 1;
-    }
-
-    return damerau_levenshtein_distance_banded(s1, s2, max);
+    size_t dist = (s1.size() <= 64) ? damerau_levenshtein_bitparallel_word(PM, s1.size(), s2)
+                                    : damerau_levenshtein_bitparallel_block(PM, s1.size(), s2, max);
+    return (dist <= max) ? dist : max + 1;
 }
 
 /*
