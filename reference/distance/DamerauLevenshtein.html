@@ -748,7 +748,8 @@ contain a cell inside of an Ukkonen band <span class="bibtex-citation" id="id3">
 complexity to <code class="docutils literal notranslate"><span class="pre">O(score_cutoff</span> <span class="pre">*</span> <span class="pre">M</span> <span class="pre">/</span> <span class="pre">64)</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">experimental::MultiDamerauLevenshtein&lt;MaxLen&gt;</span></code> (requires <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code>) calculates the score of multiple
 strings in parallel using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough
-(up to 64 characters).</p></li>
+(up to 64 characters). <code class="docutils literal notranslate"><span class="pre">experimental::MultiDamerauLevenshteinLong</span></code> does the same for longer strings, using
+the blockwise algorithm with the Ukkonen band.</p></li>
 </ul>
 <section id="editops-opcodes">
 <h3>Editops / Opcodes<a class="headerlink" href="#editops-opcodes" title="Link to this heading">¶</a></h3>
