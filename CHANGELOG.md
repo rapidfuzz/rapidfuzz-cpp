@@ -7,6 +7,7 @@
 
 ### Added
 - add `experimental::MultiDamerauLevenshtein<MaxLen>` (requires `RAPIDFUZZ_SIMD`), which calculates the Damerau Levenshtein distance of multiple strings up to 64 characters in parallel
+- add `experimental::MultiDamerauLevenshteinLong` (requires `RAPIDFUZZ_SIMD`), which does the same for longer strings
 
 ## [4.0.0] - 2026-12-17
 ### Removed

@@ -246,6 +246,75 @@ private:
     std::vector<VecType> str_lens;
     std::vector<VecType> str_masks;
 };
+
+struct MultiDamerauLevenshteinLong
+    : public detail::MultiDistanceBase<MultiDamerauLevenshteinLong, size_t, 0,
+                                       std::numeric_limits<int64_t>::max()> {
+private:
+    friend detail::MultiDistanceBase<MultiDamerauLevenshteinLong, size_t, 0,
+                                     std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiDamerauLevenshteinLong, size_t>;
+
+public:
+    MultiDamerauLevenshteinLong(size_t count, size_t longest_len) : storage(count, longest_len)
+    {}
+
+    size_t result_count() const
+    {
+        return storage.result_count();
+    }
+
+    template <typename Sentence1>
+    void insert(const Sentence1& s1_)
+    {
+        insert(detail::to_begin(s1_), detail::to_end(s1_));
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        storage.insert(first1, last1);
+        str_lens.push_back(static_cast<size_t>(std::distance(first1, last1)));
+        this->track_len(str_lens.back());
+    }
+
+private:
+    template <typename InputIt2>
+    void _distance(size_t* scores, size_t score_count, const detail::Range<InputIt2>& s2,
+                   size_t score_cutoff = std::numeric_limits<size_t>::max()) const
+    {
+        storage.for_each_group(scores, score_count,
+                               [&](size_t* group_scores, const detail::BlockPatternMatchVector& PM,
+                                   size_t word_offset, size_t words, const size_t* lens1) {
+                                   detail::damerau_levenshtein_simd_blockwise(group_scores, PM, word_offset,
+                                                                              words, lens1, s2, score_cutoff);
+                               });
+    }
+
+    static size_t length_best_score(size_t len1, size_t len2)
+    {
+        return (len1 > len2) ? len1 - len2 : len2 - len1;
+    }
+
+    static size_t length_maximum(size_t len1, size_t len2)
+    {
+        return std::max(len1, len2);
+    }
+
+    template <typename InputIt2>
+    size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
+    {
+        return length_maximum(str_lens[s1_idx], s2.size());
+    }
+
+    size_t get_input_count() const noexcept
+    {
+        return str_lens.size();
+    }
+
+    std::vector<size_t> str_lens;
+    detail::MultiLongPatternStorage storage;
+};
 } /* namespace experimental */
 #endif
 

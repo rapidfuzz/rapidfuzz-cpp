@@ -280,6 +280,191 @@ void damerau_levenshtein_bitparallel_simd(MutableRange<size_t> scores, const Blo
         }
     }
 }
+
+/*
+ * Blockwise Damerau-Levenshtein distance (see damerau_levenshtein_bitparallel_block) of a group of
+ * native_simd<uint64_t>::size strings (one per lane) against s2. See MultiLongPatternStorage for the layout of
+ * the bit vectors.
+ *
+ * The band only depends on the diagonals, so all lanes process the same blocks in every column. It is the
+ * union of the bands of all lanes. Instead of tracking the score of the last row of every lane, the distance
+ * is calculated from the vertical deltas in the final column: D[m][n] = D[0][n] + sum(VP) - sum(VN).
+ *
+ * @param dists   result array with `lanes` elements. Receives the distance for every lane, or max + 1 when
+ *                it exceeds max
+ */
+template <typename InputIt2>
+void damerau_levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t word_offset,
+                                        size_t words, const size_t* lens1, const Range<InputIt2>& s2,
+                                        size_t max)
+{
+#    ifdef RAPIDFUZZ_AVX2
+    using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
+#    else
+    using namespace simd_sse2;
+#    endif
+    static constexpr size_t lanes = native_simd<uint64_t>::size;
+    static constexpr ptrdiff_t word_size = 64;
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
+    const size_t len2 = s2.size();
+    const ptrdiff_t n = static_cast<ptrdiff_t>(len2);
+
+    /* union of the diagonals [lo, hi] (column - row) of all lanes, which can be part of a path with at most
+     * max edits. Widened by one diagonal like in damerau_levenshtein_bitparallel_block. */
+    ptrdiff_t band_lo = 0;
+    ptrdiff_t band_hi = 0;
+    bool any_active = false;
+    bool active[lanes];
+
+    for (size_t j = 0; j < lanes; ++j) {
+        size_t m = lens1[j];
+        active[j] = false;
+        if (m == 0) {
+            dists[j] = (len2 <= max) ? len2 : max + 1;
+            continue;
+        }
+
+        dists[j] = max + 1;
+        size_t k = std::min(max, std::max(m, len2));
+        if (abs_diff(m, len2) > k) continue;
+
+        active[j] = true;
+        ptrdiff_t delta = n - static_cast<ptrdiff_t>(m);
+        ptrdiff_t half = static_cast<ptrdiff_t>((k - abs_diff(m, len2)) / 2);
+        ptrdiff_t lo = std::min<ptrdiff_t>(0, delta) - half - 1;
+        ptrdiff_t hi = std::max<ptrdiff_t>(0, delta) + half + 1;
+        band_lo = any_active ? std::min(band_lo, lo) : lo;
+        band_hi = any_active ? std::max(band_hi, hi) : hi;
+        any_active = true;
+    }
+
+    if (!any_active) return;
+
+    /* blocks which are not part of the band yet are still in their initial state */
+    std::vector<uint64_t> VP(words * lanes, ~UINT64_C(0));
+    std::vector<uint64_t> VN(words * lanes, 0);
+    std::vector<uint64_t> PMs(words * lanes, 0);
+    std::vector<uint64_t> TXs(words * lanes, 0);
+    std::vector<uint64_t> TXIs(words * lanes, 0);
+
+    /* T is the score D[64 * first_block][column] of the row above the first block of the band */
+    std::array<uint64_t, lanes> T;
+    T.fill(0);
+    size_t first_block = 0;
+
+    const native_simd<uint64_t> zero(static_cast<uint64_t>(0));
+    const native_simd<uint64_t> one(static_cast<uint64_t>(1));
+
+    /* carry of a + b = sum (bitwise, no unsigned 64 bit compare required) */
+    auto carry_of = [](const native_simd<uint64_t>& a, const native_simd<uint64_t>& b,
+                       const native_simd<uint64_t>& sum) {
+        return ((a & b) | andnot(a | b, sum)) >> 63;
+    };
+
+    auto iter_s2 = s2.begin();
+    for (ptrdiff_t col = 1; col <= n; ++col, ++iter_s2) {
+        /* band in bit indices (row - 1) */
+        ptrdiff_t first_bit = col - band_hi - 1;
+        ptrdiff_t last_bit = col - band_lo - 1;
+        size_t new_first = first_bit > 0 ? static_cast<size_t>(first_bit / word_size) : 0;
+        size_t last_block = std::min(words - 1, static_cast<size_t>(last_bit / word_size));
+
+        /* the band left the matrix, so the distance is larger than max for all lanes */
+        if (new_first >= words) return;
+
+        /* the blocks above the band do not change anymore. Move their score into T */
+        for (; first_block < new_first; ++first_block) {
+            auto vp = popcount(native_simd<uint64_t>(&VP[first_block * lanes]));
+            auto vn = popcount(native_simd<uint64_t>(&VN[first_block * lanes]));
+            for (size_t j = 0; j < lanes; ++j)
+                T[j] += static_cast<uint64_t>(vp[j]) - static_cast<uint64_t>(vn[j]);
+        }
+        for (size_t j = 0; j < lanes; ++j)
+            T[j] += 1;
+
+        native_simd<uint64_t> HP_carry = one;
+        native_simd<uint64_t> HN_carry(zero);
+        native_simd<uint64_t> add_carry(zero);
+        native_simd<uint64_t> shift_carry_pm(zero);
+        native_simd<uint64_t> shift_carry_txi(zero);
+
+        const uint64_t* PM_row = nullptr;
+        RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) PM_row = PM.get_row(word_offset, *iter_s2);
+        auto get_PM_block = [&](size_t block) {
+            return extended_ascii_only ? PM_row + block * lanes
+                                       : PM.get_row(word_offset + block * lanes, *iter_s2);
+        };
+
+        native_simd<uint64_t> PM_j(get_PM_block(first_block));
+        for (size_t block = first_block; block <= last_block; ++block) {
+            /* the top bit of TXI depends on the next block */
+            native_simd<uint64_t> PM_next(zero);
+            if (block + 1 < words) PM_next = native_simd<uint64_t>(get_PM_block(block + 1));
+
+            native_simd<uint64_t> VP_b(&VP[block * lanes]);
+            native_simd<uint64_t> VN_b(&VN[block * lanes]);
+            native_simd<uint64_t> PM_old(&PMs[block * lanes]);
+            native_simd<uint64_t> TX_old(&TXs[block * lanes]);
+            native_simd<uint64_t> TXI_old(&TXIs[block * lanes]);
+
+            /* transposition with deletions in between: carry of an addition through VP */
+            native_simd<uint64_t> pm_tx = andnot(PM_j, TX_old);
+            native_simd<uint64_t> pm_shifted = (pm_tx << 1) | shift_carry_pm;
+            shift_carry_pm = pm_tx >> 63;
+            native_simd<uint64_t> add_b = andnot(VP_b, PM_old | PM_j);
+            native_simd<uint64_t> sum1 = pm_shifted + add_b;
+            native_simd<uint64_t> sum2 = sum1 + add_carry;
+            add_carry = carry_of(pm_shifted, add_b, sum1) | carry_of(sum1, add_carry, sum2);
+            native_simd<uint64_t> TXD = PM_old & sum2;
+
+            /* transposition with insertions in between */
+            native_simd<uint64_t> txi_pm = TXI_old & PM_j;
+            native_simd<uint64_t> txi_shifted = (txi_pm << 1) | shift_carry_txi;
+            shift_carry_txi = txi_pm >> 63;
+            native_simd<uint64_t> TX = TXD | txi_shifted;
+
+            native_simd<uint64_t> X = PM_j | HN_carry | TX;
+            native_simd<uint64_t> D0 = (((X & VP_b) + VP_b) ^ VP_b) | X | VN_b;
+            native_simd<uint64_t> HP = VN_b | ~(D0 | VP_b);
+            native_simd<uint64_t> HN = D0 & VP_b;
+
+            (andnot((PM_j >> 1) | (PM_next << 63), TX) | (TXI_old & HP)).storeu(&TXIs[block * lanes]);
+            TX.storeu(&TXs[block * lanes]);
+            PM_j.storeu(&PMs[block * lanes]);
+
+            native_simd<uint64_t> HP_carry_next = HP >> 63;
+            native_simd<uint64_t> HN_carry_next = HN >> 63;
+            HP = (HP << 1) | HP_carry;
+            HN = (HN << 1) | HN_carry;
+            HP_carry = HP_carry_next;
+            HN_carry = HN_carry_next;
+
+            (HN | ~(D0 | HP)).storeu(&VP[block * lanes]);
+            (HP & D0).storeu(&VN[block * lanes]);
+
+            PM_j = PM_next;
+        }
+    }
+
+    for (size_t j = 0; j < lanes; ++j) {
+        size_t m = lens1[j];
+        if (!active[j]) continue;
+
+        uint64_t dist = T[j];
+        for (size_t block = first_block; block < words; ++block) {
+            size_t bits = (m > block * 64) ? std::min<size_t>(64, m - block * 64) : 0;
+            if (bits == 0) break;
+            uint64_t mask = (bits == 64) ? ~UINT64_C(0) : ((UINT64_C(1) << bits) - 1);
+            dist += popcount(VP[block * lanes + j] & mask);
+            dist -= popcount(VN[block * lanes + j] & mask);
+        }
+        dists[j] = (dist <= max) ? static_cast<size_t>(dist) : max + 1;
+    }
+}
 #endif
 
 /*

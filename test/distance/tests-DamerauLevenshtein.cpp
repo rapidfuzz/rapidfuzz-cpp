@@ -634,6 +634,116 @@ TEST_CASE("MultiDamerauLevenshtein")
         check_multi_damerau_levenshtein<64, char32_t>(engine, alphabet + 300, count);
     }
 }
+
+namespace {
+template <typename CharT>
+void check_multi_damerau_levenshtein_long(std::mt19937& engine, size_t alphabet_base)
+{
+    using Str = std::basic_string<CharT>;
+    /* lengths around the block boundaries, so transpositions and the band cross them */
+    static const size_t lens[] = {0, 1, 2, 63, 64, 65, 66, 127, 128, 129, 200, 300, 500};
+    const size_t nlens = sizeof(lens) / sizeof(lens[0]);
+
+    size_t alphabet = 2 + engine() % 6;
+    size_t count = 1 + engine() % 11;
+    auto gen = [&](size_t len) {
+        Str str;
+        for (size_t i = 0; i < len; ++i)
+            str += static_cast<CharT>(alphabet_base + engine() % alphabet);
+        return str;
+    };
+    /* length preserving edits give equal length strings, so the band is as narrow as possible */
+    const bool keep_len = engine() % 4 == 0;
+    auto edit = [&](Str s, size_t edits) {
+        for (size_t e = 0; e < edits && s.size() > 2; ++e) {
+            size_t pos = engine() % (s.size() - 1);
+            switch (keep_len ? 2 + engine() % 3 : engine() % 5) {
+            case 0: s.erase(pos, 1); break;
+            case 1: s.insert(pos, 1, static_cast<CharT>(alphabet_base + engine() % alphabet)); break;
+            case 2: s[pos] = static_cast<CharT>(alphabet_base + engine() % alphabet); break;
+            case 3: std::swap(s[pos], s[pos + 1]); break;
+            default: std::swap(s[pos], s[std::min(s.size() - 1, pos + 2 + engine() % 70)]); break;
+            }
+        }
+        return s;
+    };
+
+    bool similar = engine() % 3 != 0;
+    Str base = gen(lens[engine() % nlens] + engine() % 3);
+    std::vector<Str> inputs;
+    size_t max_len = 0;
+    for (size_t i = 0; i < count; ++i) {
+        inputs.push_back(similar ? edit(base, engine() % 12) : gen(lens[engine() % nlens]));
+        max_len = std::max(max_len, inputs.back().size());
+    }
+
+    rapidfuzz::experimental::MultiDamerauLevenshteinLong scorer(count, max_len);
+    for (const auto& s1 : inputs)
+        scorer.insert(s1);
+
+    Str s2 = similar ? edit(base, engine() % 12) : gen(lens[engine() % nlens]);
+    std::vector<size_t> results(scorer.result_count());
+    std::vector<size_t> references;
+    for (const auto& s1 : inputs)
+        references.push_back(rapidfuzz_reference::damerau_levenshtein_distance(s1, s2));
+
+    for (size_t cutoff : {std::numeric_limits<size_t>::max(), size_t(0), size_t(1), size_t(5), size_t(30),
+                          size_t(engine() % 300), size_t(engine() % 100)})
+    {
+        scorer.distance(results.data(), results.size(), s2, cutoff);
+        for (size_t i = 0; i < inputs.size(); ++i) {
+            size_t expected = references[i] <= cutoff ? references[i] : cutoff + 1;
+            INFO("lane = " << i << ", len1 = " << inputs[i].size() << ", len2 = " << s2.size()
+                           << ", cutoff = " << cutoff << ", reference = " << references[i]);
+            REQUIRE(results[i] == expected);
+        }
+    }
+}
+} // namespace
+
+TEST_CASE("MultiDamerauLevenshteinLong")
+{
+    SECTION("single transposition with a narrow band")
+    {
+        for (size_t len : std::initializer_list<size_t>{66, 74, 130, 200}) {
+            std::string s1;
+            for (size_t i = 0; i < len; ++i)
+                s1 += static_cast<char>('c' + i % 20);
+            for (size_t gap : std::initializer_list<size_t>{0, 1, 5, 70}) {
+                for (size_t pos = 0; pos + gap + 2 <= len; pos += 7) {
+                    std::string s2 = s1;
+                    std::swap(s2[pos], s2[pos + gap + 1]);
+                    /* alternatively transpose adjacent characters with insertions in between */
+                    if (gap % 2 == 1) {
+                        s2 = s1;
+                        std::swap(s2[pos], s2[pos + 1]);
+                        s2.insert(pos + 1, std::string(gap, 'x'));
+                    }
+                    rapidfuzz::experimental::MultiDamerauLevenshteinLong scorer(2, len);
+                    scorer.insert(s1);
+                    scorer.insert(s2);
+                    size_t reference = rapidfuzz_reference::damerau_levenshtein_distance(s1, s2);
+                    std::vector<size_t> results(scorer.result_count());
+                    for (size_t cutoff : std::initializer_list<size_t>{0, 1, 2, reference, reference + 1}) {
+                        scorer.distance(results.data(), results.size(), s2, cutoff);
+                        INFO("len = " << len << ", pos = " << pos << ", gap = " << gap
+                                      << ", cutoff = " << cutoff);
+                        REQUIRE(results[0] == (reference <= cutoff ? reference : cutoff + 1));
+                        REQUIRE(results[1] == 0);
+                    }
+                }
+            }
+        }
+    }
+
+    std::mt19937 engine(31415);
+    for (int iter = 0; iter < 250; ++iter) {
+        check_multi_damerau_levenshtein_long<char>(engine, 1);
+        check_multi_damerau_levenshtein_long<uint16_t>(engine, 1);
+        /* characters outside of the extended ascii range use the hashmap of the pattern match vector */
+        check_multi_damerau_levenshtein_long<char32_t>(engine, 300);
+    }
+}
 #endif
 
 TEST_CASE("DamerauLevenshtein editops")

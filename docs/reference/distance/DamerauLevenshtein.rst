@@ -34,7 +34,8 @@ Implementation Notes
 
 - ``experimental::MultiDamerauLevenshtein<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple
   strings in parallel using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough
-  (up to 64 characters).
+  (up to 64 characters). ``experimental::MultiDamerauLevenshteinLong`` does the same for longer strings, using
+  the blockwise algorithm with the Ukkonen band.
 
 Editops / Opcodes
 ~~~~~~~~~~~~~~~~~
