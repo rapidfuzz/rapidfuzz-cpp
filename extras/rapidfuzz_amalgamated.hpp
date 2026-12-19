@@ -1,13 +1,19 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-18 14:01:45.303135
+//  Generated: 2026-12-19 12:50:10.046789
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
 //  ----------------------------------------------------------
 #ifndef RAPIDFUZZ_AMALGAMATED_HPP_INCLUDED
 #define RAPIDFUZZ_AMALGAMATED_HPP_INCLUDED
+
+#include <array>
+#include <stdint.h>
+#include <stdio.h>
+#include <type_traits>
+#include <vector>
 
 #include <algorithm>
 #include <array>
@@ -876,6 +882,3097 @@ using RangeVec = std::vector<Range<InputIt>>;
 
 } // namespace detail
 } // namespace rapidfuzz
+
+#include <bitset>
+#include <cassert>
+#include <cstddef>
+#include <limits>
+#include <stdint.h>
+#include <type_traits>
+
+#if defined(_MSC_VER) && !defined(__clang__)
+#    include <intrin.h>
+#endif
+
+#if defined(__has_builtin)
+#    if __has_builtin(__builtin_addcll)
+#        define RAPIDFUZZ_HAS_BUILTIN_ADDCLL 1
+#    endif
+#endif
+
+#if !defined(RAPIDFUZZ_HAS_BUILTIN_ADDCLL) && (defined(__x86_64__) || defined(_M_X64))
+#    if !defined(_MSC_VER) || defined(__clang__)
+#        include <immintrin.h>
+#    endif
+#    define RAPIDFUZZ_HAS_ADDCARRY_U64 1
+#endif
+
+namespace rapidfuzz {
+namespace detail {
+
+template <typename T>
+T bit_mask_lsb(size_t n)
+{
+    T mask = static_cast<T>(-1);
+    if (n < sizeof(T) * 8) {
+        mask += static_cast<T>(static_cast<T>(1) << n);
+    }
+    return mask;
+}
+
+template <typename T>
+bool bittest(T a, int bit)
+{
+    return (a >> bit) & 1;
+}
+
+/*
+ * shift right without undefined behavior for shifts > bit width
+ */
+template <typename U>
+constexpr uint64_t shr64(uint64_t a, U shift)
+{
+    return (shift < 64) ? a >> shift : 0;
+}
+
+/*
+ * shift left without undefined behavior for shifts > bit width
+ */
+template <typename U>
+constexpr uint64_t shl64(uint64_t a, U shift)
+{
+    return (shift < 64) ? a << shift : 0;
+}
+
+inline uint64_t addc64(uint64_t a, uint64_t b, uint64_t carryin, uint64_t* carryout)
+{
+#if defined(RAPIDFUZZ_HAS_BUILTIN_ADDCLL)
+    unsigned long long carry;
+    unsigned long long res = __builtin_addcll(a, b, carryin, &carry);
+    *carryout = carry;
+    return res;
+#elif defined(RAPIDFUZZ_HAS_ADDCARRY_U64)
+    unsigned long long res;
+    *carryout = _addcarry_u64(static_cast<unsigned char>(carryin), a, b, &res);
+    return res;
+#else
+    // this isn't detected as add carry chain by many compilers
+    a += carryin;
+    *carryout = a < carryin;
+    a += b;
+    *carryout |= a < b;
+    return a;
+#endif
+}
+
+template <typename T, typename U>
+RAPIDFUZZ_CONSTEXPR_CXX14 T ceil_div(T a, U divisor)
+{
+    T _div = static_cast<T>(divisor);
+    return a / _div + static_cast<T>(a % _div != 0);
+}
+
+static inline size_t popcount(uint64_t x)
+{
+    return std::bitset<64>(x).count();
+}
+
+static inline size_t popcount(uint32_t x)
+{
+    return std::bitset<32>(x).count();
+}
+
+static inline size_t popcount(uint16_t x)
+{
+    return std::bitset<16>(x).count();
+}
+
+static inline size_t popcount(uint8_t x)
+{
+    static constexpr uint8_t bit_count[256] = {
+        0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5,
+        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
+        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
+        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
+        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
+        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
+        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
+        3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7, 4, 5, 5, 6, 5, 6, 6, 7, 5, 6, 6, 7, 6, 7, 7, 8};
+    return bit_count[x];
+}
+
+template <typename T>
+RAPIDFUZZ_CONSTEXPR_CXX14 T rotl(T x, unsigned int n)
+{
+    unsigned int num_bits = std::numeric_limits<T>::digits;
+    assert(n < num_bits);
+    unsigned int count_mask = num_bits - 1;
+
+#if _MSC_VER && !defined(__clang__)
+#    pragma warning(push)
+/* unary minus operator applied to unsigned type, result still unsigned */
+#    pragma warning(disable : 4146)
+#endif
+    return (x << n) | (x >> (-n & count_mask));
+#if _MSC_VER && !defined(__clang__)
+#    pragma warning(pop)
+#endif
+}
+
+/**
+ * Extract the lowest set bit from a. If no bits are set in a returns 0.
+ */
+template <typename T>
+constexpr T blsi(T a)
+{
+#if _MSC_VER && !defined(__clang__)
+#    pragma warning(push)
+/* unary minus operator applied to unsigned type, result still unsigned */
+#    pragma warning(disable : 4146)
+#endif
+    return a & -a;
+#if _MSC_VER && !defined(__clang__)
+#    pragma warning(pop)
+#endif
+}
+
+/**
+ * Clear the lowest set bit in a.
+ */
+template <typename T>
+constexpr T blsr(T x)
+{
+    return x & (x - 1);
+}
+
+/**
+ * Sets all the lower bits of the result to 1 up to and including lowest set bit (=1) in a.
+ * If a is zero, blsmsk sets all bits to 1.
+ */
+template <typename T>
+constexpr T blsmsk(T a)
+{
+    return a ^ (a - 1);
+}
+
+#if defined(_MSC_VER) && !defined(__clang__)
+static inline unsigned int countr_zero(uint32_t x)
+{
+    unsigned long trailing_zero = 0;
+    _BitScanForward(&trailing_zero, x);
+    return trailing_zero;
+}
+
+#    if defined(_M_ARM) || defined(_M_X64)
+static inline unsigned int countr_zero(uint64_t x)
+{
+    unsigned long trailing_zero = 0;
+    _BitScanForward64(&trailing_zero, x);
+    return trailing_zero;
+}
+#    else
+static inline unsigned int countr_zero(uint64_t x)
+{
+    uint32_t msh = (uint32_t)(x >> 32);
+    uint32_t lsh = (uint32_t)(x & 0xFFFFFFFF);
+    if (lsh != 0) return countr_zero(lsh);
+    return 32 + countr_zero(msh);
+}
+#    endif
+
+#else /*  gcc / clang */
+static inline unsigned int countr_zero(uint32_t x)
+{
+    return static_cast<unsigned int>(__builtin_ctz(x));
+}
+
+static inline unsigned int countr_zero(uint64_t x)
+{
+    return static_cast<unsigned int>(__builtin_ctzll(x));
+}
+#endif
+
+static inline unsigned int countr_zero(uint16_t x)
+{
+    return countr_zero(static_cast<uint32_t>(x));
+}
+
+static inline unsigned int countr_zero(uint8_t x)
+{
+    return countr_zero(static_cast<uint32_t>(x));
+}
+
+#if defined(_MSC_VER) && !defined(__clang__)
+static inline unsigned int countl_zero(uint32_t x)
+{
+    unsigned long index = 0;
+    _BitScanReverse(&index, x);
+    return 31 - index;
+}
+
+#    if defined(_M_ARM) || defined(_M_X64)
+static inline unsigned int countl_zero(uint64_t x)
+{
+    unsigned long index = 0;
+    _BitScanReverse64(&index, x);
+    return 63 - index;
+}
+#    else
+static inline unsigned int countl_zero(uint64_t x)
+{
+    uint32_t msh = (uint32_t)(x >> 32);
+    uint32_t lsh = (uint32_t)(x & 0xFFFFFFFF);
+    if (msh != 0) return countl_zero(msh);
+    return 32 + countl_zero(lsh);
+}
+#    endif
+#else /*  gcc / clang */
+static inline unsigned int countl_zero(uint32_t x)
+{
+    return static_cast<unsigned int>(__builtin_clz(x));
+}
+
+static inline unsigned int countl_zero(uint64_t x)
+{
+    return static_cast<unsigned int>(__builtin_clzll(x));
+}
+#endif
+
+template <typename T, T N, T Pos = 0, bool IsEmpty = (N == 0)>
+struct UnrollImpl;
+
+template <typename T, T N, T Pos>
+struct UnrollImpl<T, N, Pos, false> {
+    template <typename F>
+    static RAPIDFUZZ_FORCE_INLINE void call(F&& f)
+    {
+        RAPIDFUZZ_FORCE_INLINE_CALLS f(Pos);
+        UnrollImpl<T, N - 1, Pos + 1>::call(std::forward<F>(f));
+    }
+};
+
+template <typename T, T N, T Pos>
+struct UnrollImpl<T, N, Pos, true> {
+    template <typename F>
+    static void call(F&&)
+    {}
+};
+
+template <typename T, T N, class F>
+RAPIDFUZZ_CONSTEXPR_CXX14 RAPIDFUZZ_FORCE_INLINE void unroll(F&& f)
+{
+    UnrollImpl<T, N>::call(f);
+}
+
+} // namespace detail
+} // namespace rapidfuzz
+
+namespace rapidfuzz {
+namespace detail {
+
+struct BitvectorHashmap {
+    BitvectorHashmap() : m_map()
+    {}
+
+    template <typename CharT>
+    uint64_t get(CharT key) const noexcept
+    {
+        return m_map[lookup(static_cast<uint64_t>(key))].value;
+    }
+
+    template <typename CharT>
+    const uint64_t* get_ptr(CharT key) const noexcept
+    {
+        return &m_map[lookup(static_cast<uint64_t>(key))].value;
+    }
+
+    template <typename CharT>
+    uint64_t& operator[](CharT key) noexcept
+    {
+        uint32_t i = lookup(static_cast<uint64_t>(key));
+        m_map[i].key = static_cast<uint64_t>(key);
+        return m_map[i].value;
+    }
+
+private:
+    /**
+     * lookup key inside the hashmap using a similar collision resolution
+     * strategy to CPython and Ruby
+     */
+    uint32_t lookup(uint64_t key) const noexcept
+    {
+        uint32_t i = key % 128;
+
+        if (!m_map[i].value || m_map[i].key == key) return i;
+
+        uint64_t perturb = key;
+        while (true) {
+            i = (static_cast<uint64_t>(i) * 5 + perturb + 1) % 128;
+            if (!m_map[i].value || m_map[i].key == key) return i;
+
+            perturb >>= 5;
+        }
+    }
+
+    struct MapElem {
+        uint64_t key = 0;
+        uint64_t value = 0;
+    };
+    std::array<MapElem, 128> m_map;
+};
+
+struct PatternMatchVector {
+    PatternMatchVector() : m_extendedAscii()
+    {}
+
+    template <typename InputIt>
+    PatternMatchVector(const Range<InputIt>& s) : m_extendedAscii()
+    {
+        insert(s);
+    }
+
+    size_t size() const noexcept
+    {
+        return 1;
+    }
+
+    template <typename InputIt>
+    void insert(const Range<InputIt>& s) noexcept
+    {
+        uint64_t mask = 1;
+        for (const auto& ch : s) {
+            insert_mask(ch, mask);
+            mask <<= 1;
+        }
+    }
+
+    template <typename CharT>
+    void insert(CharT key, int64_t pos) noexcept
+    {
+        insert_mask(key, UINT64_C(1) << pos);
+    }
+
+    uint64_t get(char key) const noexcept
+    {
+        /** treat char as value between 0 and 127 for performance reasons */
+        return m_extendedAscii[static_cast<uint8_t>(key)];
+    }
+
+    template <typename CharT>
+    uint64_t get(CharT key) const noexcept
+    {
+        if (key >= 0 && key <= 255)
+            return m_extendedAscii[static_cast<uint8_t>(key)];
+        else
+            return m_map.get(key);
+    }
+
+    template <typename CharT>
+    uint64_t get(size_t block, CharT key) const noexcept
+    {
+        assert(block == 0);
+        (void)block;
+        return get(key);
+    }
+
+    static constexpr size_t group_size = 1;
+
+    /**
+     * all values of 1 byte character types are stored in the extended ascii table. They never require a
+     * hashmap lookup and a pointer returned by get_row is valid for all following blocks
+     */
+    template <typename CharT>
+    static constexpr bool extended_ascii_only() noexcept
+    {
+        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
+    }
+
+    template <typename CharT>
+    const uint64_t* get_row(size_t block, CharT key) const noexcept
+    {
+        assert(block == 0);
+        (void)block;
+        if (key >= 0 && key <= 255)
+            return &m_extendedAscii[static_cast<uint8_t>(key)];
+        else
+            return m_map.get_ptr(key);
+    }
+
+    const uint64_t* get_row(size_t block, char key) const noexcept
+    {
+        return get_row(block, static_cast<uint8_t>(key));
+    }
+
+    void insert_mask(char key, uint64_t mask) noexcept
+    {
+        /** treat char as value between 0 and 127 for performance reasons */
+        m_extendedAscii[static_cast<uint8_t>(key)] |= mask;
+    }
+
+    template <typename CharT>
+    void insert_mask(CharT key, uint64_t mask) noexcept
+    {
+        if (key >= 0 && key <= 255)
+            m_extendedAscii[static_cast<uint8_t>(key)] |= mask;
+        else
+            m_map[key] |= mask;
+    }
+
+private:
+    BitvectorHashmap m_map;
+    std::array<uint64_t, 256> m_extendedAscii;
+};
+
+struct BlockPatternMatchVector {
+    /**
+     * characters outside of 0-255 are stored per group of group_size consecutive blocks:
+     * a hashmap maps the character to a row holding its bitvectors for all blocks of the group.
+     * The simd kernels load a whole simd vector of blocks from a single row, so group_size has to be a
+     * multiple of the number of 64 bit words in a simd vector (4 for AVX2).
+     */
+    static constexpr size_t group_size = 4;
+
+    /**
+     * all values of 1 byte character types are stored in the extended ascii table. They never require a
+     * hashmap lookup and a pointer returned by get_row is valid for all following blocks
+     */
+    template <typename CharT>
+    static constexpr bool extended_ascii_only() noexcept
+    {
+        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
+    }
+
+    BlockPatternMatchVector() = delete;
+
+    BlockPatternMatchVector(size_t str_len)
+        : m_block_count(ceil_div(str_len, 64)), m_extendedAscii(256, m_block_count, 0)
+    {}
+
+    template <typename InputIt>
+    BlockPatternMatchVector(const Range<InputIt>& s) : BlockPatternMatchVector(s.size())
+    {
+        insert(s);
+    }
+
+    size_t size() const noexcept
+    {
+        return m_block_count;
+    }
+
+    template <typename CharT>
+    void insert(size_t block, CharT ch, int pos) noexcept
+    {
+        uint64_t mask = UINT64_C(1) << pos;
+        insert_mask(block, ch, mask);
+    }
+
+    /**
+     * @warning undefined behavior if iterator \p first is greater than \p last
+     * @tparam InputIt
+     * @param first
+     * @param last
+     */
+    template <typename InputIt>
+    void insert(const Range<InputIt>& s) noexcept
+    {
+        uint64_t mask = 1;
+        size_t i = 0;
+        for (auto iter = s.begin(); iter != s.end(); ++iter, ++i) {
+            size_t block = i / 64;
+            insert_mask(block, *iter, mask);
+            mask = rotl(mask, 1);
+        }
+    }
+
+    template <typename CharT>
+    void insert_mask(size_t block, CharT key, uint64_t mask) noexcept
+    {
+        assert(block < size());
+        if (key >= 0 && key <= 255)
+            m_extendedAscii[static_cast<uint8_t>(key)][block] |= mask;
+        else {
+            if (m_groups.empty()) m_groups.resize(ceil_div(m_block_count, group_size));
+            m_groups[block / group_size].insert_mask(static_cast<uint64_t>(key), block % group_size, mask);
+        }
+    }
+
+    void insert_mask(size_t block, char key, uint64_t mask) noexcept
+    {
+        insert_mask(block, static_cast<uint8_t>(key), mask);
+    }
+
+    template <typename CharT>
+    uint64_t get(size_t block, CharT key) const noexcept
+    {
+        if (key >= 0 && key <= 255)
+            return m_extendedAscii[static_cast<uint8_t>(key)][block];
+        else
+            return group_row(block, key)[block % group_size];
+    }
+
+    uint64_t get(size_t block, char key) const noexcept
+    {
+        return get(block, static_cast<uint8_t>(key));
+    }
+
+    /**
+     * returns a pointer p with p[i] == get(block + i, key) for all blocks block + i in the group of block
+     */
+    template <typename CharT>
+    const uint64_t* get_row(size_t block, CharT key) const noexcept
+    {
+        if (key >= 0 && key <= 255)
+            return &m_extendedAscii[static_cast<uint8_t>(key)][block];
+        else
+            return group_row(block, key) + block % group_size;
+    }
+
+    const uint64_t* get_row(size_t block, char key) const noexcept
+    {
+        return get_row(block, static_cast<uint8_t>(key));
+    }
+
+private:
+    static const uint64_t* zero_row() noexcept
+    {
+        static const uint64_t zeros[group_size] = {};
+        return zeros;
+    }
+
+    struct Group {
+        static constexpr size_t slot_count = 128 * group_size;
+
+        struct Slot {
+            uint64_t key;
+            size_t row; /* index of the row + 1, 0 marks an empty slot */
+        };
+
+        Group() : m_slots()
+        {}
+
+        size_t lookup(uint64_t key) const noexcept
+        {
+            size_t i = key % slot_count;
+            uint64_t perturb = key;
+            while (m_slots[i].row && m_slots[i].key != key) {
+                i = (i * 5 + perturb + 1) % slot_count;
+                perturb >>= 5;
+            }
+            return i;
+        }
+
+        const uint64_t* row(uint64_t key) const noexcept
+        {
+            const Slot& slot = m_slots[lookup(key)];
+            return slot.row ? &m_rows[(slot.row - 1) * group_size] : zero_row();
+        }
+
+        void insert_mask(uint64_t key, size_t pos, uint64_t mask)
+        {
+            Slot& slot = m_slots[lookup(key)];
+            if (!slot.row) {
+                slot.key = key;
+                m_rows.resize(m_rows.size() + group_size, 0);
+                slot.row = m_rows.size() / group_size;
+            }
+            m_rows[(slot.row - 1) * group_size + pos] |= mask;
+        }
+
+        std::array<Slot, slot_count> m_slots;
+        std::vector<uint64_t> m_rows;
+    };
+
+    template <typename CharT>
+    const uint64_t* group_row(size_t block, CharT key) const noexcept
+    {
+        if (m_groups.empty()) return zero_row();
+        return m_groups[block / group_size].row(static_cast<uint64_t>(key));
+    }
+
+    size_t m_block_count;
+    std::vector<Group> m_groups;
+    BitMatrix<uint64_t> m_extendedAscii;
+};
+
+} // namespace detail
+} // namespace rapidfuzz
+
+/* RAPIDFUZZ_LTO_HACK is used to differentiate functions between different
+ * translation units to avoid warnings when using lto */
+#ifndef RAPIDFUZZ_EXCLUDE_SIMD
+#    if __AVX2__
+#        define RAPIDFUZZ_SIMD
+#        define RAPIDFUZZ_AVX2
+#        define RAPIDFUZZ_LTO_HACK 0
+
+#        include <array>
+#        include <bitset>
+#        include <immintrin.h>
+#        include <limits>
+#        include <ostream>
+#        include <stdint.h>
+
+namespace rapidfuzz {
+namespace detail {
+namespace simd_avx2 {
+
+template <typename T>
+class native_simd;
+
+template <typename T>
+native_simd<T> operator~(const native_simd<T>& a) noexcept;
+
+template <>
+class native_simd<uint64_t> {
+public:
+    using value_type = uint64_t;
+
+    static constexpr int alignment = 32;
+    static const int size = 4;
+    __m256i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m256i val) noexcept : xmm(val)
+    {}
+
+    native_simd(uint64_t a) noexcept
+    {
+        xmm = _mm256_set1_epi64x(static_cast<int64_t>(a));
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m256i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
+        return *this;
+    }
+
+    void store(uint64_t* p) const noexcept
+    {
+        _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint64_t* p) const noexcept
+    {
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* minimum of all lanes */
+    uint64_t hmin() const noexcept
+    {
+        /* there is no 64 bit minimum before AVX512 */
+        uint64_t arr[4];
+        storeu(arr);
+        uint64_t res = arr[0];
+        for (int i = 1; i < 4; ++i)
+            res = arr[i] < res ? arr[i] : res;
+        return res;
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm256_add_epi64(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm256_add_epi64(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm256_sub_epi64(xmm, b);
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return _mm256_sub_epi64(_mm256_setzero_si256(), xmm);
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        xmm = _mm256_sub_epi64(xmm, b);
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi64(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        __m256i sign64 = native_simd<uint64_t>(0x8000000000000000);
+        __m256i aflip = _mm256_xor_si256(xmm, sign64);
+        __m256i bflip = _mm256_xor_si256(b, sign64);
+        return _mm256_cmpgt_epi64(aflip, bflip); // signed compare
+    }
+};
+
+template <>
+class native_simd<uint32_t> {
+public:
+    using value_type = uint32_t;
+
+    static constexpr int alignment = 32;
+    static const int size = 8;
+    __m256i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m256i val) noexcept : xmm(val)
+    {}
+
+    native_simd(uint32_t a) noexcept
+    {
+        xmm = _mm256_set1_epi32(static_cast<int>(a));
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m256i() const
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
+        return *this;
+    }
+
+    void store(uint32_t* p) const noexcept
+    {
+        _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint32_t* p) const noexcept
+    {
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* minimum of all lanes */
+    uint32_t hmin() const noexcept
+    {
+        __m128i x = _mm_min_epu32(_mm256_castsi256_si128(xmm), _mm256_extracti128_si256(xmm, 1));
+        x = _mm_min_epu32(x, _mm_srli_si128(x, 8));
+        x = _mm_min_epu32(x, _mm_srli_si128(x, 4));
+        return static_cast<uint32_t>(_mm_cvtsi128_si32(x));
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return _mm256_max_epu32(xmm, b);
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        __m256i t = _mm256_permute2x128_si256(xmm, carry, 0x21);
+        return _mm256_alignr_epi8(t, xmm, 4);
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm256_add_epi32(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm256_add_epi32(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return _mm256_sub_epi32(_mm256_setzero_si256(), xmm);
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm256_sub_epi32(xmm, b);
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        xmm = _mm256_sub_epi32(xmm, b);
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi32(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi32(_mm256_max_epu32(xmm, b), xmm); // a == max(a,b)
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        __m256i signbit = _mm256_set1_epi32(static_cast<int32_t>(0x80000000));
+        __m256i a1 = _mm256_xor_si256(xmm, signbit);
+        __m256i b1 = _mm256_xor_si256(b, signbit);
+        return _mm256_cmpgt_epi32(a1, b1); // signed compare
+    }
+};
+
+template <>
+class native_simd<uint16_t> {
+public:
+    using value_type = uint16_t;
+
+    static constexpr int alignment = 32;
+    static const int size = 16;
+    __m256i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m256i val) : xmm(val)
+    {}
+
+    native_simd(uint16_t a) noexcept
+    {
+        xmm = _mm256_set1_epi16(static_cast<short>(a));
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m256i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
+        return *this;
+    }
+
+    void store(uint16_t* p) const noexcept
+    {
+        _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint16_t* p) const noexcept
+    {
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* minimum of all lanes */
+    uint16_t hmin() const noexcept
+    {
+        __m128i x = _mm_min_epu16(_mm256_castsi256_si128(xmm), _mm256_extracti128_si256(xmm, 1));
+        return static_cast<uint16_t>(_mm_cvtsi128_si32(_mm_minpos_epu16(x)) & 0xFFFF);
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return _mm256_max_epu16(xmm, b);
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        __m256i t = _mm256_permute2x128_si256(xmm, carry, 0x21); // [a.high, carry.low]
+        return _mm256_alignr_epi8(t, xmm, 2);
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm256_add_epi16(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm256_add_epi16(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm256_sub_epi16(xmm, b);
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return _mm256_sub_epi16(_mm256_setzero_si256(), xmm);
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        xmm = _mm256_sub_epi16(xmm, b);
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi16(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi16(_mm256_max_epu16(xmm, b), xmm); // a == max(a,b)
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return ~(b >= *this);
+    }
+};
+
+template <>
+class native_simd<uint8_t> {
+public:
+    using value_type = uint8_t;
+
+    static constexpr int alignment = 32;
+    static const int size = 32;
+    __m256i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m256i val) noexcept : xmm(val)
+    {}
+
+    native_simd(uint8_t a) noexcept
+    {
+        xmm = _mm256_set1_epi8(static_cast<char>(a));
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m256i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
+        return *this;
+    }
+
+    void store(uint8_t* p) const noexcept
+    {
+        _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint8_t* p) const noexcept
+    {
+        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
+    }
+
+    /* minimum of all lanes */
+    uint8_t hmin() const noexcept
+    {
+        __m128i x = _mm_min_epu8(_mm256_castsi256_si128(xmm), _mm256_extracti128_si256(xmm, 1));
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 8));
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 4));
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 2));
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 1));
+        return static_cast<uint8_t>(_mm_cvtsi128_si32(x) & 0xFF);
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm256_add_epi8(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm256_add_epi8(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm256_sub_epi8(xmm, b);
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return _mm256_sub_epi8(_mm256_setzero_si256(), xmm);
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        xmm = _mm256_sub_epi8(xmm, b);
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi8(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return _mm256_cmpeq_epi8(_mm256_max_epu8(xmm, b), xmm); // a == max(a,b)
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return ~(b >= *this);
+    }
+};
+
+template <typename T>
+std::ostream& operator<<(std::ostream& os, const native_simd<T>& a)
+{
+    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
+    a.store(&res[0]);
+
+    for (size_t i = res.size() - 1; i != 0; i--)
+        os << std::bitset<std::numeric_limits<T>::digits>(res[i]) << "|";
+
+    os << std::bitset<std::numeric_limits<T>::digits>(res[0]);
+    return os;
+}
+
+template <typename T>
+__m256i hadd_impl(__m256i x) noexcept;
+
+template <>
+inline __m256i hadd_impl<uint8_t>(__m256i x) noexcept
+{
+    return x;
+}
+
+template <>
+inline __m256i hadd_impl<uint16_t>(__m256i x) noexcept
+{
+    const __m256i mask = _mm256_set1_epi16(0x001f);
+    __m256i y = _mm256_srli_si256(x, 1);
+    x = _mm256_add_epi16(x, y);
+    return _mm256_and_si256(x, mask);
+}
+
+template <>
+inline __m256i hadd_impl<uint32_t>(__m256i x) noexcept
+{
+    const __m256i mask = _mm256_set1_epi32(0x0000003F);
+    x = hadd_impl<uint16_t>(x);
+    __m256i y = _mm256_srli_si256(x, 2);
+    x = _mm256_add_epi32(x, y);
+    return _mm256_and_si256(x, mask);
+}
+
+template <>
+inline __m256i hadd_impl<uint64_t>(__m256i x) noexcept
+{
+    return _mm256_sad_epu8(x, _mm256_setzero_si256());
+}
+
+/* based on the paper `Faster Population Counts Using AVX2 Instructions` */
+template <typename T>
+native_simd<T> popcount_impl(const native_simd<T>& v) noexcept
+{
+    __m256i lookup = _mm256_setr_epi8(0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 0, 1, 1, 2, 1, 2, 2, 3,
+                                      1, 2, 2, 3, 2, 3, 3, 4);
+    const __m256i low_mask = _mm256_set1_epi8(0x0F);
+    __m256i lo = _mm256_and_si256(v, low_mask);
+    __m256i hi = _mm256_and_si256(_mm256_srli_epi32(v, 4), low_mask);
+    __m256i popcnt1 = _mm256_shuffle_epi8(lookup, lo);
+    __m256i popcnt2 = _mm256_shuffle_epi8(lookup, hi);
+    __m256i total = _mm256_add_epi8(popcnt1, popcnt2);
+    return hadd_impl<T>(total);
+}
+
+template <typename T>
+std::array<T, native_simd<T>::size> popcount(const native_simd<T>& a) noexcept
+{
+    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
+    popcount_impl(a).store(&res[0]);
+    return res;
+}
+
+// function andnot: a & ~ b
+template <typename T>
+native_simd<T> andnot(const native_simd<T>& a, const native_simd<T>& b)
+{
+    return _mm256_andnot_si256(b, a);
+}
+
+template <typename T>
+static inline native_simd<T> operator!=(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return ~(a == b);
+}
+
+static inline native_simd<uint8_t> operator<<(const native_simd<uint8_t>& a, int b) noexcept
+{
+    char mask = static_cast<char>(0xFF >> b);
+    __m256i am = _mm256_and_si256(a, _mm256_set1_epi8(mask));
+    return _mm256_slli_epi16(am, b);
+}
+
+static inline native_simd<uint16_t> operator<<(const native_simd<uint16_t>& a, int b) noexcept
+{
+    return _mm256_slli_epi16(a, b);
+}
+
+static inline native_simd<uint32_t> operator<<(const native_simd<uint32_t>& a, int b) noexcept
+{
+    return _mm256_slli_epi32(a, b);
+}
+
+static inline native_simd<uint64_t> operator<<(const native_simd<uint64_t>& a, int b) noexcept
+{
+    return _mm256_slli_epi64(a, b);
+}
+
+static inline native_simd<uint8_t> operator>>(const native_simd<uint8_t>& a, int b) noexcept
+{
+    char mask = static_cast<char>(0xFF << b);
+    __m256i am = _mm256_and_si256(a, _mm256_set1_epi8(mask));
+    return _mm256_srli_epi16(am, b);
+}
+
+static inline native_simd<uint16_t> operator>>(const native_simd<uint16_t>& a, int b) noexcept
+{
+    return _mm256_srli_epi16(a, b);
+}
+
+static inline native_simd<uint32_t> operator>>(const native_simd<uint32_t>& a, int b) noexcept
+{
+    return _mm256_srli_epi32(a, b);
+}
+
+static inline native_simd<uint64_t> operator>>(const native_simd<uint64_t>& a, int b) noexcept
+{
+    return _mm256_srli_epi64(a, b);
+}
+
+template <typename T>
+native_simd<T> operator&(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return _mm256_and_si256(a, b);
+}
+
+template <typename T>
+native_simd<T> operator&=(native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    a = a & b;
+    return a;
+}
+
+template <typename T>
+native_simd<T> operator|(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return _mm256_or_si256(a, b);
+}
+
+template <typename T>
+native_simd<T> operator|=(native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    a = a | b;
+    return a;
+}
+
+template <typename T>
+native_simd<T> operator^(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return _mm256_xor_si256(a, b);
+}
+
+template <typename T>
+native_simd<T> operator^=(native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    a = a ^ b;
+    return a;
+}
+
+template <typename T>
+native_simd<T> operator~(const native_simd<T>& a) noexcept
+{
+    return _mm256_xor_si256(a, _mm256_set1_epi32(-1));
+}
+
+template <typename T>
+static inline native_simd<T> operator<=(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return b >= a;
+}
+
+template <typename T>
+static inline native_simd<T> operator<(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return b > a;
+}
+
+template <typename T>
+static inline native_simd<T> max8(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return _mm256_max_epu8(a, b);
+}
+
+template <typename T>
+static inline native_simd<T> min8(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return _mm256_min_epu8(a, b);
+}
+
+template <typename T>
+static inline native_simd<T> min16(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return _mm256_min_epu16(a, b);
+}
+
+template <typename T>
+static inline native_simd<T> min32(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return _mm256_min_epu32(a, b);
+}
+
+/* taken from https://stackoverflow.com/a/51807800 */
+static inline native_simd<uint8_t> sllv(const native_simd<uint8_t>& a,
+                                        const native_simd<uint8_t>& count_) noexcept
+{
+    __m256i mask_hi = _mm256_set1_epi32(static_cast<int32_t>(0xFF00FF00));
+    __m256i multiplier_lut = _mm256_set_epi8(0, 0, 0, 0, 0, 0, 0, 0, char(-128), 64, 32, 16, 8, 4, 2, 1, 0, 0,
+                                             0, 0, 0, 0, 0, 0, char(-128), 64, 32, 16, 8, 4, 2, 1);
+
+    __m256i count_sat =
+        _mm256_min_epu8(count_, _mm256_set1_epi8(8)); /* AVX shift counts are not masked. So a_i << n_i = 0
+                                                         for n_i >= 8. count_sat is always less than 9.*/
+    __m256i multiplier = _mm256_shuffle_epi8(
+        multiplier_lut, count_sat); /* Select the right multiplication factor in the lookup table. */
+    __m256i x_lo = _mm256_mullo_epi16(a, multiplier); /* Unfortunately _mm256_mullo_epi8 doesn't exist. Split
+                                                         the 16 bit elements in a high and low part. */
+
+    __m256i multiplier_hi = _mm256_srli_epi16(multiplier, 8); /* The multiplier of the high bits. */
+    __m256i a_hi = _mm256_and_si256(a, mask_hi);              /* Mask off the low bits.              */
+    __m256i x_hi = _mm256_mullo_epi16(a_hi, multiplier_hi);
+    __m256i x = _mm256_blendv_epi8(x_lo, x_hi, mask_hi); /* Merge the high and low part. */
+    return x;
+}
+
+/* taken from https://stackoverflow.com/a/51805592 */
+static inline native_simd<uint16_t> sllv(const native_simd<uint16_t>& a,
+                                         const native_simd<uint16_t>& count) noexcept
+{
+    const __m256i mask = _mm256_set1_epi32(static_cast<int32_t>(0xFFFF0000));
+    __m256i low_half = _mm256_sllv_epi32(a, _mm256_andnot_si256(mask, count));
+    __m256i high_half = _mm256_sllv_epi32(_mm256_and_si256(mask, a), _mm256_srli_epi32(count, 16));
+    return _mm256_blend_epi16(low_half, high_half, 0xAA);
+}
+
+static inline native_simd<uint32_t> sllv(const native_simd<uint32_t>& a,
+                                         const native_simd<uint32_t>& count) noexcept
+{
+    return _mm256_sllv_epi32(a, count);
+}
+
+static inline native_simd<uint64_t> sllv(const native_simd<uint64_t>& a,
+                                         const native_simd<uint64_t>& count) noexcept
+{
+    return _mm256_sllv_epi64(a, count);
+}
+
+/* Result of comparing two native_simd<uint8_t> as bitmask */
+class lane_bits {
+public:
+    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
+    {
+        bits = static_cast<uint32_t>(_mm256_movemask_epi8(a));
+    }
+
+    lane_bits operator~() const noexcept
+    {
+        return lane_bits(~bits);
+    }
+
+    bool any() const noexcept
+    {
+        return bits != 0;
+    }
+
+    /* index of the first set lane, the mask must not be empty */
+    size_t first_set() const noexcept
+    {
+        return countr_zero(bits);
+    }
+
+    /* index of the last set lane, the mask must not be empty */
+    size_t last_set() const noexcept
+    {
+        return 31 - countl_zero(bits);
+    }
+
+private:
+    explicit lane_bits(uint32_t b) noexcept : bits(b)
+    {}
+
+    uint32_t bits;
+};
+
+} // namespace simd_avx2
+} // namespace detail
+} // namespace rapidfuzz
+
+#    elif (defined(_M_AMD64) || defined(_M_X64)) || defined(__SSE2__)
+#        define RAPIDFUZZ_SIMD
+#        define RAPIDFUZZ_SSE2
+#        define RAPIDFUZZ_LTO_HACK 1
+
+#        include <array>
+#        include <bitset>
+#        include <emmintrin.h>
+#        include <limits>
+#        include <ostream>
+#        include <stdint.h>
+
+namespace rapidfuzz {
+namespace detail {
+namespace simd_sse2 {
+
+template <typename T>
+class native_simd;
+
+template <typename T>
+native_simd<T> operator~(const native_simd<T>& a) noexcept;
+
+template <>
+class native_simd<uint64_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 2;
+    __m128i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m128i val) noexcept : xmm(val)
+    {}
+
+    native_simd(uint64_t a) noexcept
+    {
+        xmm = _mm_set1_epi64x(static_cast<int64_t>(a));
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m128i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
+        return *this;
+    }
+
+    void store(uint64_t* p) const noexcept
+    {
+        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint64_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* minimum of all lanes */
+    uint64_t hmin() const noexcept
+    {
+        /* there is no 64 bit minimum before AVX512 */
+        uint64_t arr[2];
+        storeu(arr);
+        return arr[1] < arr[0] ? arr[1] : arr[0];
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm_add_epi64(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm_add_epi64(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm_sub_epi64(xmm, b);
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return _mm_sub_epi64(_mm_setzero_si128(), xmm);
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        xmm = _mm_sub_epi64(xmm, b);
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        // no 64 compare instruction. Do two 32 bit compares
+        __m128i com32 = _mm_cmpeq_epi32(xmm, b);         // 32 bit compares
+        __m128i com32s = _mm_shuffle_epi32(com32, 0xB1); // swap low and high dwords
+        __m128i test = _mm_and_si128(com32, com32s);     // low & high
+        __m128i teste = _mm_srai_epi32(test, 31);        // extend sign bit to 32 bits
+        __m128i testee = _mm_shuffle_epi32(teste, 0xF5); // extend sign bit to 64 bits
+        return testee;
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        __m128i sign32 = _mm_set1_epi32(static_cast<int32_t>(0x80000000)); // sign bit of each dword
+        __m128i aflip = _mm_xor_si128(xmm, sign32);        // a with sign bits flipped to use signed compare
+        __m128i bflip = _mm_xor_si128(b, sign32);          // b with sign bits flipped to use signed compare
+        __m128i equal = _mm_cmpeq_epi32(xmm, b);           // a == b, dwords
+        __m128i bigger = _mm_cmpgt_epi32(aflip, bflip);    // a > b, dwords
+        __m128i biggerl = _mm_shuffle_epi32(bigger, 0xA0); // a > b, low dwords copied to high dwords
+        __m128i eqbig = _mm_and_si128(equal, biggerl);     // high part equal and low part bigger
+        __m128i hibig =
+            _mm_or_si128(bigger, eqbig); // high part bigger or high part equal and low part bigger
+        __m128i big = _mm_shuffle_epi32(hibig, 0xF5); // result copied to low part
+        return big;
+    }
+};
+
+template <>
+class native_simd<uint32_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 4;
+    __m128i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m128i val) noexcept : xmm(val)
+    {}
+
+    native_simd(uint32_t a) noexcept
+    {
+        xmm = _mm_set1_epi32(static_cast<int>(a));
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m128i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
+        return *this;
+    }
+
+    void store(uint32_t* p) const noexcept
+    {
+        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint32_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* minimum of all lanes */
+    uint32_t hmin() const noexcept
+    {
+        /* there is no 32 bit minimum before SSE4.1 */
+        uint32_t arr[4];
+        storeu(arr);
+        uint32_t res = arr[0];
+        for (int i = 1; i < 4; ++i)
+            res = arr[i] < res ? arr[i] : res;
+        return res;
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm_add_epi32(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm_add_epi32(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm_sub_epi32(xmm, b);
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return _mm_sub_epi32(_mm_setzero_si128(), xmm);
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        xmm = _mm_sub_epi32(xmm, b);
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi32(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        /* sse4.1 */
+#        if 0
+        return (Vec4ib)_mm_cmpeq_epi32(_mm_max_epu32(xmm, b), xmm); // a == max(a,b)
+#        endif
+
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        __m128i signbit = _mm_set1_epi32(static_cast<int32_t>(0x80000000));
+        __m128i a1 = _mm_xor_si128(xmm, signbit);
+        __m128i b1 = _mm_xor_si128(b, signbit);
+        return _mm_cmpgt_epi32(a1, b1); // signed compare
+    }
+};
+
+template <>
+class native_simd<uint16_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 8;
+    __m128i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m128i val) noexcept : xmm(val)
+    {}
+
+    native_simd(uint16_t a) noexcept
+    {
+        xmm = _mm_set1_epi16(static_cast<short>(a));
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m128i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
+        return *this;
+    }
+
+    void store(uint16_t* p) const noexcept
+    {
+        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint16_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* minimum of all lanes */
+    uint16_t hmin() const noexcept
+    {
+        /* SSE2 only has a signed 16 bit minimum, so flip the sign bit */
+        const __m128i bias = _mm_set1_epi16(static_cast<short>(0x8000));
+        __m128i x = _mm_xor_si128(xmm, bias);
+        x = _mm_min_epi16(x, _mm_srli_si128(x, 8));
+        x = _mm_min_epi16(x, _mm_srli_si128(x, 4));
+        x = _mm_min_epi16(x, _mm_srli_si128(x, 2));
+        return static_cast<uint16_t>(_mm_cvtsi128_si32(_mm_xor_si128(x, bias)) & 0xFFFF);
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm_add_epi16(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm_add_epi16(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm_sub_epi16(xmm, b);
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return _mm_sub_epi16(_mm_setzero_si128(), xmm);
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        xmm = _mm_sub_epi16(xmm, b);
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi16(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        /* sse4.1 */
+#        if 0
+        return _mm_cmpeq_epi16(_mm_max_epu16(xmm, b), xmm); // a == max(a,b)
+#        endif
+
+        __m128i s = _mm_subs_epu16(b, xmm);             // b-a, saturated
+        return _mm_cmpeq_epi16(s, _mm_setzero_si128()); // s == 0
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return ~(b >= *this);
+    }
+};
+
+template <>
+class native_simd<int16_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 8;
+    __m128i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m128i val) noexcept : xmm(val)
+    {}
+
+    native_simd(int16_t a) noexcept : xmm(_mm_set1_epi16(a))
+    {}
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m128i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
+        return *this;
+    }
+
+    void store(int16_t* p) const noexcept
+    {
+        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(int16_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return _mm_max_epi16(xmm, b);
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return _mm_or_si128(_mm_srli_si128(xmm, 2), _mm_slli_si128(carry, 14));
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm_add_epi16(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm_add_epi16(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm_sub_epi16(xmm, b);
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi16(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return _mm_cmpgt_epi16(xmm, b);
+    }
+};
+
+template <>
+class native_simd<int32_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 4;
+    __m128i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m128i val) noexcept : xmm(val)
+    {}
+
+    native_simd(int32_t a) noexcept : xmm(_mm_set1_epi32(a))
+    {}
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m128i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
+        return *this;
+    }
+
+    void store(int32_t* p) const noexcept
+    {
+        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(int32_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        /* pmaxsd is SSE4.1 */
+        __m128i gt = _mm_cmpgt_epi32(xmm, b);
+        return _mm_or_si128(_mm_and_si128(gt, xmm), _mm_andnot_si128(gt, b));
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return _mm_or_si128(_mm_srli_si128(xmm, 4), _mm_slli_si128(carry, 12));
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm_add_epi32(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm_add_epi32(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm_sub_epi32(xmm, b);
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi32(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return ~(b > *this);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return _mm_cmpgt_epi32(xmm, b);
+    }
+};
+
+template <>
+class native_simd<uint8_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 16;
+    __m128i xmm;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(__m128i val) noexcept : xmm(val)
+    {}
+
+    native_simd(uint8_t a) noexcept
+    {
+        xmm = _mm_set1_epi8(static_cast<char>(a));
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator __m128i() const noexcept
+    {
+        return xmm;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
+        return *this;
+    }
+
+    void store(uint8_t* p) const noexcept
+    {
+        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* unaligned store */
+    void storeu(uint8_t* p) const noexcept
+    {
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
+    }
+
+    /* minimum of all lanes */
+    uint8_t hmin() const noexcept
+    {
+        __m128i x = xmm;
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 8));
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 4));
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 2));
+        x = _mm_min_epu8(x, _mm_srli_si128(x, 1));
+        return static_cast<uint8_t>(_mm_cvtsi128_si32(x) & 0xFF);
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return _mm_add_epi8(xmm, b);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        xmm = _mm_add_epi8(xmm, b);
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return _mm_sub_epi8(xmm, b);
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return _mm_sub_epi8(_mm_setzero_si128(), xmm);
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        xmm = _mm_sub_epi8(xmm, b);
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi8(xmm, b);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return _mm_cmpeq_epi8(_mm_max_epu8(xmm, b), xmm); // a == max(a,b)
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return ~(b >= *this);
+    }
+};
+
+template <typename T>
+std::ostream& operator<<(std::ostream& os, const native_simd<T>& a)
+{
+    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
+    a.store(&res[0]);
+
+    for (size_t i = res.size() - 1; i != 0; i--)
+        os << std::bitset<std::numeric_limits<T>::digits>(res[i]) << "|";
+
+    os << std::bitset<std::numeric_limits<T>::digits>(res[0]);
+    return os;
+}
+
+template <typename T>
+__m128i hadd_impl(__m128i x) noexcept;
+
+template <>
+inline __m128i hadd_impl<uint8_t>(__m128i x) noexcept
+{
+    return x;
+}
+
+template <>
+inline __m128i hadd_impl<uint16_t>(__m128i x) noexcept
+{
+    const __m128i mask = _mm_set1_epi16(0x001f);
+    __m128i y = _mm_srli_si128(x, 1);
+    x = _mm_add_epi16(x, y);
+    return _mm_and_si128(x, mask);
+}
+
+template <>
+inline __m128i hadd_impl<uint32_t>(__m128i x) noexcept
+{
+    const __m128i mask = _mm_set1_epi32(0x0000003f);
+    x = hadd_impl<uint16_t>(x);
+    __m128i y = _mm_srli_si128(x, 2);
+    x = _mm_add_epi32(x, y);
+    return _mm_and_si128(x, mask);
+}
+
+template <>
+inline __m128i hadd_impl<uint64_t>(__m128i x) noexcept
+{
+    return _mm_sad_epu8(x, _mm_setzero_si128());
+}
+
+template <typename T>
+native_simd<T> popcount_impl(const native_simd<T>& v) noexcept
+{
+    const __m128i m1 = _mm_set1_epi8(0x55);
+    const __m128i m2 = _mm_set1_epi8(0x33);
+    const __m128i m3 = _mm_set1_epi8(0x0F);
+
+    /* Note: if we returned x here it would be like _mm_popcnt_epi1(x) */
+    __m128i y;
+    __m128i x = v;
+    /* add even and odd bits*/
+    y = _mm_srli_epi64(x, 1); // put even bits in odd place
+    y = _mm_and_si128(y, m1); // mask out the even bits (0x55)
+    x = _mm_subs_epu8(x, y);  // shortcut to mask even bits and add
+    /* if we just returned x here it would be like popcnt_epi2(x) */
+    /* now add the half nibbles */
+    y = _mm_srli_epi64(x, 2); // move half nibbles in place to add
+    y = _mm_and_si128(y, m2); // mask off the extra half nibbles (0x0f)
+    x = _mm_and_si128(x, m2); // ditto
+    x = _mm_adds_epu8(x, y);  // totals are a maximum of 5 bits (0x1f)
+    /* if we just returned x here it would be like popcnt_epi4(x) */
+    /* now add the nibbles */
+    y = _mm_srli_epi64(x, 4); // move nibbles in place to add
+    x = _mm_adds_epu8(x, y);  // totals are a maximum of 6 bits (0x3f)
+    x = _mm_and_si128(x, m3); // mask off the extra bits
+
+    /* todo use when sse3 available
+    __m128i lookup = _mm_setr_epi8(0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4);
+    const __m128i low_mask = _mm_set1_epi8(0x0F);
+    __m128i lo = _mm_and_si128(v, low_mask);
+    __m128i hi = _mm_and_si256(_mm_srli_epi32(v, 4), low_mask);
+    __m128i popcnt1 = _mm_shuffle_epi8(lookup, lo);
+    __m128i popcnt2 = _mm_shuffle_epi8(lookup, hi);
+    __m128i total = _mm_add_epi8(popcnt1, popcnt2);*/
+
+    return hadd_impl<T>(x);
+}
+
+template <typename T>
+std::array<T, native_simd<T>::size> popcount(const native_simd<T>& a) noexcept
+{
+    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
+    popcount_impl(a).store(&res[0]);
+    return res;
+}
+
+// function andnot: a & ~ b
+template <typename T>
+native_simd<T> andnot(const native_simd<T>& a, const native_simd<T>& b)
+{
+    return _mm_andnot_si128(b, a);
+}
+
+template <typename T>
+static inline native_simd<T> operator!=(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return ~(a == b);
+}
+
+static inline native_simd<uint8_t> operator<<(const native_simd<uint8_t>& a, int b) noexcept
+{
+    char mask = static_cast<char>(0xFF >> b);
+    __m128i am = _mm_and_si128(a, _mm_set1_epi8(mask));
+    return _mm_slli_epi16(am, b);
+}
+
+static inline native_simd<uint16_t> operator<<(const native_simd<uint16_t>& a, int b) noexcept
+{
+    return _mm_slli_epi16(a, b);
+}
+
+static inline native_simd<uint32_t> operator<<(const native_simd<uint32_t>& a, int b) noexcept
+{
+    return _mm_slli_epi32(a, b);
+}
+
+static inline native_simd<uint64_t> operator<<(const native_simd<uint64_t>& a, int b) noexcept
+{
+    return _mm_slli_epi64(a, b);
+}
+
+static inline native_simd<uint8_t> operator>>(const native_simd<uint8_t>& a, int b) noexcept
+{
+    char mask = static_cast<char>(0xFF << b);
+    __m128i am = _mm_and_si128(a, _mm_set1_epi8(mask));
+    return _mm_srli_epi16(am, b);
+}
+
+static inline native_simd<uint16_t> operator>>(const native_simd<uint16_t>& a, int b) noexcept
+{
+    return _mm_srli_epi16(a, b);
+}
+
+static inline native_simd<uint32_t> operator>>(const native_simd<uint32_t>& a, int b) noexcept
+{
+    return _mm_srli_epi32(a, b);
+}
+
+static inline native_simd<uint64_t> operator>>(const native_simd<uint64_t>& a, int b) noexcept
+{
+    return _mm_srli_epi64(a, b);
+}
+
+template <typename T>
+native_simd<T> operator&(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return _mm_and_si128(a, b);
+}
+
+template <typename T>
+native_simd<T> operator&=(native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    a = a & b;
+    return a;
+}
+
+template <typename T>
+native_simd<T> operator|(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return _mm_or_si128(a, b);
+}
+
+template <typename T>
+native_simd<T> operator|=(native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    a = a | b;
+    return a;
+}
+
+template <typename T>
+native_simd<T> operator^(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return _mm_xor_si128(a, b);
+}
+
+template <typename T>
+native_simd<T> operator^=(native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    a = a ^ b;
+    return a;
+}
+
+template <typename T>
+native_simd<T> operator~(const native_simd<T>& a) noexcept
+{
+    return _mm_xor_si128(a, _mm_set1_epi32(-1));
+}
+
+template <typename T>
+static inline native_simd<T> operator<=(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return b >= a;
+}
+
+template <typename T>
+static inline native_simd<T> operator<(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return b > a;
+}
+
+/* Result of comparing two native_simd<uint8_t> as bitmask */
+class lane_bits {
+public:
+    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
+    {
+        bits = static_cast<uint16_t>(_mm_movemask_epi8(a));
+    }
+
+    lane_bits operator~() const noexcept
+    {
+        return lane_bits(static_cast<uint16_t>(~bits));
+    }
+
+    bool any() const noexcept
+    {
+        return bits != 0;
+    }
+
+    /* index of the first set lane, the mask must not be empty */
+    size_t first_set() const noexcept
+    {
+        return countr_zero(bits);
+    }
+
+    /* index of the last set lane, the mask must not be empty */
+    size_t last_set() const noexcept
+    {
+        return 31 - countl_zero(static_cast<uint32_t>(bits));
+    }
+
+private:
+    explicit lane_bits(uint16_t b) noexcept : bits(b)
+    {}
+
+    uint16_t bits;
+};
+
+} // namespace simd_sse2
+} // namespace detail
+} // namespace rapidfuzz
+
+/* NEON is part of the AArch64 base architecture. The vector code reinterprets
+ * 64 bit words as smaller lanes, so it is only enabled for little endian.
+ * MSVC defines _M_ARM64 instead; Windows on Arm is always little endian */
+#    elif (defined(__aarch64__) && defined(__ARM_NEON) && !defined(__AARCH64EB__)) || defined(_M_ARM64)
+#        define RAPIDFUZZ_SIMD
+#        define RAPIDFUZZ_NEON
+#        define RAPIDFUZZ_LTO_HACK 2
+
+#        include <arm_neon.h>
+#        include <array>
+#        include <bitset>
+#        include <limits>
+#        include <ostream>
+#        include <stdint.h>
+
+/* 128 bit NEON implementation for AArch64 (little endian).
+ *
+ * The interface mirrors simd_sse2.hpp. Every native_simd<T> stores its data as a
+ * uint8x16_t, so each class only converts to and from a single register type
+ * (like __m128i in the SSE2 version). Element-wise operations reinterpret the
+ * register to the lane type they need, which compiles to no instructions. */
+
+namespace rapidfuzz {
+namespace detail {
+namespace simd_neon {
+
+template <typename T>
+class native_simd;
+
+template <>
+class native_simd<uint64_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 2;
+    uint8x16_t vec;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(uint8x16_t val) noexcept : vec(val)
+    {}
+
+    native_simd(uint64_t a) noexcept
+    {
+        vec = vreinterpretq_u8_u64(vdupq_n_u64(a));
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator uint8x16_t() const noexcept
+    {
+        return vec;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        /* p can point to an array of any integer type. Reading it as bytes is always allowed */
+        vec = vld1q_u8(static_cast<const uint8_t*>(p));
+        return *this;
+    }
+
+    void store(uint64_t* p) const noexcept
+    {
+        vst1q_u64(p, vreinterpretq_u64_u8(vec));
+    }
+
+    /* unaligned store */
+    void storeu(uint64_t* p) const noexcept
+    {
+        vst1q_u64(p, vreinterpretq_u64_u8(vec));
+    }
+
+    /* minimum of all lanes */
+    uint64_t hmin() const noexcept
+    {
+        const uint64x2_t v = vreinterpretq_u64_u8(vec);
+        const uint64_t lo = vgetq_lane_u64(v, 0);
+        const uint64_t hi = vgetq_lane_u64(v, 1);
+        return hi < lo ? hi : lo;
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return vreinterpretq_u8_u64(vaddq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        *this = *this + b;
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return vreinterpretq_u8_u64(vsubq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return vreinterpretq_u8_u64(vsubq_u64(vdupq_n_u64(0), vreinterpretq_u64_u8(vec)));
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        *this = *this - b;
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u64(vceqq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u64(vcgeq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u64(vcgtq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
+    }
+};
+
+template <>
+class native_simd<uint32_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 4;
+    uint8x16_t vec;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(uint8x16_t val) noexcept : vec(val)
+    {}
+
+    native_simd(uint32_t a) noexcept
+    {
+        vec = vreinterpretq_u8_u32(vdupq_n_u32(a));
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator uint8x16_t() const noexcept
+    {
+        return vec;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        /* p can point to an array of any integer type. Reading it as bytes is always allowed */
+        vec = vld1q_u8(static_cast<const uint8_t*>(p));
+        return *this;
+    }
+
+    void store(uint32_t* p) const noexcept
+    {
+        vst1q_u32(p, vreinterpretq_u32_u8(vec));
+    }
+
+    /* unaligned store */
+    void storeu(uint32_t* p) const noexcept
+    {
+        vst1q_u32(p, vreinterpretq_u32_u8(vec));
+    }
+
+    /* minimum of all lanes */
+    uint32_t hmin() const noexcept
+    {
+        return vminvq_u32(vreinterpretq_u32_u8(vec));
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vmaxq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return vreinterpretq_u8_u32(vextq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(carry.vec), 1));
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vaddq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        *this = *this + b;
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vsubq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return vreinterpretq_u8_u32(vsubq_u32(vdupq_n_u32(0), vreinterpretq_u32_u8(vec)));
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        *this = *this - b;
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vceqq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vcgeq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u32(vcgtq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
+    }
+};
+
+template <>
+class native_simd<uint16_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 8;
+    uint8x16_t vec;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(uint8x16_t val) noexcept : vec(val)
+    {}
+
+    native_simd(uint16_t a) noexcept
+    {
+        vec = vreinterpretq_u8_u16(vdupq_n_u16(a));
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator uint8x16_t() const noexcept
+    {
+        return vec;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        /* p can point to an array of any integer type. Reading it as bytes is always allowed */
+        vec = vld1q_u8(static_cast<const uint8_t*>(p));
+        return *this;
+    }
+
+    void store(uint16_t* p) const noexcept
+    {
+        vst1q_u16(p, vreinterpretq_u16_u8(vec));
+    }
+
+    /* unaligned store */
+    void storeu(uint16_t* p) const noexcept
+    {
+        vst1q_u16(p, vreinterpretq_u16_u8(vec));
+    }
+
+    /* minimum of all lanes */
+    uint16_t hmin() const noexcept
+    {
+        return vminvq_u16(vreinterpretq_u16_u8(vec));
+    }
+
+    native_simd max(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vmaxq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+
+    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
+     * carry. Chaining it through several vectors shifts a longer array by one element. */
+    native_simd shift_down(const native_simd& carry) const noexcept
+    {
+        return vreinterpretq_u8_u16(vextq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(carry.vec), 1));
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vaddq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        *this = *this + b;
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vsubq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return vreinterpretq_u8_u16(vsubq_u16(vdupq_n_u16(0), vreinterpretq_u16_u8(vec)));
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        *this = *this - b;
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vceqq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vcgeq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vreinterpretq_u8_u16(vcgtq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
+    }
+};
+
+template <>
+class native_simd<uint8_t> {
+public:
+    static constexpr int alignment = 16;
+    static const int size = 16;
+    uint8x16_t vec;
+
+    native_simd() noexcept
+    {}
+
+    native_simd(uint8x16_t val) noexcept : vec(val)
+    {}
+
+    native_simd(uint8_t a) noexcept
+    {
+        vec = vdupq_n_u8(a);
+    }
+
+    native_simd(const void* p) noexcept
+    {
+        load(p);
+    }
+
+    operator uint8x16_t() const noexcept
+    {
+        return vec;
+    }
+
+    native_simd load(const void* p) noexcept
+    {
+        /* p can point to an array of any integer type. Reading it as bytes is always allowed */
+        vec = vld1q_u8(static_cast<const uint8_t*>(p));
+        return *this;
+    }
+
+    void store(uint8_t* p) const noexcept
+    {
+        vst1q_u8(p, vec);
+    }
+
+    /* unaligned store */
+    void storeu(uint8_t* p) const noexcept
+    {
+        vst1q_u8(p, vec);
+    }
+
+    /* minimum of all lanes */
+    uint8_t hmin() const noexcept
+    {
+        return vminvq_u8(vec);
+    }
+
+    native_simd operator+(const native_simd b) const noexcept
+    {
+        return vaddq_u8(vec, b.vec);
+    }
+
+    native_simd& operator+=(const native_simd b) noexcept
+    {
+        *this = *this + b;
+        return *this;
+    }
+
+    native_simd operator-(const native_simd b) const noexcept
+    {
+        return vsubq_u8(vec, b.vec);
+    }
+
+    native_simd operator-() const noexcept
+    {
+        return vsubq_u8(vdupq_n_u8(0), vec);
+    }
+
+    native_simd& operator-=(const native_simd b) noexcept
+    {
+        *this = *this - b;
+        return *this;
+    }
+
+    native_simd operator==(const native_simd& b) const noexcept
+    {
+        return vceqq_u8(vec, b.vec);
+    }
+
+    native_simd operator>=(const native_simd& b) const noexcept
+    {
+        return vcgeq_u8(vec, b.vec);
+    }
+
+    native_simd operator>(const native_simd& b) const noexcept
+    {
+        return vcgtq_u8(vec, b.vec);
+    }
+};
+
+template <typename T>
+std::ostream& operator<<(std::ostream& os, const native_simd<T>& a)
+{
+    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
+    a.store(&res[0]);
+
+    for (size_t i = res.size() - 1; i != 0; i--)
+        os << std::bitset<std::numeric_limits<T>::digits>(res[i]) << "|";
+
+    os << std::bitset<std::numeric_limits<T>::digits>(res[0]);
+    return os;
+}
+
+/* vcntq_u8 counts the bits of every byte. The byte counts are then widened to the lane
+ * size by pairwise adding neighbouring lanes (vpaddlq), which can not overflow */
+template <typename T>
+uint8x16_t hadd_impl(uint8x16_t x) noexcept;
+
+template <>
+inline uint8x16_t hadd_impl<uint8_t>(uint8x16_t x) noexcept
+{
+    return x;
+}
+
+template <>
+inline uint8x16_t hadd_impl<uint16_t>(uint8x16_t x) noexcept
+{
+    return vreinterpretq_u8_u16(vpaddlq_u8(x));
+}
+
+template <>
+inline uint8x16_t hadd_impl<uint32_t>(uint8x16_t x) noexcept
+{
+    return vreinterpretq_u8_u32(vpaddlq_u16(vpaddlq_u8(x)));
+}
+
+template <>
+inline uint8x16_t hadd_impl<uint64_t>(uint8x16_t x) noexcept
+{
+    return vreinterpretq_u8_u64(vpaddlq_u32(vpaddlq_u16(vpaddlq_u8(x))));
+}
+
+template <typename T>
+native_simd<T> popcount_impl(const native_simd<T>& v) noexcept
+{
+    return hadd_impl<T>(vcntq_u8(v));
+}
+
+template <typename T>
+std::array<T, native_simd<T>::size> popcount(const native_simd<T>& a) noexcept
+{
+    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
+    popcount_impl(a).store(&res[0]);
+    return res;
+}
+
+// function andnot: a & ~ b
+template <typename T>
+native_simd<T> andnot(const native_simd<T>& a, const native_simd<T>& b)
+{
+    return vbicq_u8(a, b);
+}
+
+template <typename T>
+static inline native_simd<T> operator!=(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return ~(a == b);
+}
+
+/* vshlq_* shifts by a signed per lane count held in a register, so the shift width does
+ * not have to be a compile time constant. A negative count shifts to the right. Counts
+ * of the lane width or more give 0, just like the SSE2 shifts */
+static inline native_simd<uint8_t> operator<<(const native_simd<uint8_t>& a, int b) noexcept
+{
+    return vshlq_u8(a, vdupq_n_s8(static_cast<int8_t>(b)));
+}
+
+static inline native_simd<uint16_t> operator<<(const native_simd<uint16_t>& a, int b) noexcept
+{
+    return vreinterpretq_u8_u16(vshlq_u16(vreinterpretq_u16_u8(a), vdupq_n_s16(static_cast<int16_t>(b))));
+}
+
+static inline native_simd<uint32_t> operator<<(const native_simd<uint32_t>& a, int b) noexcept
+{
+    return vreinterpretq_u8_u32(vshlq_u32(vreinterpretq_u32_u8(a), vdupq_n_s32(b)));
+}
+
+static inline native_simd<uint64_t> operator<<(const native_simd<uint64_t>& a, int b) noexcept
+{
+    return vreinterpretq_u8_u64(vshlq_u64(vreinterpretq_u64_u8(a), vdupq_n_s64(b)));
+}
+
+static inline native_simd<uint8_t> operator>>(const native_simd<uint8_t>& a, int b) noexcept
+{
+    return vshlq_u8(a, vdupq_n_s8(static_cast<int8_t>(-b)));
+}
+
+static inline native_simd<uint16_t> operator>>(const native_simd<uint16_t>& a, int b) noexcept
+{
+    return vreinterpretq_u8_u16(vshlq_u16(vreinterpretq_u16_u8(a), vdupq_n_s16(static_cast<int16_t>(-b))));
+}
+
+static inline native_simd<uint32_t> operator>>(const native_simd<uint32_t>& a, int b) noexcept
+{
+    return vreinterpretq_u8_u32(vshlq_u32(vreinterpretq_u32_u8(a), vdupq_n_s32(-b)));
+}
+
+static inline native_simd<uint64_t> operator>>(const native_simd<uint64_t>& a, int b) noexcept
+{
+    return vreinterpretq_u8_u64(vshlq_u64(vreinterpretq_u64_u8(a), vdupq_n_s64(-b)));
+}
+
+template <typename T>
+native_simd<T> operator&(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return vandq_u8(a, b);
+}
+
+template <typename T>
+native_simd<T> operator&=(native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    a = a & b;
+    return a;
+}
+
+template <typename T>
+native_simd<T> operator|(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return vorrq_u8(a, b);
+}
+
+template <typename T>
+native_simd<T> operator|=(native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    a = a | b;
+    return a;
+}
+
+template <typename T>
+native_simd<T> operator^(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return veorq_u8(a, b);
+}
+
+template <typename T>
+native_simd<T> operator^=(native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    a = a ^ b;
+    return a;
+}
+
+template <typename T>
+native_simd<T> operator~(const native_simd<T>& a) noexcept
+{
+    return vmvnq_u8(a);
+}
+
+template <typename T>
+static inline native_simd<T> operator<=(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return b >= a;
+}
+
+template <typename T>
+static inline native_simd<T> operator<(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return b > a;
+}
+
+/* The maximum of every byte. Like the AVX2 version it is only used on values below 256, where it gives the
+ * maximum of every lane */
+template <typename T>
+static inline native_simd<T> max8(const native_simd<T>& a, const native_simd<T>& b) noexcept
+{
+    return vmaxq_u8(a, b);
+}
+
+/* Shift every lane left by the count in the same lane. NEON does this natively for every lane size, so
+ * unlike AVX2 no emulation is needed for 8 and 16 bit lanes. The shift uses the lowest byte of each count,
+ * so counts must be below 128; counts of the lane width or more give 0 */
+static inline native_simd<uint8_t> sllv(const native_simd<uint8_t>& a,
+                                        const native_simd<uint8_t>& count) noexcept
+{
+    return vshlq_u8(a, vreinterpretq_s8_u8(count));
+}
+
+static inline native_simd<uint16_t> sllv(const native_simd<uint16_t>& a,
+                                         const native_simd<uint16_t>& count) noexcept
+{
+    return vreinterpretq_u8_u16(vshlq_u16(vreinterpretq_u16_u8(a), vreinterpretq_s16_u8(count)));
+}
+
+static inline native_simd<uint32_t> sllv(const native_simd<uint32_t>& a,
+                                         const native_simd<uint32_t>& count) noexcept
+{
+    return vreinterpretq_u8_u32(vshlq_u32(vreinterpretq_u32_u8(a), vreinterpretq_s32_u8(count)));
+}
+
+static inline native_simd<uint64_t> sllv(const native_simd<uint64_t>& a,
+                                         const native_simd<uint64_t>& count) noexcept
+{
+    return vreinterpretq_u8_u64(vshlq_u64(vreinterpretq_u64_u8(a), vreinterpretq_s64_u8(count)));
+}
+
+/* Result of comparing two native_simd<uint8_t> as bitmask */
+class lane_bits {
+public:
+    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
+    {
+        /* narrowing shift keeps a nibble per lane of a comparison result */
+        bits = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(a.vec), 4)), 0);
+    }
+
+    lane_bits operator~() const noexcept
+    {
+        return lane_bits(~bits);
+    }
+
+    bool any() const noexcept
+    {
+        return bits != 0;
+    }
+
+    /* index of the first set lane, the mask must not be empty */
+    size_t first_set() const noexcept
+    {
+        return countr_zero(bits) >> 2;
+    }
+
+    /* index of the last set lane, the mask must not be empty */
+    size_t last_set() const noexcept
+    {
+        return (63 - countl_zero(bits)) >> 2;
+    }
+
+private:
+    explicit lane_bits(uint64_t b) noexcept : bits(b)
+    {}
+
+    uint64_t bits;
+};
+
+} // namespace simd_neon
+} // namespace detail
+} // namespace rapidfuzz
+
+#    endif
+#endif
+
+#include <algorithm>
+#include <stdexcept>
+#include <vector>
+
+#ifdef RAPIDFUZZ_SIMD
+
+namespace rapidfuzz {
+namespace detail {
+
+/**
+ * @brief bitvectors of strings with at most MaxLen (<= 64) characters, which are processed in groups of
+ * native_simd<VecType>::size strings (VecType is selected based on MaxLen).
+ *
+ * The strings are packed back to back into the 64 bit words of a BlockPatternMatchVector, so one simd load
+ * fetches the bitvectors of one string for every lane.
+ */
+template <int MaxLen>
+struct MultiShortPatternStorage {
+    static_assert(MaxLen <= 64, "expected MaxLen <= 64");
+
+    RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
+    {
+#    ifdef RAPIDFUZZ_AVX2
+        using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+        using namespace simd_neon;
+#    else
+        using namespace simd_sse2;
+#    endif
+        RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 8)
+            return native_simd<uint8_t>::size;
+        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 16)
+            return native_simd<uint16_t>::size;
+        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 32)
+            return native_simd<uint32_t>::size;
+        else
+            return native_simd<uint64_t>::size;
+    }
+
+    static size_t find_block_count(size_t count)
+    {
+        size_t vec_size = get_vec_size();
+        size_t simd_vec_count = ceil_div(count, vec_size);
+        return ceil_div(simd_vec_count * vec_size * MaxLen, 64);
+    }
+
+    explicit MultiShortPatternStorage(size_t count)
+        : input_count(count), pos(0), PM(find_block_count(count) * 64)
+    {}
+
+    /* number of results, which are written (multiple of the vector size) */
+    size_t result_count() const
+    {
+        size_t vec_size = get_vec_size();
+        return ceil_div(input_count, vec_size) * vec_size;
+    }
+
+    template <typename InputIt1>
+    size_t insert(InputIt1 first1, InputIt1 last1)
+    {
+        int block_pos = static_cast<int>((pos * MaxLen) % 64);
+        auto block = (pos * MaxLen) / 64;
+        assert(std::distance(first1, last1) <= MaxLen);
+
+        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
+
+        for (; first1 != last1; ++first1) {
+            PM.insert(block, *first1, block_pos);
+            block_pos++;
+        }
+        return pos++;
+    }
+
+    size_t input_count;
+    size_t pos;
+    BlockPatternMatchVector PM;
+};
+
+/**
+ * @brief bitvectors of arbitrary long strings, which are processed in groups of native_simd<uint64_t>::size
+ * strings (4 with AVX2, 2 with SSE2) using the blockwise algorithm.
+ *
+ * The bitvectors of a group are interleaved: for every character the 64 bit words of all strings of the
+ * group are stored next to each other for each block of 64 characters. So one simd load fetches the
+ * bitvectors of one block of all strings in the group. This is fastest when the strings are of similar
+ * length, since every group needs as many blocks as its longest string.
+ */
+struct MultiLongPatternStorage {
+    static constexpr size_t get_lanes()
+    {
+#    ifdef RAPIDFUZZ_AVX2
+        return simd_avx2::native_simd<uint64_t>::size;
+#    elif defined(RAPIDFUZZ_NEON)
+        return simd_neon::native_simd<uint64_t>::size;
+#    else
+        return simd_sse2::native_simd<uint64_t>::size;
+#    endif
+    }
+
+    /**
+     * @param count number of strings, that are going to be inserted
+     * @param longest_len length of the longest string, that is going to be inserted
+     */
+    MultiLongPatternStorage(size_t count, size_t longest_len)
+        : input_count(count),
+          pos(0),
+          block_stride(std::max<size_t>(1, ceil_div(longest_len, 64))),
+          PM(ceil_div(count, get_lanes()) * block_stride * get_lanes() * 64),
+          group_blocks(ceil_div(count, get_lanes()), 0)
+    {
+        str_lens.resize(result_count());
+    }
+
+    /* number of results, which are written (multiple of the lanes) */
+    size_t result_count() const
+    {
+        return ceil_div(input_count, get_lanes()) * get_lanes();
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
+        if (len > block_stride * 64) throw std::invalid_argument("string longer than max_len");
+
+        size_t group = pos / get_lanes();
+        size_t lane = pos % get_lanes();
+        str_lens[pos] = len;
+        group_blocks[group] = std::max(group_blocks[group], ceil_div(len, 64));
+
+        size_t i = 0;
+        for (; first1 != last1; ++first1, ++i) {
+            size_t word = (group * block_stride + i / 64) * get_lanes() + lane;
+            PM.insert(word, *first1, static_cast<int>(i % 64));
+        }
+        pos++;
+    }
+
+    /**
+     * @brief calls kernel(group_scores, PM, word_offset, words, lens1) for every group of strings. The
+     * 64 bit word of block b and lane j of a group is word `word_offset + b * lanes + j` of PM.
+     */
+    template <typename Kernel>
+    void for_each_group(size_t* scores, size_t score_count, Kernel kernel) const
+    {
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
+        constexpr size_t lanes = get_lanes();
+        for (size_t group = 0; group < group_blocks.size(); ++group)
+            kernel(scores + group * lanes, PM, group * block_stride * lanes, group_blocks[group],
+                   &str_lens[group * lanes]);
+    }
+
+    size_t input_count;
+    size_t pos;
+    /* blocks per group in PM */
+    size_t block_stride;
+    BlockPatternMatchVector PM;
+    /* blocks used by the longest string of each group */
+    std::vector<size_t> group_blocks;
+    std::vector<size_t> str_lens;
+};
+
+} // namespace detail
+} // namespace rapidfuzz
+
+#endif /* RAPIDFUZZ_SIMD */
 
 #include <algorithm>
 #include <stddef.h>
@@ -1844,290 +4941,6 @@ auto SplittedSentenceView<InputIt>::join() const -> std::vector<CharT>
 } // namespace detail
 } // namespace rapidfuzz
 
-#include <bitset>
-#include <cassert>
-#include <cstddef>
-#include <limits>
-#include <stdint.h>
-#include <type_traits>
-
-#if defined(_MSC_VER) && !defined(__clang__)
-#    include <intrin.h>
-#endif
-
-#if defined(__has_builtin)
-#    if __has_builtin(__builtin_addcll)
-#        define RAPIDFUZZ_HAS_BUILTIN_ADDCLL 1
-#    endif
-#endif
-
-#if !defined(RAPIDFUZZ_HAS_BUILTIN_ADDCLL) && (defined(__x86_64__) || defined(_M_X64))
-#    if !defined(_MSC_VER) || defined(__clang__)
-#        include <immintrin.h>
-#    endif
-#    define RAPIDFUZZ_HAS_ADDCARRY_U64 1
-#endif
-
-namespace rapidfuzz {
-namespace detail {
-
-template <typename T>
-T bit_mask_lsb(size_t n)
-{
-    T mask = static_cast<T>(-1);
-    if (n < sizeof(T) * 8) {
-        mask += static_cast<T>(static_cast<T>(1) << n);
-    }
-    return mask;
-}
-
-template <typename T>
-bool bittest(T a, int bit)
-{
-    return (a >> bit) & 1;
-}
-
-/*
- * shift right without undefined behavior for shifts > bit width
- */
-template <typename U>
-constexpr uint64_t shr64(uint64_t a, U shift)
-{
-    return (shift < 64) ? a >> shift : 0;
-}
-
-/*
- * shift left without undefined behavior for shifts > bit width
- */
-template <typename U>
-constexpr uint64_t shl64(uint64_t a, U shift)
-{
-    return (shift < 64) ? a << shift : 0;
-}
-
-inline uint64_t addc64(uint64_t a, uint64_t b, uint64_t carryin, uint64_t* carryout)
-{
-#if defined(RAPIDFUZZ_HAS_BUILTIN_ADDCLL)
-    unsigned long long carry;
-    unsigned long long res = __builtin_addcll(a, b, carryin, &carry);
-    *carryout = carry;
-    return res;
-#elif defined(RAPIDFUZZ_HAS_ADDCARRY_U64)
-    unsigned long long res;
-    *carryout = _addcarry_u64(static_cast<unsigned char>(carryin), a, b, &res);
-    return res;
-#else
-    // this isn't detected as add carry chain by many compilers
-    a += carryin;
-    *carryout = a < carryin;
-    a += b;
-    *carryout |= a < b;
-    return a;
-#endif
-}
-
-template <typename T, typename U>
-RAPIDFUZZ_CONSTEXPR_CXX14 T ceil_div(T a, U divisor)
-{
-    T _div = static_cast<T>(divisor);
-    return a / _div + static_cast<T>(a % _div != 0);
-}
-
-static inline size_t popcount(uint64_t x)
-{
-    return std::bitset<64>(x).count();
-}
-
-static inline size_t popcount(uint32_t x)
-{
-    return std::bitset<32>(x).count();
-}
-
-static inline size_t popcount(uint16_t x)
-{
-    return std::bitset<16>(x).count();
-}
-
-static inline size_t popcount(uint8_t x)
-{
-    static constexpr uint8_t bit_count[256] = {
-        0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5,
-        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
-        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
-        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
-        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
-        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
-        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
-        3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7, 4, 5, 5, 6, 5, 6, 6, 7, 5, 6, 6, 7, 6, 7, 7, 8};
-    return bit_count[x];
-}
-
-template <typename T>
-RAPIDFUZZ_CONSTEXPR_CXX14 T rotl(T x, unsigned int n)
-{
-    unsigned int num_bits = std::numeric_limits<T>::digits;
-    assert(n < num_bits);
-    unsigned int count_mask = num_bits - 1;
-
-#if _MSC_VER && !defined(__clang__)
-#    pragma warning(push)
-/* unary minus operator applied to unsigned type, result still unsigned */
-#    pragma warning(disable : 4146)
-#endif
-    return (x << n) | (x >> (-n & count_mask));
-#if _MSC_VER && !defined(__clang__)
-#    pragma warning(pop)
-#endif
-}
-
-/**
- * Extract the lowest set bit from a. If no bits are set in a returns 0.
- */
-template <typename T>
-constexpr T blsi(T a)
-{
-#if _MSC_VER && !defined(__clang__)
-#    pragma warning(push)
-/* unary minus operator applied to unsigned type, result still unsigned */
-#    pragma warning(disable : 4146)
-#endif
-    return a & -a;
-#if _MSC_VER && !defined(__clang__)
-#    pragma warning(pop)
-#endif
-}
-
-/**
- * Clear the lowest set bit in a.
- */
-template <typename T>
-constexpr T blsr(T x)
-{
-    return x & (x - 1);
-}
-
-/**
- * Sets all the lower bits of the result to 1 up to and including lowest set bit (=1) in a.
- * If a is zero, blsmsk sets all bits to 1.
- */
-template <typename T>
-constexpr T blsmsk(T a)
-{
-    return a ^ (a - 1);
-}
-
-#if defined(_MSC_VER) && !defined(__clang__)
-static inline unsigned int countr_zero(uint32_t x)
-{
-    unsigned long trailing_zero = 0;
-    _BitScanForward(&trailing_zero, x);
-    return trailing_zero;
-}
-
-#    if defined(_M_ARM) || defined(_M_X64)
-static inline unsigned int countr_zero(uint64_t x)
-{
-    unsigned long trailing_zero = 0;
-    _BitScanForward64(&trailing_zero, x);
-    return trailing_zero;
-}
-#    else
-static inline unsigned int countr_zero(uint64_t x)
-{
-    uint32_t msh = (uint32_t)(x >> 32);
-    uint32_t lsh = (uint32_t)(x & 0xFFFFFFFF);
-    if (lsh != 0) return countr_zero(lsh);
-    return 32 + countr_zero(msh);
-}
-#    endif
-
-#else /*  gcc / clang */
-static inline unsigned int countr_zero(uint32_t x)
-{
-    return static_cast<unsigned int>(__builtin_ctz(x));
-}
-
-static inline unsigned int countr_zero(uint64_t x)
-{
-    return static_cast<unsigned int>(__builtin_ctzll(x));
-}
-#endif
-
-static inline unsigned int countr_zero(uint16_t x)
-{
-    return countr_zero(static_cast<uint32_t>(x));
-}
-
-static inline unsigned int countr_zero(uint8_t x)
-{
-    return countr_zero(static_cast<uint32_t>(x));
-}
-
-#if defined(_MSC_VER) && !defined(__clang__)
-static inline unsigned int countl_zero(uint32_t x)
-{
-    unsigned long index = 0;
-    _BitScanReverse(&index, x);
-    return 31 - index;
-}
-
-#    if defined(_M_ARM) || defined(_M_X64)
-static inline unsigned int countl_zero(uint64_t x)
-{
-    unsigned long index = 0;
-    _BitScanReverse64(&index, x);
-    return 63 - index;
-}
-#    else
-static inline unsigned int countl_zero(uint64_t x)
-{
-    uint32_t msh = (uint32_t)(x >> 32);
-    uint32_t lsh = (uint32_t)(x & 0xFFFFFFFF);
-    if (msh != 0) return countl_zero(msh);
-    return 32 + countl_zero(lsh);
-}
-#    endif
-#else /*  gcc / clang */
-static inline unsigned int countl_zero(uint32_t x)
-{
-    return static_cast<unsigned int>(__builtin_clz(x));
-}
-
-static inline unsigned int countl_zero(uint64_t x)
-{
-    return static_cast<unsigned int>(__builtin_clzll(x));
-}
-#endif
-
-template <typename T, T N, T Pos = 0, bool IsEmpty = (N == 0)>
-struct UnrollImpl;
-
-template <typename T, T N, T Pos>
-struct UnrollImpl<T, N, Pos, false> {
-    template <typename F>
-    static RAPIDFUZZ_FORCE_INLINE void call(F&& f)
-    {
-        RAPIDFUZZ_FORCE_INLINE_CALLS f(Pos);
-        UnrollImpl<T, N - 1, Pos + 1>::call(std::forward<F>(f));
-    }
-};
-
-template <typename T, T N, T Pos>
-struct UnrollImpl<T, N, Pos, true> {
-    template <typename F>
-    static void call(F&&)
-    {}
-};
-
-template <typename T, T N, class F>
-RAPIDFUZZ_CONSTEXPR_CXX14 RAPIDFUZZ_FORCE_INLINE void unroll(F&& f)
-{
-    UnrollImpl<T, N>::call(f);
-}
-
-} // namespace detail
-} // namespace rapidfuzz
-
 #include <algorithm>
 #include <stddef.h>
 #include <stdexcept>
@@ -2372,2202 +5185,6 @@ static inline void rf_aligned_free(void* ptr)
 } // namespace detail
 } // namespace rapidfuzz
 
-/* RAPIDFUZZ_LTO_HACK is used to differentiate functions between different
- * translation units to avoid warnings when using lto */
-#ifndef RAPIDFUZZ_EXCLUDE_SIMD
-#    if __AVX2__
-#        define RAPIDFUZZ_SIMD
-#        define RAPIDFUZZ_AVX2
-#        define RAPIDFUZZ_LTO_HACK 0
-
-#        include <array>
-#        include <bitset>
-#        include <immintrin.h>
-#        include <limits>
-#        include <ostream>
-#        include <stdint.h>
-
-namespace rapidfuzz {
-namespace detail {
-namespace simd_avx2 {
-
-template <typename T>
-class native_simd;
-
-template <typename T>
-native_simd<T> operator~(const native_simd<T>& a) noexcept;
-
-template <>
-class native_simd<uint64_t> {
-public:
-    using value_type = uint64_t;
-
-    static constexpr int alignment = 32;
-    static const int size = 4;
-    __m256i xmm;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(__m256i val) noexcept : xmm(val)
-    {}
-
-    native_simd(uint64_t a) noexcept
-    {
-        xmm = _mm256_set1_epi64x(static_cast<int64_t>(a));
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator __m256i() const noexcept
-    {
-        return xmm;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
-        return *this;
-    }
-
-    void store(uint64_t* p) const noexcept
-    {
-        _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
-    }
-
-    /* unaligned store */
-    void storeu(uint64_t* p) const noexcept
-    {
-        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return _mm256_add_epi64(xmm, b);
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        xmm = _mm256_add_epi64(xmm, b);
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return _mm256_sub_epi64(xmm, b);
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return _mm256_sub_epi64(_mm256_setzero_si256(), xmm);
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        xmm = _mm256_sub_epi64(xmm, b);
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return _mm256_cmpeq_epi64(xmm, b);
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return ~(b > *this);
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        __m256i sign64 = native_simd<uint64_t>(0x8000000000000000);
-        __m256i aflip = _mm256_xor_si256(xmm, sign64);
-        __m256i bflip = _mm256_xor_si256(b, sign64);
-        return _mm256_cmpgt_epi64(aflip, bflip); // signed compare
-    }
-};
-
-template <>
-class native_simd<uint32_t> {
-public:
-    using value_type = uint32_t;
-
-    static constexpr int alignment = 32;
-    static const int size = 8;
-    __m256i xmm;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(__m256i val) noexcept : xmm(val)
-    {}
-
-    native_simd(uint32_t a) noexcept
-    {
-        xmm = _mm256_set1_epi32(static_cast<int>(a));
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator __m256i() const
-    {
-        return xmm;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
-        return *this;
-    }
-
-    void store(uint32_t* p) const noexcept
-    {
-        _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
-    }
-
-    /* unaligned store */
-    void storeu(uint32_t* p) const noexcept
-    {
-        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
-    }
-
-    native_simd max(const native_simd& b) const noexcept
-    {
-        return _mm256_max_epu32(xmm, b);
-    }
-
-    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
-     * carry. Chaining it through several vectors shifts a longer array by one element. */
-    native_simd shift_down(const native_simd& carry) const noexcept
-    {
-        __m256i t = _mm256_permute2x128_si256(xmm, carry, 0x21);
-        return _mm256_alignr_epi8(t, xmm, 4);
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return _mm256_add_epi32(xmm, b);
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        xmm = _mm256_add_epi32(xmm, b);
-        return *this;
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return _mm256_sub_epi32(_mm256_setzero_si256(), xmm);
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return _mm256_sub_epi32(xmm, b);
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        xmm = _mm256_sub_epi32(xmm, b);
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return _mm256_cmpeq_epi32(xmm, b);
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return _mm256_cmpeq_epi32(_mm256_max_epu32(xmm, b), xmm); // a == max(a,b)
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        __m256i signbit = _mm256_set1_epi32(static_cast<int32_t>(0x80000000));
-        __m256i a1 = _mm256_xor_si256(xmm, signbit);
-        __m256i b1 = _mm256_xor_si256(b, signbit);
-        return _mm256_cmpgt_epi32(a1, b1); // signed compare
-    }
-};
-
-template <>
-class native_simd<uint16_t> {
-public:
-    using value_type = uint16_t;
-
-    static constexpr int alignment = 32;
-    static const int size = 16;
-    __m256i xmm;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(__m256i val) : xmm(val)
-    {}
-
-    native_simd(uint16_t a) noexcept
-    {
-        xmm = _mm256_set1_epi16(static_cast<short>(a));
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator __m256i() const noexcept
-    {
-        return xmm;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
-        return *this;
-    }
-
-    void store(uint16_t* p) const noexcept
-    {
-        _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
-    }
-
-    /* unaligned store */
-    void storeu(uint16_t* p) const noexcept
-    {
-        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
-    }
-
-    native_simd max(const native_simd& b) const noexcept
-    {
-        return _mm256_max_epu16(xmm, b);
-    }
-
-    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
-     * carry. Chaining it through several vectors shifts a longer array by one element. */
-    native_simd shift_down(const native_simd& carry) const noexcept
-    {
-        __m256i t = _mm256_permute2x128_si256(xmm, carry, 0x21); // [a.high, carry.low]
-        return _mm256_alignr_epi8(t, xmm, 2);
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return _mm256_add_epi16(xmm, b);
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        xmm = _mm256_add_epi16(xmm, b);
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return _mm256_sub_epi16(xmm, b);
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return _mm256_sub_epi16(_mm256_setzero_si256(), xmm);
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        xmm = _mm256_sub_epi16(xmm, b);
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return _mm256_cmpeq_epi16(xmm, b);
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return _mm256_cmpeq_epi16(_mm256_max_epu16(xmm, b), xmm); // a == max(a,b)
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        return ~(b >= *this);
-    }
-};
-
-template <>
-class native_simd<uint8_t> {
-public:
-    using value_type = uint8_t;
-
-    static constexpr int alignment = 32;
-    static const int size = 32;
-    __m256i xmm;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(__m256i val) noexcept : xmm(val)
-    {}
-
-    native_simd(uint8_t a) noexcept
-    {
-        xmm = _mm256_set1_epi8(static_cast<char>(a));
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator __m256i() const noexcept
-    {
-        return xmm;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        xmm = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p));
-        return *this;
-    }
-
-    void store(uint8_t* p) const noexcept
-    {
-        _mm256_store_si256(reinterpret_cast<__m256i*>(p), xmm);
-    }
-
-    /* unaligned store */
-    void storeu(uint8_t* p) const noexcept
-    {
-        _mm256_storeu_si256(reinterpret_cast<__m256i*>(p), xmm);
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return _mm256_add_epi8(xmm, b);
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        xmm = _mm256_add_epi8(xmm, b);
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return _mm256_sub_epi8(xmm, b);
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return _mm256_sub_epi8(_mm256_setzero_si256(), xmm);
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        xmm = _mm256_sub_epi8(xmm, b);
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return _mm256_cmpeq_epi8(xmm, b);
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return _mm256_cmpeq_epi8(_mm256_max_epu8(xmm, b), xmm); // a == max(a,b)
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        return ~(b >= *this);
-    }
-};
-
-template <typename T>
-std::ostream& operator<<(std::ostream& os, const native_simd<T>& a)
-{
-    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
-    a.store(&res[0]);
-
-    for (size_t i = res.size() - 1; i != 0; i--)
-        os << std::bitset<std::numeric_limits<T>::digits>(res[i]) << "|";
-
-    os << std::bitset<std::numeric_limits<T>::digits>(res[0]);
-    return os;
-}
-
-template <typename T>
-__m256i hadd_impl(__m256i x) noexcept;
-
-template <>
-inline __m256i hadd_impl<uint8_t>(__m256i x) noexcept
-{
-    return x;
-}
-
-template <>
-inline __m256i hadd_impl<uint16_t>(__m256i x) noexcept
-{
-    const __m256i mask = _mm256_set1_epi16(0x001f);
-    __m256i y = _mm256_srli_si256(x, 1);
-    x = _mm256_add_epi16(x, y);
-    return _mm256_and_si256(x, mask);
-}
-
-template <>
-inline __m256i hadd_impl<uint32_t>(__m256i x) noexcept
-{
-    const __m256i mask = _mm256_set1_epi32(0x0000003F);
-    x = hadd_impl<uint16_t>(x);
-    __m256i y = _mm256_srli_si256(x, 2);
-    x = _mm256_add_epi32(x, y);
-    return _mm256_and_si256(x, mask);
-}
-
-template <>
-inline __m256i hadd_impl<uint64_t>(__m256i x) noexcept
-{
-    return _mm256_sad_epu8(x, _mm256_setzero_si256());
-}
-
-/* based on the paper `Faster Population Counts Using AVX2 Instructions` */
-template <typename T>
-native_simd<T> popcount_impl(const native_simd<T>& v) noexcept
-{
-    __m256i lookup = _mm256_setr_epi8(0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 0, 1, 1, 2, 1, 2, 2, 3,
-                                      1, 2, 2, 3, 2, 3, 3, 4);
-    const __m256i low_mask = _mm256_set1_epi8(0x0F);
-    __m256i lo = _mm256_and_si256(v, low_mask);
-    __m256i hi = _mm256_and_si256(_mm256_srli_epi32(v, 4), low_mask);
-    __m256i popcnt1 = _mm256_shuffle_epi8(lookup, lo);
-    __m256i popcnt2 = _mm256_shuffle_epi8(lookup, hi);
-    __m256i total = _mm256_add_epi8(popcnt1, popcnt2);
-    return hadd_impl<T>(total);
-}
-
-template <typename T>
-std::array<T, native_simd<T>::size> popcount(const native_simd<T>& a) noexcept
-{
-    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
-    popcount_impl(a).store(&res[0]);
-    return res;
-}
-
-// function andnot: a & ~ b
-template <typename T>
-native_simd<T> andnot(const native_simd<T>& a, const native_simd<T>& b)
-{
-    return _mm256_andnot_si256(b, a);
-}
-
-template <typename T>
-static inline native_simd<T> operator!=(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return ~(a == b);
-}
-
-static inline native_simd<uint8_t> operator<<(const native_simd<uint8_t>& a, int b) noexcept
-{
-    char mask = static_cast<char>(0xFF >> b);
-    __m256i am = _mm256_and_si256(a, _mm256_set1_epi8(mask));
-    return _mm256_slli_epi16(am, b);
-}
-
-static inline native_simd<uint16_t> operator<<(const native_simd<uint16_t>& a, int b) noexcept
-{
-    return _mm256_slli_epi16(a, b);
-}
-
-static inline native_simd<uint32_t> operator<<(const native_simd<uint32_t>& a, int b) noexcept
-{
-    return _mm256_slli_epi32(a, b);
-}
-
-static inline native_simd<uint64_t> operator<<(const native_simd<uint64_t>& a, int b) noexcept
-{
-    return _mm256_slli_epi64(a, b);
-}
-
-static inline native_simd<uint8_t> operator>>(const native_simd<uint8_t>& a, int b) noexcept
-{
-    char mask = static_cast<char>(0xFF << b);
-    __m256i am = _mm256_and_si256(a, _mm256_set1_epi8(mask));
-    return _mm256_srli_epi16(am, b);
-}
-
-static inline native_simd<uint16_t> operator>>(const native_simd<uint16_t>& a, int b) noexcept
-{
-    return _mm256_srli_epi16(a, b);
-}
-
-static inline native_simd<uint32_t> operator>>(const native_simd<uint32_t>& a, int b) noexcept
-{
-    return _mm256_srli_epi32(a, b);
-}
-
-static inline native_simd<uint64_t> operator>>(const native_simd<uint64_t>& a, int b) noexcept
-{
-    return _mm256_srli_epi64(a, b);
-}
-
-template <typename T>
-native_simd<T> operator&(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm256_and_si256(a, b);
-}
-
-template <typename T>
-native_simd<T> operator&=(native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    a = a & b;
-    return a;
-}
-
-template <typename T>
-native_simd<T> operator|(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm256_or_si256(a, b);
-}
-
-template <typename T>
-native_simd<T> operator|=(native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    a = a | b;
-    return a;
-}
-
-template <typename T>
-native_simd<T> operator^(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm256_xor_si256(a, b);
-}
-
-template <typename T>
-native_simd<T> operator^=(native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    a = a ^ b;
-    return a;
-}
-
-template <typename T>
-native_simd<T> operator~(const native_simd<T>& a) noexcept
-{
-    return _mm256_xor_si256(a, _mm256_set1_epi32(-1));
-}
-
-template <typename T>
-static inline native_simd<T> operator<=(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return b >= a;
-}
-
-template <typename T>
-static inline native_simd<T> operator<(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return b > a;
-}
-
-template <typename T>
-static inline native_simd<T> max8(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm256_max_epu8(a, b);
-}
-
-template <typename T>
-static inline native_simd<T> min8(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm256_min_epu8(a, b);
-}
-
-template <typename T>
-static inline native_simd<T> min16(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm256_min_epu16(a, b);
-}
-
-template <typename T>
-static inline native_simd<T> min32(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm256_min_epu32(a, b);
-}
-
-/* taken from https://stackoverflow.com/a/51807800 */
-static inline native_simd<uint8_t> sllv(const native_simd<uint8_t>& a,
-                                        const native_simd<uint8_t>& count_) noexcept
-{
-    __m256i mask_hi = _mm256_set1_epi32(static_cast<int32_t>(0xFF00FF00));
-    __m256i multiplier_lut = _mm256_set_epi8(0, 0, 0, 0, 0, 0, 0, 0, char(-128), 64, 32, 16, 8, 4, 2, 1, 0, 0,
-                                             0, 0, 0, 0, 0, 0, char(-128), 64, 32, 16, 8, 4, 2, 1);
-
-    __m256i count_sat =
-        _mm256_min_epu8(count_, _mm256_set1_epi8(8)); /* AVX shift counts are not masked. So a_i << n_i = 0
-                                                         for n_i >= 8. count_sat is always less than 9.*/
-    __m256i multiplier = _mm256_shuffle_epi8(
-        multiplier_lut, count_sat); /* Select the right multiplication factor in the lookup table. */
-    __m256i x_lo = _mm256_mullo_epi16(a, multiplier); /* Unfortunately _mm256_mullo_epi8 doesn't exist. Split
-                                                         the 16 bit elements in a high and low part. */
-
-    __m256i multiplier_hi = _mm256_srli_epi16(multiplier, 8); /* The multiplier of the high bits. */
-    __m256i a_hi = _mm256_and_si256(a, mask_hi);              /* Mask off the low bits.              */
-    __m256i x_hi = _mm256_mullo_epi16(a_hi, multiplier_hi);
-    __m256i x = _mm256_blendv_epi8(x_lo, x_hi, mask_hi); /* Merge the high and low part. */
-    return x;
-}
-
-/* taken from https://stackoverflow.com/a/51805592 */
-static inline native_simd<uint16_t> sllv(const native_simd<uint16_t>& a,
-                                         const native_simd<uint16_t>& count) noexcept
-{
-    const __m256i mask = _mm256_set1_epi32(static_cast<int32_t>(0xFFFF0000));
-    __m256i low_half = _mm256_sllv_epi32(a, _mm256_andnot_si256(mask, count));
-    __m256i high_half = _mm256_sllv_epi32(_mm256_and_si256(mask, a), _mm256_srli_epi32(count, 16));
-    return _mm256_blend_epi16(low_half, high_half, 0xAA);
-}
-
-static inline native_simd<uint32_t> sllv(const native_simd<uint32_t>& a,
-                                         const native_simd<uint32_t>& count) noexcept
-{
-    return _mm256_sllv_epi32(a, count);
-}
-
-static inline native_simd<uint64_t> sllv(const native_simd<uint64_t>& a,
-                                         const native_simd<uint64_t>& count) noexcept
-{
-    return _mm256_sllv_epi64(a, count);
-}
-
-/* Result of comparing two native_simd<uint8_t> as bitmask */
-class lane_bits {
-public:
-    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
-    {
-        bits = static_cast<uint32_t>(_mm256_movemask_epi8(a));
-    }
-
-    lane_bits operator~() const noexcept
-    {
-        return lane_bits(~bits);
-    }
-
-    bool any() const noexcept
-    {
-        return bits != 0;
-    }
-
-    /* index of the first set lane, the mask must not be empty */
-    size_t first_set() const noexcept
-    {
-        return countr_zero(bits);
-    }
-
-    /* index of the last set lane, the mask must not be empty */
-    size_t last_set() const noexcept
-    {
-        return 31 - countl_zero(bits);
-    }
-
-private:
-    explicit lane_bits(uint32_t b) noexcept : bits(b)
-    {}
-
-    uint32_t bits;
-};
-
-} // namespace simd_avx2
-} // namespace detail
-} // namespace rapidfuzz
-
-#    elif (defined(_M_AMD64) || defined(_M_X64)) || defined(__SSE2__)
-#        define RAPIDFUZZ_SIMD
-#        define RAPIDFUZZ_SSE2
-#        define RAPIDFUZZ_LTO_HACK 1
-
-#        include <array>
-#        include <bitset>
-#        include <emmintrin.h>
-#        include <limits>
-#        include <ostream>
-#        include <stdint.h>
-
-namespace rapidfuzz {
-namespace detail {
-namespace simd_sse2 {
-
-template <typename T>
-class native_simd;
-
-template <typename T>
-native_simd<T> operator~(const native_simd<T>& a) noexcept;
-
-template <>
-class native_simd<uint64_t> {
-public:
-    static constexpr int alignment = 16;
-    static const int size = 2;
-    __m128i xmm;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(__m128i val) noexcept : xmm(val)
-    {}
-
-    native_simd(uint64_t a) noexcept
-    {
-        xmm = _mm_set1_epi64x(static_cast<int64_t>(a));
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator __m128i() const noexcept
-    {
-        return xmm;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
-        return *this;
-    }
-
-    void store(uint64_t* p) const noexcept
-    {
-        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    /* unaligned store */
-    void storeu(uint64_t* p) const noexcept
-    {
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return _mm_add_epi64(xmm, b);
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        xmm = _mm_add_epi64(xmm, b);
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return _mm_sub_epi64(xmm, b);
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return _mm_sub_epi64(_mm_setzero_si128(), xmm);
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        xmm = _mm_sub_epi64(xmm, b);
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        // no 64 compare instruction. Do two 32 bit compares
-        __m128i com32 = _mm_cmpeq_epi32(xmm, b);         // 32 bit compares
-        __m128i com32s = _mm_shuffle_epi32(com32, 0xB1); // swap low and high dwords
-        __m128i test = _mm_and_si128(com32, com32s);     // low & high
-        __m128i teste = _mm_srai_epi32(test, 31);        // extend sign bit to 32 bits
-        __m128i testee = _mm_shuffle_epi32(teste, 0xF5); // extend sign bit to 64 bits
-        return testee;
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return ~(b > *this);
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        __m128i sign32 = _mm_set1_epi32(static_cast<int32_t>(0x80000000)); // sign bit of each dword
-        __m128i aflip = _mm_xor_si128(xmm, sign32);        // a with sign bits flipped to use signed compare
-        __m128i bflip = _mm_xor_si128(b, sign32);          // b with sign bits flipped to use signed compare
-        __m128i equal = _mm_cmpeq_epi32(xmm, b);           // a == b, dwords
-        __m128i bigger = _mm_cmpgt_epi32(aflip, bflip);    // a > b, dwords
-        __m128i biggerl = _mm_shuffle_epi32(bigger, 0xA0); // a > b, low dwords copied to high dwords
-        __m128i eqbig = _mm_and_si128(equal, biggerl);     // high part equal and low part bigger
-        __m128i hibig =
-            _mm_or_si128(bigger, eqbig); // high part bigger or high part equal and low part bigger
-        __m128i big = _mm_shuffle_epi32(hibig, 0xF5); // result copied to low part
-        return big;
-    }
-};
-
-template <>
-class native_simd<uint32_t> {
-public:
-    static constexpr int alignment = 16;
-    static const int size = 4;
-    __m128i xmm;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(__m128i val) noexcept : xmm(val)
-    {}
-
-    native_simd(uint32_t a) noexcept
-    {
-        xmm = _mm_set1_epi32(static_cast<int>(a));
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator __m128i() const noexcept
-    {
-        return xmm;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
-        return *this;
-    }
-
-    void store(uint32_t* p) const noexcept
-    {
-        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    /* unaligned store */
-    void storeu(uint32_t* p) const noexcept
-    {
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return _mm_add_epi32(xmm, b);
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        xmm = _mm_add_epi32(xmm, b);
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return _mm_sub_epi32(xmm, b);
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return _mm_sub_epi32(_mm_setzero_si128(), xmm);
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        xmm = _mm_sub_epi32(xmm, b);
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return _mm_cmpeq_epi32(xmm, b);
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        /* sse4.1 */
-#        if 0
-        return (Vec4ib)_mm_cmpeq_epi32(_mm_max_epu32(xmm, b), xmm); // a == max(a,b)
-#        endif
-
-        return ~(b > *this);
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        __m128i signbit = _mm_set1_epi32(static_cast<int32_t>(0x80000000));
-        __m128i a1 = _mm_xor_si128(xmm, signbit);
-        __m128i b1 = _mm_xor_si128(b, signbit);
-        return _mm_cmpgt_epi32(a1, b1); // signed compare
-    }
-};
-
-template <>
-class native_simd<uint16_t> {
-public:
-    static constexpr int alignment = 16;
-    static const int size = 8;
-    __m128i xmm;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(__m128i val) noexcept : xmm(val)
-    {}
-
-    native_simd(uint16_t a) noexcept
-    {
-        xmm = _mm_set1_epi16(static_cast<short>(a));
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator __m128i() const noexcept
-    {
-        return xmm;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
-        return *this;
-    }
-
-    void store(uint16_t* p) const noexcept
-    {
-        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    /* unaligned store */
-    void storeu(uint16_t* p) const noexcept
-    {
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return _mm_add_epi16(xmm, b);
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        xmm = _mm_add_epi16(xmm, b);
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return _mm_sub_epi16(xmm, b);
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return _mm_sub_epi16(_mm_setzero_si128(), xmm);
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        xmm = _mm_sub_epi16(xmm, b);
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return _mm_cmpeq_epi16(xmm, b);
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        /* sse4.1 */
-#        if 0
-        return _mm_cmpeq_epi16(_mm_max_epu16(xmm, b), xmm); // a == max(a,b)
-#        endif
-
-        __m128i s = _mm_subs_epu16(b, xmm);             // b-a, saturated
-        return _mm_cmpeq_epi16(s, _mm_setzero_si128()); // s == 0
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        return ~(b >= *this);
-    }
-};
-
-template <>
-class native_simd<int16_t> {
-public:
-    static constexpr int alignment = 16;
-    static const int size = 8;
-    __m128i xmm;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(__m128i val) noexcept : xmm(val)
-    {}
-
-    native_simd(int16_t a) noexcept : xmm(_mm_set1_epi16(a))
-    {}
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator __m128i() const noexcept
-    {
-        return xmm;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
-        return *this;
-    }
-
-    void store(int16_t* p) const noexcept
-    {
-        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    /* unaligned store */
-    void storeu(int16_t* p) const noexcept
-    {
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    native_simd max(const native_simd& b) const noexcept
-    {
-        return _mm_max_epi16(xmm, b);
-    }
-
-    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
-     * carry. Chaining it through several vectors shifts a longer array by one element. */
-    native_simd shift_down(const native_simd& carry) const noexcept
-    {
-        return _mm_or_si128(_mm_srli_si128(xmm, 2), _mm_slli_si128(carry, 14));
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return _mm_add_epi16(xmm, b);
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        xmm = _mm_add_epi16(xmm, b);
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return _mm_sub_epi16(xmm, b);
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return _mm_cmpeq_epi16(xmm, b);
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return ~(b > *this);
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        return _mm_cmpgt_epi16(xmm, b);
-    }
-};
-
-template <>
-class native_simd<int32_t> {
-public:
-    static constexpr int alignment = 16;
-    static const int size = 4;
-    __m128i xmm;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(__m128i val) noexcept : xmm(val)
-    {}
-
-    native_simd(int32_t a) noexcept : xmm(_mm_set1_epi32(a))
-    {}
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator __m128i() const noexcept
-    {
-        return xmm;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
-        return *this;
-    }
-
-    void store(int32_t* p) const noexcept
-    {
-        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    /* unaligned store */
-    void storeu(int32_t* p) const noexcept
-    {
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    native_simd max(const native_simd& b) const noexcept
-    {
-        /* pmaxsd is SSE4.1 */
-        __m128i gt = _mm_cmpgt_epi32(xmm, b);
-        return _mm_or_si128(_mm_and_si128(gt, xmm), _mm_andnot_si128(gt, b));
-    }
-
-    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
-     * carry. Chaining it through several vectors shifts a longer array by one element. */
-    native_simd shift_down(const native_simd& carry) const noexcept
-    {
-        return _mm_or_si128(_mm_srli_si128(xmm, 4), _mm_slli_si128(carry, 12));
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return _mm_add_epi32(xmm, b);
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        xmm = _mm_add_epi32(xmm, b);
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return _mm_sub_epi32(xmm, b);
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return _mm_cmpeq_epi32(xmm, b);
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return ~(b > *this);
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        return _mm_cmpgt_epi32(xmm, b);
-    }
-};
-
-template <>
-class native_simd<uint8_t> {
-public:
-    static constexpr int alignment = 16;
-    static const int size = 16;
-    __m128i xmm;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(__m128i val) noexcept : xmm(val)
-    {}
-
-    native_simd(uint8_t a) noexcept
-    {
-        xmm = _mm_set1_epi8(static_cast<char>(a));
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator __m128i() const noexcept
-    {
-        return xmm;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        xmm = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p));
-        return *this;
-    }
-
-    void store(uint8_t* p) const noexcept
-    {
-        _mm_store_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    /* unaligned store */
-    void storeu(uint8_t* p) const noexcept
-    {
-        _mm_storeu_si128(reinterpret_cast<__m128i*>(p), xmm);
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return _mm_add_epi8(xmm, b);
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        xmm = _mm_add_epi8(xmm, b);
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return _mm_sub_epi8(xmm, b);
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return _mm_sub_epi8(_mm_setzero_si128(), xmm);
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        xmm = _mm_sub_epi8(xmm, b);
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return _mm_cmpeq_epi8(xmm, b);
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return _mm_cmpeq_epi8(_mm_max_epu8(xmm, b), xmm); // a == max(a,b)
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        return ~(b >= *this);
-    }
-};
-
-template <typename T>
-std::ostream& operator<<(std::ostream& os, const native_simd<T>& a)
-{
-    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
-    a.store(&res[0]);
-
-    for (size_t i = res.size() - 1; i != 0; i--)
-        os << std::bitset<std::numeric_limits<T>::digits>(res[i]) << "|";
-
-    os << std::bitset<std::numeric_limits<T>::digits>(res[0]);
-    return os;
-}
-
-template <typename T>
-__m128i hadd_impl(__m128i x) noexcept;
-
-template <>
-inline __m128i hadd_impl<uint8_t>(__m128i x) noexcept
-{
-    return x;
-}
-
-template <>
-inline __m128i hadd_impl<uint16_t>(__m128i x) noexcept
-{
-    const __m128i mask = _mm_set1_epi16(0x001f);
-    __m128i y = _mm_srli_si128(x, 1);
-    x = _mm_add_epi16(x, y);
-    return _mm_and_si128(x, mask);
-}
-
-template <>
-inline __m128i hadd_impl<uint32_t>(__m128i x) noexcept
-{
-    const __m128i mask = _mm_set1_epi32(0x0000003f);
-    x = hadd_impl<uint16_t>(x);
-    __m128i y = _mm_srli_si128(x, 2);
-    x = _mm_add_epi32(x, y);
-    return _mm_and_si128(x, mask);
-}
-
-template <>
-inline __m128i hadd_impl<uint64_t>(__m128i x) noexcept
-{
-    return _mm_sad_epu8(x, _mm_setzero_si128());
-}
-
-template <typename T>
-native_simd<T> popcount_impl(const native_simd<T>& v) noexcept
-{
-    const __m128i m1 = _mm_set1_epi8(0x55);
-    const __m128i m2 = _mm_set1_epi8(0x33);
-    const __m128i m3 = _mm_set1_epi8(0x0F);
-
-    /* Note: if we returned x here it would be like _mm_popcnt_epi1(x) */
-    __m128i y;
-    __m128i x = v;
-    /* add even and odd bits*/
-    y = _mm_srli_epi64(x, 1); // put even bits in odd place
-    y = _mm_and_si128(y, m1); // mask out the even bits (0x55)
-    x = _mm_subs_epu8(x, y);  // shortcut to mask even bits and add
-    /* if we just returned x here it would be like popcnt_epi2(x) */
-    /* now add the half nibbles */
-    y = _mm_srli_epi64(x, 2); // move half nibbles in place to add
-    y = _mm_and_si128(y, m2); // mask off the extra half nibbles (0x0f)
-    x = _mm_and_si128(x, m2); // ditto
-    x = _mm_adds_epu8(x, y);  // totals are a maximum of 5 bits (0x1f)
-    /* if we just returned x here it would be like popcnt_epi4(x) */
-    /* now add the nibbles */
-    y = _mm_srli_epi64(x, 4); // move nibbles in place to add
-    x = _mm_adds_epu8(x, y);  // totals are a maximum of 6 bits (0x3f)
-    x = _mm_and_si128(x, m3); // mask off the extra bits
-
-    /* todo use when sse3 available
-    __m128i lookup = _mm_setr_epi8(0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4);
-    const __m128i low_mask = _mm_set1_epi8(0x0F);
-    __m128i lo = _mm_and_si128(v, low_mask);
-    __m128i hi = _mm_and_si256(_mm_srli_epi32(v, 4), low_mask);
-    __m128i popcnt1 = _mm_shuffle_epi8(lookup, lo);
-    __m128i popcnt2 = _mm_shuffle_epi8(lookup, hi);
-    __m128i total = _mm_add_epi8(popcnt1, popcnt2);*/
-
-    return hadd_impl<T>(x);
-}
-
-template <typename T>
-std::array<T, native_simd<T>::size> popcount(const native_simd<T>& a) noexcept
-{
-    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
-    popcount_impl(a).store(&res[0]);
-    return res;
-}
-
-// function andnot: a & ~ b
-template <typename T>
-native_simd<T> andnot(const native_simd<T>& a, const native_simd<T>& b)
-{
-    return _mm_andnot_si128(b, a);
-}
-
-template <typename T>
-static inline native_simd<T> operator!=(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return ~(a == b);
-}
-
-static inline native_simd<uint8_t> operator<<(const native_simd<uint8_t>& a, int b) noexcept
-{
-    char mask = static_cast<char>(0xFF >> b);
-    __m128i am = _mm_and_si128(a, _mm_set1_epi8(mask));
-    return _mm_slli_epi16(am, b);
-}
-
-static inline native_simd<uint16_t> operator<<(const native_simd<uint16_t>& a, int b) noexcept
-{
-    return _mm_slli_epi16(a, b);
-}
-
-static inline native_simd<uint32_t> operator<<(const native_simd<uint32_t>& a, int b) noexcept
-{
-    return _mm_slli_epi32(a, b);
-}
-
-static inline native_simd<uint64_t> operator<<(const native_simd<uint64_t>& a, int b) noexcept
-{
-    return _mm_slli_epi64(a, b);
-}
-
-static inline native_simd<uint8_t> operator>>(const native_simd<uint8_t>& a, int b) noexcept
-{
-    char mask = static_cast<char>(0xFF << b);
-    __m128i am = _mm_and_si128(a, _mm_set1_epi8(mask));
-    return _mm_srli_epi16(am, b);
-}
-
-static inline native_simd<uint16_t> operator>>(const native_simd<uint16_t>& a, int b) noexcept
-{
-    return _mm_srli_epi16(a, b);
-}
-
-static inline native_simd<uint32_t> operator>>(const native_simd<uint32_t>& a, int b) noexcept
-{
-    return _mm_srli_epi32(a, b);
-}
-
-static inline native_simd<uint64_t> operator>>(const native_simd<uint64_t>& a, int b) noexcept
-{
-    return _mm_srli_epi64(a, b);
-}
-
-template <typename T>
-native_simd<T> operator&(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm_and_si128(a, b);
-}
-
-template <typename T>
-native_simd<T> operator&=(native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    a = a & b;
-    return a;
-}
-
-template <typename T>
-native_simd<T> operator|(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm_or_si128(a, b);
-}
-
-template <typename T>
-native_simd<T> operator|=(native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    a = a | b;
-    return a;
-}
-
-template <typename T>
-native_simd<T> operator^(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return _mm_xor_si128(a, b);
-}
-
-template <typename T>
-native_simd<T> operator^=(native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    a = a ^ b;
-    return a;
-}
-
-template <typename T>
-native_simd<T> operator~(const native_simd<T>& a) noexcept
-{
-    return _mm_xor_si128(a, _mm_set1_epi32(-1));
-}
-
-template <typename T>
-static inline native_simd<T> operator<=(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return b >= a;
-}
-
-template <typename T>
-static inline native_simd<T> operator<(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return b > a;
-}
-
-/* Result of comparing two native_simd<uint8_t> as bitmask */
-class lane_bits {
-public:
-    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
-    {
-        bits = static_cast<uint16_t>(_mm_movemask_epi8(a));
-    }
-
-    lane_bits operator~() const noexcept
-    {
-        return lane_bits(static_cast<uint16_t>(~bits));
-    }
-
-    bool any() const noexcept
-    {
-        return bits != 0;
-    }
-
-    /* index of the first set lane, the mask must not be empty */
-    size_t first_set() const noexcept
-    {
-        return countr_zero(bits);
-    }
-
-    /* index of the last set lane, the mask must not be empty */
-    size_t last_set() const noexcept
-    {
-        return 31 - countl_zero(static_cast<uint32_t>(bits));
-    }
-
-private:
-    explicit lane_bits(uint16_t b) noexcept : bits(b)
-    {}
-
-    uint16_t bits;
-};
-
-} // namespace simd_sse2
-} // namespace detail
-} // namespace rapidfuzz
-
-/* NEON is part of the AArch64 base architecture. The vector code reinterprets
- * 64 bit words as smaller lanes, so it is only enabled for little endian.
- * MSVC defines _M_ARM64 instead; Windows on Arm is always little endian */
-#    elif (defined(__aarch64__) && defined(__ARM_NEON) && !defined(__AARCH64EB__)) || defined(_M_ARM64)
-#        define RAPIDFUZZ_SIMD
-#        define RAPIDFUZZ_NEON
-#        define RAPIDFUZZ_LTO_HACK 2
-
-#        include <arm_neon.h>
-#        include <array>
-#        include <bitset>
-#        include <limits>
-#        include <ostream>
-#        include <stdint.h>
-
-/* 128 bit NEON implementation for AArch64 (little endian).
- *
- * The interface mirrors simd_sse2.hpp. Every native_simd<T> stores its data as a
- * uint8x16_t, so each class only converts to and from a single register type
- * (like __m128i in the SSE2 version). Element-wise operations reinterpret the
- * register to the lane type they need, which compiles to no instructions. */
-
-namespace rapidfuzz {
-namespace detail {
-namespace simd_neon {
-
-template <typename T>
-class native_simd;
-
-template <>
-class native_simd<uint64_t> {
-public:
-    static constexpr int alignment = 16;
-    static const int size = 2;
-    uint8x16_t vec;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(uint8x16_t val) noexcept : vec(val)
-    {}
-
-    native_simd(uint64_t a) noexcept
-    {
-        vec = vreinterpretq_u8_u64(vdupq_n_u64(a));
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator uint8x16_t() const noexcept
-    {
-        return vec;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        /* p can point to an array of any integer type. Reading it as bytes is always allowed */
-        vec = vld1q_u8(static_cast<const uint8_t*>(p));
-        return *this;
-    }
-
-    void store(uint64_t* p) const noexcept
-    {
-        vst1q_u64(p, vreinterpretq_u64_u8(vec));
-    }
-
-    /* unaligned store */
-    void storeu(uint64_t* p) const noexcept
-    {
-        vst1q_u64(p, vreinterpretq_u64_u8(vec));
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return vreinterpretq_u8_u64(vaddq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        *this = *this + b;
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return vreinterpretq_u8_u64(vsubq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return vreinterpretq_u8_u64(vsubq_u64(vdupq_n_u64(0), vreinterpretq_u64_u8(vec)));
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        *this = *this - b;
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return vreinterpretq_u8_u64(vceqq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return vreinterpretq_u8_u64(vcgeq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        return vreinterpretq_u8_u64(vcgtq_u64(vreinterpretq_u64_u8(vec), vreinterpretq_u64_u8(b.vec)));
-    }
-};
-
-template <>
-class native_simd<uint32_t> {
-public:
-    static constexpr int alignment = 16;
-    static const int size = 4;
-    uint8x16_t vec;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(uint8x16_t val) noexcept : vec(val)
-    {}
-
-    native_simd(uint32_t a) noexcept
-    {
-        vec = vreinterpretq_u8_u32(vdupq_n_u32(a));
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator uint8x16_t() const noexcept
-    {
-        return vec;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        /* p can point to an array of any integer type. Reading it as bytes is always allowed */
-        vec = vld1q_u8(static_cast<const uint8_t*>(p));
-        return *this;
-    }
-
-    void store(uint32_t* p) const noexcept
-    {
-        vst1q_u32(p, vreinterpretq_u32_u8(vec));
-    }
-
-    /* unaligned store */
-    void storeu(uint32_t* p) const noexcept
-    {
-        vst1q_u32(p, vreinterpretq_u32_u8(vec));
-    }
-
-    native_simd max(const native_simd& b) const noexcept
-    {
-        return vreinterpretq_u8_u32(vmaxq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
-    }
-
-    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
-     * carry. Chaining it through several vectors shifts a longer array by one element. */
-    native_simd shift_down(const native_simd& carry) const noexcept
-    {
-        return vreinterpretq_u8_u32(vextq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(carry.vec), 1));
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return vreinterpretq_u8_u32(vaddq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        *this = *this + b;
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return vreinterpretq_u8_u32(vsubq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return vreinterpretq_u8_u32(vsubq_u32(vdupq_n_u32(0), vreinterpretq_u32_u8(vec)));
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        *this = *this - b;
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return vreinterpretq_u8_u32(vceqq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return vreinterpretq_u8_u32(vcgeq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        return vreinterpretq_u8_u32(vcgtq_u32(vreinterpretq_u32_u8(vec), vreinterpretq_u32_u8(b.vec)));
-    }
-};
-
-template <>
-class native_simd<uint16_t> {
-public:
-    static constexpr int alignment = 16;
-    static const int size = 8;
-    uint8x16_t vec;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(uint8x16_t val) noexcept : vec(val)
-    {}
-
-    native_simd(uint16_t a) noexcept
-    {
-        vec = vreinterpretq_u8_u16(vdupq_n_u16(a));
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator uint8x16_t() const noexcept
-    {
-        return vec;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        /* p can point to an array of any integer type. Reading it as bytes is always allowed */
-        vec = vld1q_u8(static_cast<const uint8_t*>(p));
-        return *this;
-    }
-
-    void store(uint16_t* p) const noexcept
-    {
-        vst1q_u16(p, vreinterpretq_u16_u8(vec));
-    }
-
-    /* unaligned store */
-    void storeu(uint16_t* p) const noexcept
-    {
-        vst1q_u16(p, vreinterpretq_u16_u8(vec));
-    }
-
-    native_simd max(const native_simd& b) const noexcept
-    {
-        return vreinterpretq_u8_u16(vmaxq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
-    }
-
-    /* Moves every lane down by one position: result[i] = a[i + 1], and the last lane is the first lane of
-     * carry. Chaining it through several vectors shifts a longer array by one element. */
-    native_simd shift_down(const native_simd& carry) const noexcept
-    {
-        return vreinterpretq_u8_u16(vextq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(carry.vec), 1));
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return vreinterpretq_u8_u16(vaddq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        *this = *this + b;
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return vreinterpretq_u8_u16(vsubq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return vreinterpretq_u8_u16(vsubq_u16(vdupq_n_u16(0), vreinterpretq_u16_u8(vec)));
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        *this = *this - b;
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return vreinterpretq_u8_u16(vceqq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return vreinterpretq_u8_u16(vcgeq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        return vreinterpretq_u8_u16(vcgtq_u16(vreinterpretq_u16_u8(vec), vreinterpretq_u16_u8(b.vec)));
-    }
-};
-
-template <>
-class native_simd<uint8_t> {
-public:
-    static constexpr int alignment = 16;
-    static const int size = 16;
-    uint8x16_t vec;
-
-    native_simd() noexcept
-    {}
-
-    native_simd(uint8x16_t val) noexcept : vec(val)
-    {}
-
-    native_simd(uint8_t a) noexcept
-    {
-        vec = vdupq_n_u8(a);
-    }
-
-    native_simd(const void* p) noexcept
-    {
-        load(p);
-    }
-
-    operator uint8x16_t() const noexcept
-    {
-        return vec;
-    }
-
-    native_simd load(const void* p) noexcept
-    {
-        /* p can point to an array of any integer type. Reading it as bytes is always allowed */
-        vec = vld1q_u8(static_cast<const uint8_t*>(p));
-        return *this;
-    }
-
-    void store(uint8_t* p) const noexcept
-    {
-        vst1q_u8(p, vec);
-    }
-
-    /* unaligned store */
-    void storeu(uint8_t* p) const noexcept
-    {
-        vst1q_u8(p, vec);
-    }
-
-    native_simd operator+(const native_simd b) const noexcept
-    {
-        return vaddq_u8(vec, b.vec);
-    }
-
-    native_simd& operator+=(const native_simd b) noexcept
-    {
-        *this = *this + b;
-        return *this;
-    }
-
-    native_simd operator-(const native_simd b) const noexcept
-    {
-        return vsubq_u8(vec, b.vec);
-    }
-
-    native_simd operator-() const noexcept
-    {
-        return vsubq_u8(vdupq_n_u8(0), vec);
-    }
-
-    native_simd& operator-=(const native_simd b) noexcept
-    {
-        *this = *this - b;
-        return *this;
-    }
-
-    native_simd operator==(const native_simd& b) const noexcept
-    {
-        return vceqq_u8(vec, b.vec);
-    }
-
-    native_simd operator>=(const native_simd& b) const noexcept
-    {
-        return vcgeq_u8(vec, b.vec);
-    }
-
-    native_simd operator>(const native_simd& b) const noexcept
-    {
-        return vcgtq_u8(vec, b.vec);
-    }
-};
-
-template <typename T>
-std::ostream& operator<<(std::ostream& os, const native_simd<T>& a)
-{
-    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
-    a.store(&res[0]);
-
-    for (size_t i = res.size() - 1; i != 0; i--)
-        os << std::bitset<std::numeric_limits<T>::digits>(res[i]) << "|";
-
-    os << std::bitset<std::numeric_limits<T>::digits>(res[0]);
-    return os;
-}
-
-/* vcntq_u8 counts the bits of every byte. The byte counts are then widened to the lane
- * size by pairwise adding neighbouring lanes (vpaddlq), which can not overflow */
-template <typename T>
-uint8x16_t hadd_impl(uint8x16_t x) noexcept;
-
-template <>
-inline uint8x16_t hadd_impl<uint8_t>(uint8x16_t x) noexcept
-{
-    return x;
-}
-
-template <>
-inline uint8x16_t hadd_impl<uint16_t>(uint8x16_t x) noexcept
-{
-    return vreinterpretq_u8_u16(vpaddlq_u8(x));
-}
-
-template <>
-inline uint8x16_t hadd_impl<uint32_t>(uint8x16_t x) noexcept
-{
-    return vreinterpretq_u8_u32(vpaddlq_u16(vpaddlq_u8(x)));
-}
-
-template <>
-inline uint8x16_t hadd_impl<uint64_t>(uint8x16_t x) noexcept
-{
-    return vreinterpretq_u8_u64(vpaddlq_u32(vpaddlq_u16(vpaddlq_u8(x))));
-}
-
-template <typename T>
-native_simd<T> popcount_impl(const native_simd<T>& v) noexcept
-{
-    return hadd_impl<T>(vcntq_u8(v));
-}
-
-template <typename T>
-std::array<T, native_simd<T>::size> popcount(const native_simd<T>& a) noexcept
-{
-    alignas(native_simd<T>::alignment) std::array<T, native_simd<T>::size> res;
-    popcount_impl(a).store(&res[0]);
-    return res;
-}
-
-// function andnot: a & ~ b
-template <typename T>
-native_simd<T> andnot(const native_simd<T>& a, const native_simd<T>& b)
-{
-    return vbicq_u8(a, b);
-}
-
-template <typename T>
-static inline native_simd<T> operator!=(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return ~(a == b);
-}
-
-/* vshlq_* shifts by a signed per lane count held in a register, so the shift width does
- * not have to be a compile time constant. A negative count shifts to the right. Counts
- * of the lane width or more give 0, just like the SSE2 shifts */
-static inline native_simd<uint8_t> operator<<(const native_simd<uint8_t>& a, int b) noexcept
-{
-    return vshlq_u8(a, vdupq_n_s8(static_cast<int8_t>(b)));
-}
-
-static inline native_simd<uint16_t> operator<<(const native_simd<uint16_t>& a, int b) noexcept
-{
-    return vreinterpretq_u8_u16(vshlq_u16(vreinterpretq_u16_u8(a), vdupq_n_s16(static_cast<int16_t>(b))));
-}
-
-static inline native_simd<uint32_t> operator<<(const native_simd<uint32_t>& a, int b) noexcept
-{
-    return vreinterpretq_u8_u32(vshlq_u32(vreinterpretq_u32_u8(a), vdupq_n_s32(b)));
-}
-
-static inline native_simd<uint64_t> operator<<(const native_simd<uint64_t>& a, int b) noexcept
-{
-    return vreinterpretq_u8_u64(vshlq_u64(vreinterpretq_u64_u8(a), vdupq_n_s64(b)));
-}
-
-static inline native_simd<uint8_t> operator>>(const native_simd<uint8_t>& a, int b) noexcept
-{
-    return vshlq_u8(a, vdupq_n_s8(static_cast<int8_t>(-b)));
-}
-
-static inline native_simd<uint16_t> operator>>(const native_simd<uint16_t>& a, int b) noexcept
-{
-    return vreinterpretq_u8_u16(vshlq_u16(vreinterpretq_u16_u8(a), vdupq_n_s16(static_cast<int16_t>(-b))));
-}
-
-static inline native_simd<uint32_t> operator>>(const native_simd<uint32_t>& a, int b) noexcept
-{
-    return vreinterpretq_u8_u32(vshlq_u32(vreinterpretq_u32_u8(a), vdupq_n_s32(-b)));
-}
-
-static inline native_simd<uint64_t> operator>>(const native_simd<uint64_t>& a, int b) noexcept
-{
-    return vreinterpretq_u8_u64(vshlq_u64(vreinterpretq_u64_u8(a), vdupq_n_s64(-b)));
-}
-
-template <typename T>
-native_simd<T> operator&(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return vandq_u8(a, b);
-}
-
-template <typename T>
-native_simd<T> operator&=(native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    a = a & b;
-    return a;
-}
-
-template <typename T>
-native_simd<T> operator|(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return vorrq_u8(a, b);
-}
-
-template <typename T>
-native_simd<T> operator|=(native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    a = a | b;
-    return a;
-}
-
-template <typename T>
-native_simd<T> operator^(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return veorq_u8(a, b);
-}
-
-template <typename T>
-native_simd<T> operator^=(native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    a = a ^ b;
-    return a;
-}
-
-template <typename T>
-native_simd<T> operator~(const native_simd<T>& a) noexcept
-{
-    return vmvnq_u8(a);
-}
-
-template <typename T>
-static inline native_simd<T> operator<=(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return b >= a;
-}
-
-template <typename T>
-static inline native_simd<T> operator<(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return b > a;
-}
-
-/* The maximum of every byte. Like the AVX2 version it is only used on values below 256, where it gives the
- * maximum of every lane */
-template <typename T>
-static inline native_simd<T> max8(const native_simd<T>& a, const native_simd<T>& b) noexcept
-{
-    return vmaxq_u8(a, b);
-}
-
-/* Shift every lane left by the count in the same lane. NEON does this natively for every lane size, so
- * unlike AVX2 no emulation is needed for 8 and 16 bit lanes. The shift uses the lowest byte of each count,
- * so counts must be below 128; counts of the lane width or more give 0 */
-static inline native_simd<uint8_t> sllv(const native_simd<uint8_t>& a,
-                                        const native_simd<uint8_t>& count) noexcept
-{
-    return vshlq_u8(a, vreinterpretq_s8_u8(count));
-}
-
-static inline native_simd<uint16_t> sllv(const native_simd<uint16_t>& a,
-                                         const native_simd<uint16_t>& count) noexcept
-{
-    return vreinterpretq_u8_u16(vshlq_u16(vreinterpretq_u16_u8(a), vreinterpretq_s16_u8(count)));
-}
-
-static inline native_simd<uint32_t> sllv(const native_simd<uint32_t>& a,
-                                         const native_simd<uint32_t>& count) noexcept
-{
-    return vreinterpretq_u8_u32(vshlq_u32(vreinterpretq_u32_u8(a), vreinterpretq_s32_u8(count)));
-}
-
-static inline native_simd<uint64_t> sllv(const native_simd<uint64_t>& a,
-                                         const native_simd<uint64_t>& count) noexcept
-{
-    return vreinterpretq_u8_u64(vshlq_u64(vreinterpretq_u64_u8(a), vreinterpretq_s64_u8(count)));
-}
-
-/* Result of comparing two native_simd<uint8_t> as bitmask */
-class lane_bits {
-public:
-    explicit lane_bits(const native_simd<uint8_t>& a) noexcept
-    {
-        /* narrowing shift keeps a nibble per lane of a comparison result */
-        bits = vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(a.vec), 4)), 0);
-    }
-
-    lane_bits operator~() const noexcept
-    {
-        return lane_bits(~bits);
-    }
-
-    bool any() const noexcept
-    {
-        return bits != 0;
-    }
-
-    /* index of the first set lane, the mask must not be empty */
-    size_t first_set() const noexcept
-    {
-        return countr_zero(bits) >> 2;
-    }
-
-    /* index of the last set lane, the mask must not be empty */
-    size_t last_set() const noexcept
-    {
-        return (63 - countl_zero(bits)) >> 2;
-    }
-
-private:
-    explicit lane_bits(uint64_t b) noexcept : bits(b)
-    {}
-
-    uint64_t bits;
-};
-
-} // namespace simd_neon
-} // namespace detail
-} // namespace rapidfuzz
-
-#    endif
-#endif
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -5841,6 +6458,266 @@ size_t damerau_levenshtein_distance_zhao(const Range<InputIt1>& s1, const Range<
     return (dist <= max) ? dist : max + 1;
 }
 
+/*
+ * Bit-parallel implementation of the unrestricted Damerau-Levenshtein distance for len1 <= 64.
+ *
+ * It extends the algorithm of Hyyroe (2003), which calculates the OSA distance, with a transposition
+ * that can be preceded by deletions or followed by insertions. Based on
+ * "An O(N) bit-parallel algorithm for the unrestricted Damerau-Levenshtein distance"
+ * from Heikki Vesalainen (2026, https://doi.org/10.5281/zenodo.19255200).
+ * Besides VP / VN it keeps two additional bit vectors:
+ *  - TXI: rows, where a transposition can be completed by a later match (transposition before inserts)
+ *  - TX:  rows, where a transposition ends in the current column
+ * Transpositions with deletions in between are found by carrying a bit through VP using an addition.
+ * Variable names follow the paper, where PM_old is eq_1.
+ */
+template <typename PM_Vec, typename InputIt2>
+size_t damerau_levenshtein_bitparallel_word(const PM_Vec& PM, size_t len1, const Range<InputIt2>& s2)
+{
+    assert(len1 != 0 && len1 <= 64);
+
+    uint64_t VP = ~UINT64_C(0);
+    uint64_t VN = 0;
+    uint64_t PM_old = 0;
+    uint64_t TX = 0;
+    uint64_t TXI = 0;
+    size_t dist = len1;
+
+    const uint64_t mask = UINT64_C(1) << (len1 - 1);
+
+    for (const auto& ch : s2) {
+        uint64_t PM_j = PM.get(0, ch);
+
+        uint64_t TXD = PM_old & ((((PM_j & ~TX) << 1) + (VP & ~(PM_old | PM_j))));
+        TX = TXD | ((TXI & PM_j) << 1);
+        uint64_t D0 = (((PM_j & VP) + VP) ^ VP) | PM_j | VN | TX;
+        uint64_t HP = VN | ~(D0 | VP);
+        uint64_t HN = VP & D0;
+        TXI = ((PM_j >> 1) & ~TX) | (TXI & HP);
+
+        dist += bool(HP & mask);
+        dist -= bool(HN & mask);
+
+        HP = (HP << 1) | 1;
+        HN = (HN << 1);
+        VP = HN | ~(D0 | HP);
+        VN = HP & D0;
+        PM_old = PM_j;
+    }
+
+    return dist;
+}
+
+#ifdef RAPIDFUZZ_SIMD
+/*
+ * Bit-parallel Damerau-Levenshtein distance (see damerau_levenshtein_bitparallel_word) for
+ * native_simd<VecType>::size strings in parallel. Every lane contains the bit vectors of a different first
+ * string (<= bit width of VecType characters), all lanes are compared to the same string s2.
+ */
+template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
+void damerau_levenshtein_bitparallel_simd(MutableRange<size_t> scores, const BlockPatternMatchVector& block,
+                                          const VecType* s1_lengths, const VecType* s1_masks,
+                                          const Range<InputIt>& s2, size_t score_cutoff) noexcept
+{
+#    ifdef RAPIDFUZZ_AVX2
+    using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
+#    else
+    using namespace simd_sse2;
+#    endif
+    static constexpr size_t alignment = native_simd<VecType>::alignment;
+    static constexpr size_t vec_width = native_simd<VecType>::size;
+    static constexpr size_t vecs = native_simd<uint64_t>::size;
+    assert(block.size() % vecs == 0);
+
+    native_simd<VecType> zero(VecType(0));
+    native_simd<VecType> one(1);
+    size_t result_index = 0;
+
+    for (size_t cur_vec = 0; cur_vec < block.size(); cur_vec += vecs) {
+        /* VP is set to 1^m */
+        native_simd<VecType> VP(static_cast<VecType>(-1));
+        native_simd<VecType> VN(VecType(0));
+        native_simd<VecType> PM_j_old(VecType(0));
+        native_simd<VecType> TX(VecType(0));
+        native_simd<VecType> TXI(VecType(0));
+
+        native_simd<VecType> currDist(s1_lengths + result_index);
+        /* mask used when computing D[m,j] in the paper 10^(m-1) */
+        native_simd<VecType> mask(s1_masks + result_index);
+
+        for (const auto& ch : s2) {
+            native_simd<VecType> PM_j(block.get_row(cur_vec, ch));
+
+            /* transposition with deletions in between (carried through VP by the addition) and
+             * transposition with insertions in between (kept in TXI) */
+            auto TXD = PM_j_old & (((andnot(PM_j, TX)) << 1) + andnot(VP, PM_j_old | PM_j));
+            TX = TXD | ((TXI & PM_j) << 1);
+
+            auto D0 = (((PM_j & VP) + VP) ^ VP) | PM_j | VN | TX;
+            auto HP = VN | ~(D0 | VP);
+            auto HN = VP & D0;
+            TXI = andnot(PM_j >> 1, TX) | (TXI & HP);
+
+            currDist += andnot(one, (HP & mask) == zero);
+            currDist -= andnot(one, (HN & mask) == zero);
+
+            HP = (HP << 1) | one;
+            HN = (HN << 1);
+
+            VP = HN | ~(D0 | HP);
+            VN = HP & D0;
+            PM_j_old = PM_j;
+        }
+
+        alignas(alignment) std::array<VecType, vec_width> distances;
+        currDist.store(distances.data());
+
+        /* the counters store the distance modulo 2^bits. It lies in [min_dist, min_dist + len1] and len1
+         * always fits into VecType, so it can be restored from min_dist. Empty strings are not handled by the
+         * counters */
+        for (size_t i = 0; i < vec_width; ++i) {
+            size_t len1 = s1_lengths[result_index];
+            size_t min_dist = abs_diff(len1, s2.size());
+            size_t score = len1 ? min_dist + static_cast<size_t>(static_cast<VecType>(
+                                                 distances[i] - static_cast<VecType>(min_dist)))
+                                : s2.size();
+            scores[result_index] = (score <= score_cutoff) ? score : score_cutoff + 1;
+            result_index++;
+        }
+    }
+}
+#endif
+
+/*
+ * Blockwise version of damerau_levenshtein_bitparallel_word for longer strings.
+ *
+ * Within a column the blocks are processed from the lowest to the highest row. Besides the horizontal
+ * delta (as in the blockwise algorithm of Myers) the following values are passed on to the next block:
+ *  - the carry of the addition used to find the end of a transposition with deletions in between. The
+ *    bit can travel through an arbitrary number of blocks.
+ *  - the bit that is shifted out of (PM_j & ~TX) << 1 and of (TXI & PM_j) << 1
+ * The horizontal delta only modifies the match vector used to calculate D0. The transposition vectors
+ * always use the real match vector.
+ */
+template <typename InputIt2>
+size_t damerau_levenshtein_bitparallel_block(const BlockPatternMatchVector& PM, size_t len1,
+                                             const Range<InputIt2>& s2)
+{
+    assert(len1 != 0);
+
+    struct Row {
+        uint64_t VP;
+        uint64_t VN;
+        uint64_t PM_old;
+        uint64_t TX;
+        uint64_t TXI;
+
+        Row() : VP(~UINT64_C(0)), VN(0), PM_old(0), TX(0), TXI(0)
+        {}
+    };
+
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+
+    const size_t words = PM.size();
+    const unsigned last_shift = static_cast<unsigned>((len1 - 1) % 64);
+    std::vector<Row> vecs(words);
+    size_t dist = len1;
+
+    for (const auto& ch : s2) {
+        /* PM_row[0] is the match vector of the current word. Rows of 1 byte characters cover all words,
+         * for other characters a row covers the group_size words of one group, so the (hashmap) lookup is
+         * only required once per group and the vector of the next word is reused in the next iteration */
+        const uint64_t* PM_row = PM.get_row(0, ch);
+        uint64_t PM_j = PM_row[0];
+        uint64_t HP_carry = 1;
+        uint64_t HN_carry = 0;
+        uint64_t add_carry = 0;
+        uint64_t shift_carry_pm = 0;
+        uint64_t shift_carry_txi = 0;
+
+        for (size_t word = 0; word < words; ++word) {
+            Row& r = vecs[word];
+            uint64_t PM_next = 0;
+            if (word + 1 < words) {
+                if (extended_ascii_only || (word + 1) % BlockPatternMatchVector::group_size != 0)
+                    ++PM_row;
+                else
+                    PM_row = PM.get_row(word + 1, ch);
+                PM_next = PM_row[0];
+            }
+            const unsigned out_shift = (word + 1 == words) ? last_shift : 63;
+
+            const uint64_t pm_tx = PM_j & ~r.TX;
+            const uint64_t pm_shifted = (pm_tx << 1) | shift_carry_pm;
+            shift_carry_pm = pm_tx >> 63;
+            uint64_t TXD = r.PM_old & addc64(pm_shifted, r.VP & ~(r.PM_old | PM_j), add_carry, &add_carry);
+
+            const uint64_t txi_pm = r.TXI & PM_j;
+            const uint64_t txi_shifted = (txi_pm << 1) | shift_carry_txi;
+            shift_carry_txi = txi_pm >> 63;
+            const uint64_t TX = TXD | txi_shifted;
+
+            /* a negative horizontal delta is handled like a match in the lowest row */
+            const uint64_t PM_m = PM_j | HN_carry;
+            const uint64_t D0 = (((PM_m & r.VP) + r.VP) ^ r.VP) | PM_m | r.VN | TX;
+            uint64_t HP = r.VN | ~(D0 | r.VP);
+            uint64_t HN = r.VP & D0;
+
+            r.TXI = ((((PM_j >> 1) | (PM_next << 63))) & ~TX) | (r.TXI & HP);
+
+            const uint64_t HP_out = (HP >> out_shift) & 1;
+            const uint64_t HN_out = (HN >> out_shift) & 1;
+
+            HP = (HP << 1) | HP_carry;
+            HN = (HN << 1) | HN_carry;
+            r.VP = HN | ~(D0 | HP);
+            r.VN = HP & D0;
+            r.PM_old = PM_j;
+            r.TX = TX;
+
+            HP_carry = HP_out;
+            HN_carry = HN_out;
+            PM_j = PM_next;
+        }
+
+        dist += HP_carry;
+        dist -= HN_carry;
+    }
+
+    return dist;
+}
+
+template <typename InputIt1, typename InputIt2>
+size_t damerau_levenshtein_bitparallel(const Range<InputIt1>& s1, const Range<InputIt2>& s2)
+{
+    if (s1.size() <= 64) return damerau_levenshtein_bitparallel_word(PatternMatchVector(s1), s1.size(), s2);
+
+    return damerau_levenshtein_bitparallel_block(BlockPatternMatchVector(s1), s1.size(), s2);
+}
+
+template <typename InputIt1, typename InputIt2>
+size_t damerau_levenshtein_distance_banded(const Range<InputIt1>& s1, const Range<InputIt2>& s2, size_t max)
+{
+    size_t maxVal = std::max(s1.size(), s2.size()) + 1;
+    if (std::numeric_limits<int16_t>::max() > maxVal)
+        return damerau_levenshtein_distance_zhao<int16_t>(s1, s2, max);
+    else if (std::numeric_limits<int32_t>::max() > maxVal)
+        return damerau_levenshtein_distance_zhao<int32_t>(s1, s2, max);
+    else
+        return damerau_levenshtein_distance_zhao<int64_t>(s1, s2, max);
+}
+
+// todo: drop once we have ukkonen bands in the bitparallel implementation
+inline bool damerau_levenshtein_use_bitparallel(size_t len1, size_t len2, size_t max)
+{
+    size_t blocks = ceil_div(std::min(len1, len2), 64);
+    size_t band = 2 * std::min(max, std::max(len1, len2)) + 1;
+    return blocks == 1 || band >= blocks * 2;
+}
+
 template <typename InputIt1, typename InputIt2>
 size_t damerau_levenshtein_distance(Range<InputIt1> s1, Range<InputIt2> s2, size_t max)
 {
@@ -5850,13 +6727,43 @@ size_t damerau_levenshtein_distance(Range<InputIt1> s1, Range<InputIt2> s2, size
     /* common affix does not effect Levenshtein distance */
     remove_common_affix(s1, s2);
 
-    size_t maxVal = std::max(s1.size(), s2.size()) + 1;
-    if (std::numeric_limits<int16_t>::max() > maxVal)
-        return damerau_levenshtein_distance_zhao<int16_t>(s1, s2, max);
-    else if (std::numeric_limits<int32_t>::max() > maxVal)
-        return damerau_levenshtein_distance_zhao<int32_t>(s1, s2, max);
-    else
-        return damerau_levenshtein_distance_zhao<int64_t>(s1, s2, max);
+    if (s1.empty() || s2.empty()) {
+        size_t dist = std::max(s1.size(), s2.size());
+        return (dist <= max) ? dist : max + 1;
+    }
+
+    if (damerau_levenshtein_use_bitparallel(s1.size(), s2.size(), max)) {
+        size_t dist = (s1.size() <= s2.size()) ? damerau_levenshtein_bitparallel(s1, s2)
+                                               : damerau_levenshtein_bitparallel(s2, s1);
+        return (dist <= max) ? dist : max + 1;
+    }
+
+    return damerau_levenshtein_distance_banded(s1, s2, max);
+}
+
+template <typename InputIt1, typename InputIt2>
+size_t damerau_levenshtein_distance(const BlockPatternMatchVector& PM, Range<InputIt1> s1, Range<InputIt2> s2,
+                                    size_t max)
+{
+    size_t min_edits = abs_diff(s1.size(), s2.size());
+    if (min_edits > max) return max + 1;
+
+    if (s1.empty() || s2.empty()) {
+        size_t dist = std::max(s1.size(), s2.size());
+        return (dist <= max) ? dist : max + 1;
+    }
+
+    const size_t blocks1 = ceil_div(s1.size(), 64);
+    const size_t blocks2 = ceil_div(s2.size(), 64);
+    if (2 * blocks2 * s1.size() < blocks1 * s2.size()) return damerau_levenshtein_distance(s1, s2, max);
+
+    if (damerau_levenshtein_use_bitparallel(s1.size(), s2.size(), max)) {
+        size_t dist = (s1.size() <= 64) ? damerau_levenshtein_bitparallel_word(PM, s1.size(), s2)
+                                        : damerau_levenshtein_bitparallel_block(PM, s1.size(), s2);
+        return (dist <= max) ? dist : max + 1;
+    }
+
+    return damerau_levenshtein_distance_banded(s1, s2, max);
 }
 
 /*
@@ -6283,6 +7190,102 @@ double damerau_levenshtein_normalized_similarity(const Sentence1& s1, const Sent
     return detail::DamerauLevenshtein::normalized_similarity(s1, s2, score_cutoff, score_cutoff);
 }
 
+#ifdef RAPIDFUZZ_SIMD
+namespace experimental {
+template <int MaxLen>
+struct MultiDamerauLevenshtein : public detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0,
+                                                                  std::numeric_limits<int64_t>::max()> {
+private:
+    friend detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0,
+                                     std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiDamerauLevenshtein<MaxLen>, size_t>;
+
+    using VecType = typename std::conditional<
+        MaxLen == 8, uint8_t,
+        typename std::conditional<MaxLen == 16, uint16_t,
+                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
+        type;
+
+public:
+    explicit MultiDamerauLevenshtein(size_t count) : storage(count)
+    {
+        str_lens.resize(result_count());
+        str_masks.resize(result_count());
+    }
+
+    size_t result_count() const
+    {
+        return storage.result_count();
+    }
+
+    template <typename Sentence1>
+    void insert(const Sentence1& s1_)
+    {
+        insert(detail::to_begin(s1_), detail::to_end(s1_));
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        size_t idx = storage.insert(first1, last1);
+        str_lens[idx] = static_cast<VecType>(len);
+        /* mask used when computing D[m,j] in the paper 10^(m-1). Empty strings are not handled by it */
+        str_masks[idx] = len ? static_cast<VecType>(UINT64_C(1) << (len - 1)) : static_cast<VecType>(0);
+        this->track_len(len);
+    }
+
+private:
+    template <typename InputIt2>
+    void _distance(size_t* scores, size_t score_count, const detail::Range<InputIt2>& s2,
+                   size_t score_cutoff = std::numeric_limits<size_t>::max()) const
+    {
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
+        auto scores_ = detail::MutableRange<size_t>(scores, score_count);
+        RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
+            detail::damerau_levenshtein_bitparallel_simd<uint8_t>(scores_, storage.PM, str_lens.data(),
+                                                                  str_masks.data(), s2, score_cutoff);
+        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
+            detail::damerau_levenshtein_bitparallel_simd<uint16_t>(scores_, storage.PM, str_lens.data(),
+                                                                   str_masks.data(), s2, score_cutoff);
+        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
+            detail::damerau_levenshtein_bitparallel_simd<uint32_t>(scores_, storage.PM, str_lens.data(),
+                                                                   str_masks.data(), s2, score_cutoff);
+        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
+            detail::damerau_levenshtein_bitparallel_simd<uint64_t>(scores_, storage.PM, str_lens.data(),
+                                                                   str_masks.data(), s2, score_cutoff);
+    }
+
+    static size_t length_best_score(size_t len1, size_t len2)
+    {
+        return (len1 > len2) ? len1 - len2 : len2 - len1;
+    }
+
+    static size_t length_maximum(size_t len1, size_t len2)
+    {
+        return std::max(len1, len2);
+    }
+
+    template <typename InputIt2>
+    size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
+    {
+        return length_maximum(str_lens[s1_idx], s2.size());
+    }
+
+    size_t get_input_count() const noexcept
+    {
+        return storage.input_count;
+    }
+
+    detail::MultiShortPatternStorage<MaxLen> storage;
+    std::vector<VecType> str_lens;
+    std::vector<VecType> str_masks;
+};
+} /* namespace experimental */
+#endif
+
 /**
  * @brief Cached version of the Damerau Levenshtein scorer: stores the preprocessed first sequence, so it can
  * be compared with many sequences faster.
@@ -6299,7 +7302,8 @@ struct CachedDamerauLevenshtein : public detail::CachedDistanceBase<CachedDamera
      * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
      */
     template <typename InputIt1>
-    CachedDamerauLevenshtein(InputIt1 first1, InputIt1 last1) : s1(first1, last1)
+    CachedDamerauLevenshtein(InputIt1 first1, InputIt1 last1)
+        : s1(first1, last1), PM(detail::make_range(first1, last1))
     {}
 
     /**
@@ -6326,10 +7330,11 @@ private:
     template <typename InputIt2>
     size_t _distance(const detail::Range<InputIt2>& s2, size_t score_cutoff, size_t) const
     {
-        return rapidfuzz::damerau_levenshtein_distance(s1, s2, score_cutoff);
+        return detail::damerau_levenshtein_distance(PM, detail::make_range(s1), s2, score_cutoff);
     }
 
     std::vector<CharT1> s1;
+    detail::BlockPatternMatchVector PM;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -6633,512 +7638,6 @@ CachedHamming(InputIt1 first1, InputIt1 last1, bool pad_ = true) -> CachedHammin
 #endif
 
 } // namespace rapidfuzz
-
-#include <array>
-#include <stdint.h>
-#include <stdio.h>
-#include <type_traits>
-#include <vector>
-
-namespace rapidfuzz {
-namespace detail {
-
-struct BitvectorHashmap {
-    BitvectorHashmap() : m_map()
-    {}
-
-    template <typename CharT>
-    uint64_t get(CharT key) const noexcept
-    {
-        return m_map[lookup(static_cast<uint64_t>(key))].value;
-    }
-
-    template <typename CharT>
-    const uint64_t* get_ptr(CharT key) const noexcept
-    {
-        return &m_map[lookup(static_cast<uint64_t>(key))].value;
-    }
-
-    template <typename CharT>
-    uint64_t& operator[](CharT key) noexcept
-    {
-        uint32_t i = lookup(static_cast<uint64_t>(key));
-        m_map[i].key = static_cast<uint64_t>(key);
-        return m_map[i].value;
-    }
-
-private:
-    /**
-     * lookup key inside the hashmap using a similar collision resolution
-     * strategy to CPython and Ruby
-     */
-    uint32_t lookup(uint64_t key) const noexcept
-    {
-        uint32_t i = key % 128;
-
-        if (!m_map[i].value || m_map[i].key == key) return i;
-
-        uint64_t perturb = key;
-        while (true) {
-            i = (static_cast<uint64_t>(i) * 5 + perturb + 1) % 128;
-            if (!m_map[i].value || m_map[i].key == key) return i;
-
-            perturb >>= 5;
-        }
-    }
-
-    struct MapElem {
-        uint64_t key = 0;
-        uint64_t value = 0;
-    };
-    std::array<MapElem, 128> m_map;
-};
-
-struct PatternMatchVector {
-    PatternMatchVector() : m_extendedAscii()
-    {}
-
-    template <typename InputIt>
-    PatternMatchVector(const Range<InputIt>& s) : m_extendedAscii()
-    {
-        insert(s);
-    }
-
-    size_t size() const noexcept
-    {
-        return 1;
-    }
-
-    template <typename InputIt>
-    void insert(const Range<InputIt>& s) noexcept
-    {
-        uint64_t mask = 1;
-        for (const auto& ch : s) {
-            insert_mask(ch, mask);
-            mask <<= 1;
-        }
-    }
-
-    template <typename CharT>
-    void insert(CharT key, int64_t pos) noexcept
-    {
-        insert_mask(key, UINT64_C(1) << pos);
-    }
-
-    uint64_t get(char key) const noexcept
-    {
-        /** treat char as value between 0 and 127 for performance reasons */
-        return m_extendedAscii[static_cast<uint8_t>(key)];
-    }
-
-    template <typename CharT>
-    uint64_t get(CharT key) const noexcept
-    {
-        if (key >= 0 && key <= 255)
-            return m_extendedAscii[static_cast<uint8_t>(key)];
-        else
-            return m_map.get(key);
-    }
-
-    template <typename CharT>
-    uint64_t get(size_t block, CharT key) const noexcept
-    {
-        assert(block == 0);
-        (void)block;
-        return get(key);
-    }
-
-    static constexpr size_t group_size = 1;
-
-    /**
-     * all values of 1 byte character types are stored in the extended ascii table. They never require a
-     * hashmap lookup and a pointer returned by get_row is valid for all following blocks
-     */
-    template <typename CharT>
-    static constexpr bool extended_ascii_only() noexcept
-    {
-        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
-    }
-
-    template <typename CharT>
-    const uint64_t* get_row(size_t block, CharT key) const noexcept
-    {
-        assert(block == 0);
-        (void)block;
-        if (key >= 0 && key <= 255)
-            return &m_extendedAscii[static_cast<uint8_t>(key)];
-        else
-            return m_map.get_ptr(key);
-    }
-
-    const uint64_t* get_row(size_t block, char key) const noexcept
-    {
-        return get_row(block, static_cast<uint8_t>(key));
-    }
-
-    void insert_mask(char key, uint64_t mask) noexcept
-    {
-        /** treat char as value between 0 and 127 for performance reasons */
-        m_extendedAscii[static_cast<uint8_t>(key)] |= mask;
-    }
-
-    template <typename CharT>
-    void insert_mask(CharT key, uint64_t mask) noexcept
-    {
-        if (key >= 0 && key <= 255)
-            m_extendedAscii[static_cast<uint8_t>(key)] |= mask;
-        else
-            m_map[key] |= mask;
-    }
-
-private:
-    BitvectorHashmap m_map;
-    std::array<uint64_t, 256> m_extendedAscii;
-};
-
-struct BlockPatternMatchVector {
-    /**
-     * characters outside of 0-255 are stored per group of group_size consecutive blocks:
-     * a hashmap maps the character to a row holding its bitvectors for all blocks of the group.
-     * The simd kernels load a whole simd vector of blocks from a single row, so group_size has to be a
-     * multiple of the number of 64 bit words in a simd vector (4 for AVX2).
-     */
-    static constexpr size_t group_size = 4;
-
-    /**
-     * all values of 1 byte character types are stored in the extended ascii table. They never require a
-     * hashmap lookup and a pointer returned by get_row is valid for all following blocks
-     */
-    template <typename CharT>
-    static constexpr bool extended_ascii_only() noexcept
-    {
-        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
-    }
-
-    BlockPatternMatchVector() = delete;
-
-    BlockPatternMatchVector(size_t str_len)
-        : m_block_count(ceil_div(str_len, 64)), m_extendedAscii(256, m_block_count, 0)
-    {}
-
-    template <typename InputIt>
-    BlockPatternMatchVector(const Range<InputIt>& s) : BlockPatternMatchVector(s.size())
-    {
-        insert(s);
-    }
-
-    size_t size() const noexcept
-    {
-        return m_block_count;
-    }
-
-    template <typename CharT>
-    void insert(size_t block, CharT ch, int pos) noexcept
-    {
-        uint64_t mask = UINT64_C(1) << pos;
-        insert_mask(block, ch, mask);
-    }
-
-    /**
-     * @warning undefined behavior if iterator \p first is greater than \p last
-     * @tparam InputIt
-     * @param first
-     * @param last
-     */
-    template <typename InputIt>
-    void insert(const Range<InputIt>& s) noexcept
-    {
-        uint64_t mask = 1;
-        size_t i = 0;
-        for (auto iter = s.begin(); iter != s.end(); ++iter, ++i) {
-            size_t block = i / 64;
-            insert_mask(block, *iter, mask);
-            mask = rotl(mask, 1);
-        }
-    }
-
-    template <typename CharT>
-    void insert_mask(size_t block, CharT key, uint64_t mask) noexcept
-    {
-        assert(block < size());
-        if (key >= 0 && key <= 255)
-            m_extendedAscii[static_cast<uint8_t>(key)][block] |= mask;
-        else {
-            if (m_groups.empty()) m_groups.resize(ceil_div(m_block_count, group_size));
-            m_groups[block / group_size].insert_mask(static_cast<uint64_t>(key), block % group_size, mask);
-        }
-    }
-
-    void insert_mask(size_t block, char key, uint64_t mask) noexcept
-    {
-        insert_mask(block, static_cast<uint8_t>(key), mask);
-    }
-
-    template <typename CharT>
-    uint64_t get(size_t block, CharT key) const noexcept
-    {
-        if (key >= 0 && key <= 255)
-            return m_extendedAscii[static_cast<uint8_t>(key)][block];
-        else
-            return group_row(block, key)[block % group_size];
-    }
-
-    uint64_t get(size_t block, char key) const noexcept
-    {
-        return get(block, static_cast<uint8_t>(key));
-    }
-
-    /**
-     * returns a pointer p with p[i] == get(block + i, key) for all blocks block + i in the group of block
-     */
-    template <typename CharT>
-    const uint64_t* get_row(size_t block, CharT key) const noexcept
-    {
-        if (key >= 0 && key <= 255)
-            return &m_extendedAscii[static_cast<uint8_t>(key)][block];
-        else
-            return group_row(block, key) + block % group_size;
-    }
-
-    const uint64_t* get_row(size_t block, char key) const noexcept
-    {
-        return get_row(block, static_cast<uint8_t>(key));
-    }
-
-private:
-    static const uint64_t* zero_row() noexcept
-    {
-        static const uint64_t zeros[group_size] = {};
-        return zeros;
-    }
-
-    struct Group {
-        static constexpr size_t slot_count = 128 * group_size;
-
-        struct Slot {
-            uint64_t key;
-            size_t row; /* index of the row + 1, 0 marks an empty slot */
-        };
-
-        Group() : m_slots()
-        {}
-
-        size_t lookup(uint64_t key) const noexcept
-        {
-            size_t i = key % slot_count;
-            uint64_t perturb = key;
-            while (m_slots[i].row && m_slots[i].key != key) {
-                i = (i * 5 + perturb + 1) % slot_count;
-                perturb >>= 5;
-            }
-            return i;
-        }
-
-        const uint64_t* row(uint64_t key) const noexcept
-        {
-            const Slot& slot = m_slots[lookup(key)];
-            return slot.row ? &m_rows[(slot.row - 1) * group_size] : zero_row();
-        }
-
-        void insert_mask(uint64_t key, size_t pos, uint64_t mask)
-        {
-            Slot& slot = m_slots[lookup(key)];
-            if (!slot.row) {
-                slot.key = key;
-                m_rows.resize(m_rows.size() + group_size, 0);
-                slot.row = m_rows.size() / group_size;
-            }
-            m_rows[(slot.row - 1) * group_size + pos] |= mask;
-        }
-
-        std::array<Slot, slot_count> m_slots;
-        std::vector<uint64_t> m_rows;
-    };
-
-    template <typename CharT>
-    const uint64_t* group_row(size_t block, CharT key) const noexcept
-    {
-        if (m_groups.empty()) return zero_row();
-        return m_groups[block / group_size].row(static_cast<uint64_t>(key));
-    }
-
-    size_t m_block_count;
-    std::vector<Group> m_groups;
-    BitMatrix<uint64_t> m_extendedAscii;
-};
-
-} // namespace detail
-} // namespace rapidfuzz
-
-#include <algorithm>
-#include <stdexcept>
-#include <vector>
-
-#ifdef RAPIDFUZZ_SIMD
-
-namespace rapidfuzz {
-namespace detail {
-
-/**
- * @brief bitvectors of strings with at most MaxLen (<= 64) characters, which are processed in groups of
- * native_simd<VecType>::size strings (VecType is selected based on MaxLen).
- *
- * The strings are packed back to back into the 64 bit words of a BlockPatternMatchVector, so one simd load
- * fetches the bitvectors of one string for every lane.
- */
-template <int MaxLen>
-struct MultiShortPatternStorage {
-    static_assert(MaxLen <= 64, "expected MaxLen <= 64");
-
-    RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
-    {
-#    ifdef RAPIDFUZZ_AVX2
-        using namespace simd_avx2;
-#    elif defined(RAPIDFUZZ_NEON)
-        using namespace simd_neon;
-#    else
-        using namespace simd_sse2;
-#    endif
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 8)
-            return native_simd<uint8_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 16)
-            return native_simd<uint16_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 32)
-            return native_simd<uint32_t>::size;
-        else
-            return native_simd<uint64_t>::size;
-    }
-
-    static size_t find_block_count(size_t count)
-    {
-        size_t vec_size = get_vec_size();
-        size_t simd_vec_count = ceil_div(count, vec_size);
-        return ceil_div(simd_vec_count * vec_size * MaxLen, 64);
-    }
-
-    explicit MultiShortPatternStorage(size_t count)
-        : input_count(count), pos(0), PM(find_block_count(count) * 64)
-    {}
-
-    /* number of results, which are written (multiple of the vector size) */
-    size_t result_count() const
-    {
-        size_t vec_size = get_vec_size();
-        return ceil_div(input_count, vec_size) * vec_size;
-    }
-
-    template <typename InputIt1>
-    size_t insert(InputIt1 first1, InputIt1 last1)
-    {
-        int block_pos = static_cast<int>((pos * MaxLen) % 64);
-        auto block = (pos * MaxLen) / 64;
-        assert(std::distance(first1, last1) <= MaxLen);
-
-        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
-
-        for (; first1 != last1; ++first1) {
-            PM.insert(block, *first1, block_pos);
-            block_pos++;
-        }
-        return pos++;
-    }
-
-    size_t input_count;
-    size_t pos;
-    BlockPatternMatchVector PM;
-};
-
-/**
- * @brief bitvectors of arbitrary long strings, which are processed in groups of native_simd<uint64_t>::size
- * strings (4 with AVX2, 2 with SSE2) using the blockwise algorithm.
- *
- * The bitvectors of a group are interleaved: for every character the 64 bit words of all strings of the
- * group are stored next to each other for each block of 64 characters. So one simd load fetches the
- * bitvectors of one block of all strings in the group. This is fastest when the strings are of similar
- * length, since every group needs as many blocks as its longest string.
- */
-struct MultiLongPatternStorage {
-    static constexpr size_t get_lanes()
-    {
-#    ifdef RAPIDFUZZ_AVX2
-        return simd_avx2::native_simd<uint64_t>::size;
-#    elif defined(RAPIDFUZZ_NEON)
-        return simd_neon::native_simd<uint64_t>::size;
-#    else
-        return simd_sse2::native_simd<uint64_t>::size;
-#    endif
-    }
-
-    /**
-     * @param count number of strings, that are going to be inserted
-     * @param longest_len length of the longest string, that is going to be inserted
-     */
-    MultiLongPatternStorage(size_t count, size_t longest_len)
-        : input_count(count),
-          pos(0),
-          block_stride(std::max<size_t>(1, ceil_div(longest_len, 64))),
-          PM(ceil_div(count, get_lanes()) * block_stride * get_lanes() * 64),
-          group_blocks(ceil_div(count, get_lanes()), 0)
-    {
-        str_lens.resize(result_count());
-    }
-
-    /* number of results, which are written (multiple of the lanes) */
-    size_t result_count() const
-    {
-        return ceil_div(input_count, get_lanes()) * get_lanes();
-    }
-
-    template <typename InputIt1>
-    void insert(InputIt1 first1, InputIt1 last1)
-    {
-        size_t len = static_cast<size_t>(std::distance(first1, last1));
-        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
-        if (len > block_stride * 64) throw std::invalid_argument("string longer than max_len");
-
-        size_t group = pos / get_lanes();
-        size_t lane = pos % get_lanes();
-        str_lens[pos] = len;
-        group_blocks[group] = std::max(group_blocks[group], ceil_div(len, 64));
-
-        size_t i = 0;
-        for (; first1 != last1; ++first1, ++i) {
-            size_t word = (group * block_stride + i / 64) * get_lanes() + lane;
-            PM.insert(word, *first1, static_cast<int>(i % 64));
-        }
-        pos++;
-    }
-
-    /**
-     * @brief calls kernel(group_scores, PM, word_offset, words, lens1) for every group of strings. The
-     * 64 bit word of block b and lane j of a group is word `word_offset + b * lanes + j` of PM.
-     */
-    template <typename Kernel>
-    void for_each_group(size_t* scores, size_t score_count, Kernel kernel) const
-    {
-        if (score_count < result_count())
-            throw std::invalid_argument("scores has to have >= result_count() elements");
-
-        constexpr size_t lanes = get_lanes();
-        for (size_t group = 0; group < group_blocks.size(); ++group)
-            kernel(scores + group * lanes, PM, group * block_stride * lanes, group_blocks[group],
-                   &str_lens[group * lanes]);
-    }
-
-    size_t input_count;
-    size_t pos;
-    /* blocks per group in PM */
-    size_t block_stride;
-    BlockPatternMatchVector PM;
-    /* blocks used by the longest string of each group */
-    std::vector<size_t> group_blocks;
-    std::vector<size_t> str_lens;
-};
-
-} // namespace detail
-} // namespace rapidfuzz
-
-#endif /* RAPIDFUZZ_SIMD */
 
 #include <cstring>
 #include <limits>
