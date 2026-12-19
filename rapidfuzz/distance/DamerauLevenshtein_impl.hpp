@@ -270,7 +270,7 @@ void damerau_levenshtein_bitparallel_simd(MutableRange<size_t> scores, const Blo
          * always fits into VecType, so it can be restored from min_dist. Empty strings are not handled by the
          * counters */
         for (size_t i = 0; i < vec_width; ++i) {
-            size_t len1 = s1_lengths[result_index];
+            size_t len1 = static_cast<size_t>(s1_lengths[result_index]);
             size_t min_dist = abs_diff(len1, s2.size());
             size_t score = len1 ? min_dist + static_cast<size_t>(static_cast<VecType>(
                                                  distances[i] - static_cast<VecType>(min_dist)))

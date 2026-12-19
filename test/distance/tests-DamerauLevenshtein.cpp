@@ -332,8 +332,8 @@ void check_bitparallel(const Str& s1, const Str& s2)
                     rapidfuzz::detail::PatternMatchVector(r1), s1.size(), r2) == reference);
     }
     /* the block kernel is also valid for short patterns */
-    REQUIRE(rapidfuzz::detail::damerau_levenshtein_bitparallel_block(rapidfuzz::detail::BlockPatternMatchVector(r1),
-                                                                     s1.size(), r2) == reference);
+    REQUIRE(rapidfuzz::detail::damerau_levenshtein_bitparallel_block(
+                rapidfuzz::detail::BlockPatternMatchVector(r1), s1.size(), r2) == reference);
 }
 
 template <typename CharT>
@@ -363,7 +363,9 @@ TEST_CASE("DamerauLevenshtein bit-parallel")
     {
         for (size_t len : std::initializer_list<size_t>{63, 64, 65, 127, 128, 129, 192, 200}) {
             for (size_t gap : std::initializer_list<size_t>{0, 1, 2, 5, 63, 64, 65}) {
-                for (size_t start = 0; start + gap + 2 <= len; start += (start < 60 || start > len - 70) ? 1 : 29) {
+                size_t step = 1;
+                for (size_t start = 0; start + gap + 2 <= len; start += step) {
+                    step = (start < 60 || start + 70 > len) ? 1 : 29;
                     std::string s1;
                     for (size_t i = 0; i < len; ++i)
                         s1 += static_cast<char>('c' + i % 20);
@@ -446,8 +448,9 @@ void check_cached(const Str& s1, const Str& s2)
     INFO("len1 = " << s1.size() << ", len2 = " << s2.size());
     REQUIRE(scorer.distance(s2) == reference);
     REQUIRE(scorer.distance(s2.begin(), s2.end()) == reference);
-    for (size_t cutoff : {size_t(0), size_t(1), size_t(2), size_t(7), size_t(40), (reference > 0 ? reference - 1 : 0),
-                          reference, reference + 1, maxlen, maxlen + 5})
+    const size_t below = (reference > 0) ? reference - 1 : 0;
+    for (size_t cutoff : {size_t(0), size_t(1), size_t(2), size_t(7), size_t(40), below, reference,
+                          reference + 1, maxlen, maxlen + 5})
     {
         size_t expected = reference <= cutoff ? reference : cutoff + 1;
         REQUIRE(scorer.distance(s2, cutoff) == expected);
@@ -490,7 +493,8 @@ TEST_CASE("CachedDamerauLevenshtein")
                 if (s2.size() > 4) std::swap(s2[s2.size() / 2], s2[s2.size() / 2 + 1]);
                 break;
             case 4: /* only a short affix is shared */
-                s2 = s1.substr(0, 1 + engine() % 3) + gen(len1) + s1.substr(s1.size() - std::min<size_t>(2, s1.size()));
+                s2 = s1.substr(0, 1 + engine() % 3) + gen(len1) +
+                     s1.substr(s1.size() - std::min<size_t>(2, s1.size()));
                 break;
             default: s2 = random_edits(engine, s1, alphabet, 15); break;
             }

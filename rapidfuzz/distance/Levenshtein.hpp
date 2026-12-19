@@ -279,8 +279,8 @@ private:
                 detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, 0);
 
             for (size_t i = 0; i < score_count; ++i)
-                scores[i] = detail::levenshtein_no_replace_dist(str_lens[i], s2.size(), scores[i], weights,
-                                                                score_cutoff);
+                scores[i] = detail::levenshtein_no_replace_dist(static_cast<size_t>(str_lens[i]), s2.size(),
+                                                                scores[i], weights, score_cutoff);
             return;
         }
 

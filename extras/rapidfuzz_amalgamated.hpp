@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-19 12:50:10.046789
+//  Generated: 2026-12-19 13:11:06.446402
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -6578,7 +6578,7 @@ void damerau_levenshtein_bitparallel_simd(MutableRange<size_t> scores, const Blo
          * always fits into VecType, so it can be restored from min_dist. Empty strings are not handled by the
          * counters */
         for (size_t i = 0; i < vec_width; ++i) {
-            size_t len1 = s1_lengths[result_index];
+            size_t len1 = static_cast<size_t>(s1_lengths[result_index]);
             size_t min_dist = abs_diff(len1, s2.size());
             size_t score = len1 ? min_dist + static_cast<size_t>(static_cast<VecType>(
                                                  distances[i] - static_cast<VecType>(min_dist)))
@@ -7244,18 +7244,9 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::damerau_levenshtein_bitparallel_simd<uint8_t>(scores_, storage.PM, str_lens.data(),
-                                                                  str_masks.data(), s2, score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::damerau_levenshtein_bitparallel_simd<uint16_t>(scores_, storage.PM, str_lens.data(),
-                                                                   str_masks.data(), s2, score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::damerau_levenshtein_bitparallel_simd<uint32_t>(scores_, storage.PM, str_lens.data(),
-                                                                   str_masks.data(), s2, score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::damerau_levenshtein_bitparallel_simd<uint64_t>(scores_, storage.PM, str_lens.data(),
-                                                                   str_masks.data(), s2, score_cutoff);
+        /* VecType is the integer type with MaxLen bits */
+        detail::damerau_levenshtein_bitparallel_simd<VecType>(scores_, storage.PM, str_lens.data(),
+                                                              str_masks.data(), s2, score_cutoff);
     }
 
     static size_t length_best_score(size_t len1, size_t len2)
@@ -11262,7 +11253,7 @@ void levenshtein_hyrroe2003_simd(MutableRange<size_t> scores, const detail::Bloc
          * always fits into VecType, so it can be restored from min_dist. Empty strings are not handled by the
          * counters */
         for (size_t i = 0; i < vec_width; ++i) {
-            size_t len1 = s1_lengths[result_index];
+            size_t len1 = static_cast<size_t>(s1_lengths[result_index]);
             size_t min_dist = abs_diff(len1, s2.size());
             size_t score = len1 ? min_dist + static_cast<size_t>(static_cast<VecType>(
                                                  distances[i] - static_cast<VecType>(min_dist)))
@@ -13086,8 +13077,8 @@ private:
                 detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, 0);
 
             for (size_t i = 0; i < score_count; ++i)
-                scores[i] = detail::levenshtein_no_replace_dist(str_lens[i], s2.size(), scores[i], weights,
-                                                                score_cutoff);
+                scores[i] = detail::levenshtein_no_replace_dist(static_cast<size_t>(str_lens[i]), s2.size(),
+                                                                scores[i], weights, score_cutoff);
             return;
         }
 
@@ -13099,18 +13090,8 @@ private:
         }
 
         size_t new_score_cutoff = detail::ceil_div(score_cutoff, weights.insert_cost);
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens.data(),
-                                                         str_masks.data(), s2, new_score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens.data(),
-                                                          str_masks.data(), s2, new_score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens.data(),
-                                                          str_masks.data(), s2, new_score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens.data(),
-                                                          str_masks.data(), s2, new_score_cutoff);
+        detail::levenshtein_hyrroe2003_simd<VecType>(scores_, storage.PM, str_lens.data(), str_masks.data(),
+                                                     s2, new_score_cutoff);
 
         if (weights.insert_cost != 1) {
             for (size_t i = 0; i < score_count; ++i) {
@@ -13546,7 +13527,7 @@ void osa_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPattern
          * always fits into VecType, so it can be restored from min_dist. Empty strings are not handled by the
          * counters */
         for (size_t i = 0; i < vec_width; ++i) {
-            size_t len1 = s1_lengths[result_index];
+            size_t len1 = static_cast<size_t>(s1_lengths[result_index]);
             size_t min_dist = abs_diff(len1, s2.size());
             size_t score = len1 ? min_dist + static_cast<size_t>(static_cast<VecType>(
                                                  distances[i] - static_cast<VecType>(min_dist)))
@@ -14829,18 +14810,8 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::osa_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                 score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::osa_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                  score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::osa_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                  score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::osa_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                  score_cutoff);
+        detail::osa_hyrroe2003_simd<VecType>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                             score_cutoff);
     }
 
     static size_t length_best_score(size_t len1, size_t len2)
