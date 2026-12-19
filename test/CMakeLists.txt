@@ -74,6 +74,7 @@ function(rapidfuzz_add_test test)
         target_link_libraries(test_${test} PRIVATE project_warnings rapidfuzz_test_warnings)
     endif()
     add_test(NAME ${test} COMMAND test_${test})
+    set_tests_properties(${test} PROPERTIES TIMEOUT 7200)
 endfunction()
 
 rapidfuzz_add_test(fuzz)
