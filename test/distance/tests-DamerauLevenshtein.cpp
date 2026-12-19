@@ -361,8 +361,8 @@ TEST_CASE("DamerauLevenshtein bit-parallel")
 {
     SECTION("transpositions across block boundaries")
     {
-        for (size_t len : {63, 64, 65, 127, 128, 129, 192, 200}) {
-            for (size_t gap : {0, 1, 2, 5, 63, 64, 65}) {
+        for (size_t len : std::initializer_list<size_t>{63, 64, 65, 127, 128, 129, 192, 200}) {
+            for (size_t gap : std::initializer_list<size_t>{0, 1, 2, 5, 63, 64, 65}) {
                 for (size_t start = 0; start + gap + 2 <= len; start += (start < 60 || start > len - 70) ? 1 : 29) {
                     std::string s1;
                     for (size_t i = 0; i < len; ++i)
@@ -419,7 +419,7 @@ TEST_CASE("DamerauLevenshtein bit-parallel")
 
     SECTION("exact 64 / 128 character patterns, fully different and identical strings")
     {
-        for (size_t len : {64, 128}) {
+        for (size_t len : std::initializer_list<size_t>{64, 128}) {
             std::string a(len, 'a');
             std::string b(len, 'b');
             check_bitparallel(a, b);
@@ -435,31 +435,36 @@ TEST_CASE("DamerauLevenshtein bit-parallel")
     }
 }
 
+namespace {
+template <typename Str>
+void check_cached(const Str& s1, const Str& s2)
+{
+    using CharT = typename Str::value_type;
+    size_t reference = rapidfuzz_reference::damerau_levenshtein_distance(s1, s2);
+    rapidfuzz::CachedDamerauLevenshtein<CharT> scorer(s1);
+    size_t maxlen = std::max(s1.size(), s2.size());
+    INFO("len1 = " << s1.size() << ", len2 = " << s2.size());
+    REQUIRE(scorer.distance(s2) == reference);
+    REQUIRE(scorer.distance(s2.begin(), s2.end()) == reference);
+    for (size_t cutoff : {size_t(0), size_t(1), size_t(2), size_t(7), size_t(40), (reference > 0 ? reference - 1 : 0),
+                          reference, reference + 1, maxlen, maxlen + 5})
+    {
+        size_t expected = reference <= cutoff ? reference : cutoff + 1;
+        REQUIRE(scorer.distance(s2, cutoff) == expected);
+    }
+    REQUIRE_THAT(scorer.normalized_similarity(s2),
+                 WithinAbs(maxlen ? 1.0 - double(reference) / double(maxlen) : 1.0, 0.0001));
+}
+} // namespace
+
 TEST_CASE("CachedDamerauLevenshtein")
 {
-    auto check = [](const auto& s1, const auto& s2) {
-        using CharT = typename std::decay_t<decltype(s1)>::value_type;
-        size_t reference = rapidfuzz_reference::damerau_levenshtein_distance(s1, s2);
-        rapidfuzz::CachedDamerauLevenshtein<CharT> scorer(s1);
-        size_t maxlen = std::max(s1.size(), s2.size());
-        INFO("len1 = " << s1.size() << ", len2 = " << s2.size());
-        REQUIRE(scorer.distance(s2) == reference);
-        REQUIRE(scorer.distance(s2.begin(), s2.end()) == reference);
-        for (size_t cutoff : {size_t(0), size_t(1), size_t(2), size_t(7), size_t(40), reference - (reference > 0),
-                              reference, reference + 1, maxlen, maxlen + 5})
-        {
-            size_t expected = reference <= cutoff ? reference : cutoff + 1;
-            REQUIRE(scorer.distance(s2, cutoff) == expected);
-        }
-        REQUIRE_THAT(scorer.normalized_similarity(s2),
-                     WithinAbs(maxlen ? 1.0 - double(reference) / double(maxlen) : 1.0, 0.0001));
-    };
 
     SECTION("empty strings")
     {
-        check(std::string(""), std::string(""));
-        check(std::string(""), std::string("abc"));
-        check(std::string("abc"), std::string(""));
+        check_cached(std::string(""), std::string(""));
+        check_cached(std::string(""), std::string("abc"));
+        check_cached(std::string("abc"), std::string(""));
     }
 
     SECTION("random strings of all size classes, with and without a common affix")
@@ -489,7 +494,7 @@ TEST_CASE("CachedDamerauLevenshtein")
                 break;
             default: s2 = random_edits(engine, s1, alphabet, 15); break;
             }
-            check(s1, s2);
+            check_cached(s1, s2);
         }
     }
 
@@ -505,7 +510,7 @@ TEST_CASE("CachedDamerauLevenshtein")
             std::u32string s2 = random_edits(engine, s1, alphabet, 10);
             for (auto& ch : s2)
                 if (ch < 1000u) ch = 1000u;
-            check(s1, s2);
+            check_cached(s1, s2);
         }
     }
 

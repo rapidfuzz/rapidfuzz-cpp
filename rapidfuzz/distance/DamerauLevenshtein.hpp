@@ -165,9 +165,11 @@ double damerau_levenshtein_normalized_similarity(const Sentence1& s1, const Sent
 namespace experimental {
 template <int MaxLen>
 struct MultiDamerauLevenshtein
-    : public detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()> {
+    : public detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0,
+                                       std::numeric_limits<int64_t>::max()> {
 private:
-    friend detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0,
+                                     std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiDamerauLevenshtein<MaxLen>, size_t>;
 
     using VecType = typename std::conditional<
@@ -214,18 +216,9 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::damerau_levenshtein_bitparallel_simd<uint8_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                 score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::damerau_levenshtein_bitparallel_simd<uint16_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                  score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::damerau_levenshtein_bitparallel_simd<uint32_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                  score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::damerau_levenshtein_bitparallel_simd<uint64_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                  score_cutoff);
+        /* VecType is the integer type with MaxLen bits */
+        detail::damerau_levenshtein_bitparallel_simd<VecType>(scores_, storage.PM, str_lens.data(),
+                                                              str_masks.data(), s2, score_cutoff);
     }
 
     static size_t length_best_score(size_t len1, size_t len2)

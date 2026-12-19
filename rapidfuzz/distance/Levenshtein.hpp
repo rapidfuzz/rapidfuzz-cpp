@@ -292,18 +292,8 @@ private:
         }
 
         size_t new_score_cutoff = detail::ceil_div(score_cutoff, weights.insert_cost);
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::levenshtein_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens.data(),
-                                                         str_masks.data(), s2, new_score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::levenshtein_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens.data(),
-                                                          str_masks.data(), s2, new_score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::levenshtein_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens.data(),
-                                                          str_masks.data(), s2, new_score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::levenshtein_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens.data(),
-                                                          str_masks.data(), s2, new_score_cutoff);
+        detail::levenshtein_hyrroe2003_simd<VecType>(scores_, storage.PM, str_lens.data(),
+                                                     str_masks.data(), s2, new_score_cutoff);
 
         if (weights.insert_cost != 1) {
             for (size_t i = 0; i < score_count; ++i) {

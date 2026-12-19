@@ -224,18 +224,8 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::osa_hyrroe2003_simd<uint8_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                 score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::osa_hyrroe2003_simd<uint16_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                  score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::osa_hyrroe2003_simd<uint32_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                  score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::osa_hyrroe2003_simd<uint64_t>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
-                                                  score_cutoff);
+        detail::osa_hyrroe2003_simd<VecType>(scores_, storage.PM, str_lens.data(), str_masks.data(), s2,
+                                             score_cutoff);
     }
 
     static size_t length_best_score(size_t len1, size_t len2)
