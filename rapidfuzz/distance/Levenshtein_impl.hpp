@@ -635,7 +635,7 @@ static inline SmallBandCandidates<T> small_band_candidates(const SmallBandBatch<
 {
     using V = typename SmallBandSimd<T>::type;
     using Storage = MultiSmallBandStorage<T>;
-    static constexpr int lanes = V::size;
+    static constexpr size_t lanes = V::size;
 
     auto make = [](size_t x) { return V(static_cast<T>(x)); };
     const V maxv = make(max);
@@ -653,7 +653,7 @@ static inline SmallBandCandidates<T> small_band_candidates(const SmallBandBatch<
 
     alignas(32) T active_[lanes];
     alignas(32) T e_[lanes];
-    for (int j = 0; j < lanes; ++j) {
+    for (size_t j = 0; j < lanes; ++j) {
         const size_t len = sb.str_lens[j];
         const bool close = len > Storage::max_cutoff && len + max >= n && len <= n + max;
         active_[j] = close ? static_cast<T>(~static_cast<T>(0)) : static_cast<T>(0);
@@ -672,7 +672,7 @@ void levenshtein_simd_narrow_band(size_t* dists, const SmallBandBatch<T>& sb, co
 {
     using V = typename SmallBandSimd<T>::type;
     using Storage = MultiSmallBandStorage<T>;
-    static constexpr int lanes = V::size;
+    static constexpr size_t lanes = V::size;
     static constexpr int W = Storage::W;
     static constexpr size_t words_per_vec = Storage::words_per_vec;
 
@@ -773,7 +773,7 @@ void levenshtein_simd_narrow_band(size_t* dists, const SmallBandBatch<T>& sb, co
     const V res = (curr & ok) | (make(max + 1) & ~ok);
     alignas(32) T res_[lanes];
     res.storeu(res_);
-    for (int j = 0; j < lanes; ++j)
+    for (size_t j = 0; j < lanes; ++j)
         dists[j] = res_[j];
 }
 
@@ -789,7 +789,7 @@ void levenshtein_simd_narrow_short(size_t* dists, const SmallBandBatch<T>& sb, c
 {
     using V = typename SmallBandSimd<T>::type;
     using Storage = MultiSmallBandStorage<T>;
-    static constexpr int lanes = V::size;
+    static constexpr size_t lanes = V::size;
     static constexpr size_t words_per_vec = Storage::words_per_vec;
 
     const size_t n = s2.size();
@@ -824,7 +824,7 @@ void levenshtein_simd_narrow_short(size_t* dists, const SmallBandBatch<T>& sb, c
 
     alignas(32) T res_[lanes];
     curr.storeu(res_);
-    for (int j = 0; j < lanes; ++j) {
+    for (size_t j = 0; j < lanes; ++j) {
         const size_t len1 = sb.str_lens[j];
         if (len1 > Storage::max_cutoff) continue;
 

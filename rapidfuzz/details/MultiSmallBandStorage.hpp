@@ -69,13 +69,13 @@ struct MultiSmallBandStorage {
 
     /**
      * @param count number of strings, that are going to be inserted
-     * @param longest_len length of the longest string, that is going to be inserted
+     * @param max_len length of the longest string, that is going to be inserted
      */
-    MultiSmallBandStorage(size_t count, size_t longest_len)
+    MultiSmallBandStorage(size_t count, size_t max_len)
         : input_count(count),
           pos(0),
-          longest_len(longest_len),
-          blocks(ceil_div(longest_len, static_cast<size_t>(W)) + 3),
+          longest_len(max_len),
+          blocks(ceil_div(max_len, static_cast<size_t>(W)) + 3),
           PM(ceil_div(count, batch_size) * blocks * words_per_vec * 64),
           str_lens(result_count(), 0),
           lens(result_count(), 0),
