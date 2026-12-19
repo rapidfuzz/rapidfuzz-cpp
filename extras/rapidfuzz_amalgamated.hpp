@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-19 19:37:31.166579
+//  Generated: 2026-12-19 20:01:56.234322
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -6294,7 +6294,7 @@ protected:
     {
         const T& derived = static_cast<const T&>(*this);
         ResType maximum = derived.length_maximum(this->min_len, s2.size());
-        ResType sim_cutoff = (maximum > dist_cutoff) ? maximum - dist_cutoff : 0;
+        ResType sim_cutoff = (maximum > dist_cutoff) ? cutoff_dist_to_sim<ResType>(maximum, dist_cutoff) : 0;
         derived._similarity(scores, derived.result_count(), s2, sim_cutoff);
     }
 

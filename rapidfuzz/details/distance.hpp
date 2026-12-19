@@ -732,7 +732,7 @@ protected:
     {
         const T& derived = static_cast<const T&>(*this);
         ResType maximum = derived.length_maximum(this->min_len, s2.size());
-        ResType sim_cutoff = (maximum > dist_cutoff) ? maximum - dist_cutoff : 0;
+        ResType sim_cutoff = (maximum > dist_cutoff) ? cutoff_dist_to_sim<ResType>(maximum, dist_cutoff) : 0;
         derived._similarity(scores, derived.result_count(), s2, sim_cutoff);
     }
 

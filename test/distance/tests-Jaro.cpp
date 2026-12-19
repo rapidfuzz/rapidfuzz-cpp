@@ -255,3 +255,61 @@ TEST_CASE("JaroTest")
 #endif
     }
 }
+
+#ifdef RAPIDFUZZ_SIMD
+TEST_CASE("MultiJaro exact score_cutoff")
+{
+    auto check = [](const std::string& s1, const std::string& s2) {
+        rapidfuzz::experimental::MultiJaro<16> simd_scorer(2);
+        simd_scorer.insert(s1);
+        simd_scorer.insert(s1);
+        std::vector<double> results(simd_scorer.result_count());
+
+        double dist = rapidfuzz::jaro_distance(s1, s2);
+        double norm_dist = rapidfuzz::jaro_normalized_distance(s1, s2);
+        double sim = rapidfuzz::jaro_similarity(s1, s2);
+        double norm_sim = rapidfuzz::jaro_normalized_similarity(s1, s2);
+
+        simd_scorer.distance(results.data(), results.size(), s2, dist);
+        REQUIRE(results[0] == dist);
+        REQUIRE(results[1] == dist);
+
+        simd_scorer.normalized_distance(results.data(), results.size(), s2, norm_dist);
+        REQUIRE(results[0] == norm_dist);
+        REQUIRE(results[1] == norm_dist);
+
+        simd_scorer.similarity(results.data(), results.size(), s2, sim);
+        REQUIRE(results[0] == sim);
+        REQUIRE(results[1] == sim);
+
+        simd_scorer.normalized_similarity(results.data(), results.size(), s2, norm_sim);
+        REQUIRE(results[0] == norm_sim);
+        REQUIRE(results[1] == norm_sim);
+
+        /* one step beyond the score has to be rejected */
+        simd_scorer.similarity(results.data(), results.size(), s2, std::nextafter(sim, 2.0));
+        if (sim < 1.0) {
+            REQUIRE(results[0] == 0.0);
+        }
+    };
+
+    /* 1.0 - 0.537037037037037 rounds above the similarity 0.46296296296296297 */
+    check("bc c  abb", "cab");
+
+    /* more pairs, which hit the rounding of the conversion in different ways */
+    uint32_t state = 12345;
+    auto next = [&]() {
+        state = state * 1664525u + 1013904223u;
+        return state >> 16;
+    };
+    for (int i = 0; i < 2000; ++i) {
+        std::string s1(1 + next() % 14, 'a');
+        std::string s2(1 + next() % 30, 'a');
+        for (auto& c : s1)
+            c = "abc "[next() % 4];
+        for (auto& c : s2)
+            c = "abc "[next() % 4];
+        check(s1, s2);
+    }
+}
+#endif
