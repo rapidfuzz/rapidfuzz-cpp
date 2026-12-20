@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <vector>
 
 namespace rapidfuzz_reference {
 
@@ -23,18 +24,28 @@ size_t smith_waterman_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first
     size_t len1 = static_cast<size_t>(std::distance(first1, last1));
     size_t len2 = static_cast<size_t>(std::distance(first2, last2));
 
-    Matrix<int64_t> matrix(len1 + 1, len2 + 1);
+    std::vector<int64_t> cache(len1);
     int64_t best = 0;
 
-    for (size_t pos1 = 0; pos1 < len1; ++pos1) {
-        for (size_t pos2 = 0; pos2 < len2; ++pos2) {
-            bool equal = first1[static_cast<ptrdiff_t>(pos1)] == first2[static_cast<ptrdiff_t>(pos2)];
-            int64_t score = equal ? weights.match : weights.mismatch;
+    for (size_t pos2 = 0; pos2 < len2; ++pos2) {
+        auto cache_iter = cache.begin();
+        int64_t diag = 0;
+        int64_t left = 0;
 
-            matrix(pos1 + 1, pos2 + 1) =
-                std::max({int64_t(0), matrix(pos1, pos2) + score, matrix(pos1, pos2 + 1) + weights.gap,
-                          matrix(pos1 + 1, pos2) + weights.gap});
-            best = std::max(best, matrix(pos1 + 1, pos2 + 1));
+        for (size_t pos1 = 0; pos1 < len1; ++pos1) {
+            int64_t up = *cache_iter;
+            auto ch1 = *std::next(first1, static_cast<std::ptrdiff_t>(pos1));
+            auto ch2 = *std::next(first2, static_cast<std::ptrdiff_t>(pos2));
+            int64_t score = diag + ((ch1 == ch2) ? weights.match : weights.mismatch);
+            score = std::max(score, up + weights.gap);
+            score = std::max<int64_t>(score, 0);
+            score = std::max(score, left + weights.gap);
+
+            best = std::max(best, score);
+            *cache_iter = score;
+            ++cache_iter;
+            diag = up;
+            left = score;
         }
     }
 
