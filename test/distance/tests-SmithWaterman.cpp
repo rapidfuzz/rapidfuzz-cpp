@@ -301,6 +301,14 @@ TEST_CASE("smith_waterman[early_exit]")
     REQUIRE(::smith_waterman_similarity(q, c, w, 25) == 0);
     REQUIRE(::smith_waterman_similarity(q, c, w, 31) == 0);
 
+    /* Four rows remain initially: an uncapped product would wrap on 32-bit size_t. */
+    SmithWatermanWeightTable large = {1 << 30, -1, -1};
+    size_t full_score = 2 * static_cast<size_t>(large.match);
+    REQUIRE(::smith_waterman_similarity(std::string("ab"), std::string("xxxxab"), large, full_score) ==
+            full_score);
+    REQUIRE(::smith_waterman_alignment(std::string("ab"), std::string("xxxxab"), large, full_score) ==
+            Alignment(full_score, 0, 2, 4, 6));
+
     /* zero-penalty mismatch/gap weights */
     REQUIRE(::smith_waterman_similarity(std::string("ab"), std::string("axby"), {2, 0, 0}, 4) == 4);
     REQUIRE(::smith_waterman_similarity(std::string("ab"), std::string("axyz"), {2, 0, 0}, 3) == 0);

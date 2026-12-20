@@ -36,9 +36,9 @@ static inline size_t smith_waterman_maximum(size_t len1, size_t len2, SmithWater
 static inline bool smith_waterman_can_reach_target(size_t rows_left, size_t len1, size_t match,
                                                    size_t row_best, size_t best, size_t score_cutoff)
 {
-    if (rows_left >= len1) return true;
     size_t target = std::max(score_cutoff, best + 1);
-    return rows_left * match >= target - row_best;
+    /* Cap the product at the same bound as the maximum possible score. */
+    return std::min(rows_left, len1) * match >= target - row_best;
 }
 
 /**
