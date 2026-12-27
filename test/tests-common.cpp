@@ -12,6 +12,7 @@
 #include <deque>
 #include <list>
 #include <random>
+#include <rapidfuzz/details/GrowingHashmap.hpp>
 #include <rapidfuzz/details/common.hpp>
 #include <rapidfuzz/distance.hpp>
 #include <stdexcept>
@@ -415,4 +416,20 @@ TEST_CASE("make_range converts contiguous containers to (const) pointers")
     REQUIRE(make_range(vec.begin(), vec.end()).begin() == vec.data());
     REQUIRE(make_range(vec.end(), vec.end()).empty());
 #endif
+}
+
+TEST_CASE("copying hashmaps")
+{
+    using rapidfuzz::detail::HybridGrowingHashmap;
+
+    HybridGrowingHashmap<uint32_t, int> map;
+    map[static_cast<uint32_t>('x')] = 1;
+
+    HybridGrowingHashmap<uint32_t, int> copy = map;
+    REQUIRE(copy.get(static_cast<uint32_t>('x')) == 1);
+    REQUIRE(copy.get(static_cast<uint32_t>(1000)) == 0);
+
+    copy[static_cast<uint32_t>(1000)] = 2;
+    map = copy;
+    REQUIRE(map.get(static_cast<uint32_t>(1000)) == 2);
 }

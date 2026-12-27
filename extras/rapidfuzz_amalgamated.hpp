@@ -51,10 +51,13 @@ public:
         delete[] m_map;
     }
 
-    GrowingHashmap(const GrowingHashmap& other) : used(other.used), fill(other.fill), mask(other.mask)
+    GrowingHashmap(const GrowingHashmap& other)
+        : used(other.used), fill(other.fill), mask(other.mask), m_map(nullptr)
     {
+        if (other.m_map == nullptr) return;
+
         int size = mask + 1;
-        m_map = new MapElem[size];
+        m_map = new MapElem[static_cast<size_t>(size)];
         std::copy(other.m_map, other.m_map + size, m_map);
     }
 
