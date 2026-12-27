@@ -1,6 +1,6 @@
 ## Changelog
 
-## [4.2.0]
+## [4.2.0] - 2026-12-27
 
 ### Added
 - add `experimental::MultiLevenshteinSmallBand<MaxCutoff>`, which uses 8, 16 or 32 bit SIMD lanes for score cutoffs up to 3, 7 or 15. It is faster than `MultiLevenshteinLong` for these cutoffs
