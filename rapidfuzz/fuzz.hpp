@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: MIT */
 /* Copyright © 2021 Max Bachmann */
-/* Copyright © 2011 Adam Cohen */
 
 #pragma once
 #include "rapidfuzz/details/CharSet.hpp"
