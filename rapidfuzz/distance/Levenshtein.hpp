@@ -267,7 +267,7 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        auto scores_ = detail::MutableRange<size_t>(scores, score_count);
+        auto scores_ = detail::MutableRange<size_t>(scores, result_count());
 
         /* no substitutions are performed -> only the LCS is relevant */
         if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
@@ -280,7 +280,7 @@ private:
             else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
                 detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, 0);
 
-            for (size_t i = 0; i < score_count; ++i)
+            for (size_t i = 0; i < result_count(); ++i)
                 scores[i] = detail::levenshtein_no_replace_dist(static_cast<size_t>(str_lens[i]), s2.size(),
                                                                 scores[i], weights, score_cutoff);
             return;
@@ -288,7 +288,7 @@ private:
 
         /* uniform Levenshtein multiplied with the common factor */
         if (weights.insert_cost == 0) {
-            for (size_t i = 0; i < score_count; ++i)
+            for (size_t i = 0; i < result_count(); ++i)
                 scores[i] = 0;
             return;
         }
@@ -298,7 +298,7 @@ private:
                                                      str_masks.data(), s2, new_score_cutoff);
 
         if (weights.insert_cost != 1) {
-            for (size_t i = 0; i < score_count; ++i) {
+            for (size_t i = 0; i < result_count(); ++i) {
                 size_t dist = scores[i] * weights.insert_cost;
                 scores[i] = (dist <= score_cutoff) ? dist : score_cutoff + 1;
             }

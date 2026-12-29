@@ -625,6 +625,67 @@ TEST_CASE("SIMD")
         REQUIRE(results[count - 1] == 16);
     }
 }
+
+TEST_CASE("MultiLevenshteinShort bounds loops to result_count with oversized score buffer")
+{
+    constexpr size_t sentinel = 0xdeadbeefULL;
+
+    SECTION("no-replace weights")
+    {
+        rapidfuzz::experimental::MultiLevenshteinShort<64> scorer(4, {1, 1, 2});
+        scorer.insert(std::string("kitten"));
+        scorer.insert(std::string("sitting"));
+        scorer.insert(std::string("flaw"));
+        scorer.insert(std::string("lawn"));
+
+        const size_t rc = scorer.result_count();
+        std::vector<size_t> results(rc + 16, sentinel);
+        scorer.distance(results.data(), results.size(), std::string("kitten"));
+
+        REQUIRE(results[0] == 0);
+        REQUIRE(results[1] == 5);
+        REQUIRE(results[2] == 10);
+        REQUIRE(results[3] == 8);
+        for (size_t i = rc; i < results.size(); ++i)
+            REQUIRE(results[i] == sentinel);
+    }
+
+    SECTION("uniform scaled and zero weights")
+    {
+        for (size_t w : {size_t(0), size_t(2)}) {
+            rapidfuzz::experimental::MultiLevenshteinShort<64> scorer(4, {w, w, w});
+            scorer.insert(std::string("kitten"));
+            scorer.insert(std::string("sitting"));
+            scorer.insert(std::string("flaw"));
+            scorer.insert(std::string("lawn"));
+
+            const size_t rc = scorer.result_count();
+            std::vector<size_t> results(rc + 16, sentinel);
+            scorer.distance(results.data(), results.size(), std::string("kitten"));
+
+            REQUIRE(results[0] == 0 * w);
+            REQUIRE(results[1] == 3 * w);
+            REQUIRE(results[2] == 6 * w);
+            REQUIRE(results[3] == 5 * w);
+            for (size_t i = rc; i < results.size(); ++i)
+                REQUIRE(results[i] == sentinel);
+        }
+    }
+}
+
+TEST_CASE("MultiShortPatternStorage rejects strings longer than MaxLen")
+{
+    rapidfuzz::experimental::MultiLevenshteinShort<8> scorer(2);
+    REQUIRE_THROWS_AS(scorer.insert(std::string(9, 'a')), std::invalid_argument);
+    REQUIRE_THROWS_AS(scorer.insert(std::string(256, 'a')), std::invalid_argument);
+
+    scorer.insert(std::string("kitten"));
+    scorer.insert(std::string("sitting"));
+    std::vector<size_t> results(scorer.result_count(), 0);
+    scorer.distance(results.data(), results.size(), std::string("kitten"));
+    REQUIRE(results[0] == 0);
+    REQUIRE(results[1] == 3);
+}
 #endif
 
 TEST_CASE("Levenshtein cached with score_hint smaller than the length difference")

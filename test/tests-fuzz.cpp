@@ -703,3 +703,27 @@ TEST_CASE("partial_ratio matches a naive implementation where it uses seaweed")
     /* make sure that the test does not silently stop covering the seaweed path */
     REQUIRE(seaweed_cases > 0);
 }
+
+#ifdef RAPIDFUZZ_SIMD
+TEST_CASE("MultiQRatio validates score_count on empty query and rejects overlong inserts")
+{
+    rapidfuzz::fuzz::experimental::MultiQRatio<8> scorer(4);
+    REQUIRE_THROWS_AS(scorer.insert(std::string(9, 'a')), std::invalid_argument);
+    scorer.insert(std::string("alpha"));
+    scorer.insert(std::string("beta"));
+    scorer.insert(std::string("gamma"));
+    scorer.insert(std::string("delta"));
+
+    std::vector<double> small_scores(1, -1.0);
+    REQUIRE_THROWS_AS(scorer.similarity(small_scores.data(), small_scores.size(), std::string("")),
+                      std::invalid_argument);
+    REQUIRE_THROWS_AS(scorer.similarity(nullptr, 0, std::string("")), std::invalid_argument);
+    REQUIRE_THROWS_AS(scorer.similarity(small_scores.data(), small_scores.size(), std::string("alpha")),
+                      std::invalid_argument);
+
+    std::vector<double> scores(scorer.result_count(), -1.0);
+    scorer.similarity(scores.data(), scores.size(), std::string(""));
+    for (size_t i = 0; i < scorer.result_count(); ++i)
+        REQUIRE(scores[i] == 0.0);
+}
+#endif

@@ -1057,9 +1057,12 @@ public:
     template <typename Sentence2>
     void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
     {
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
         auto s2_ = detail::make_range(s2);
         if (s2_.empty()) {
-            for (size_t i = 0; i < str_lens.size(); ++i)
+            for (size_t i = 0; i < result_count(); ++i)
                 scores[i] = 0;
 
             return;

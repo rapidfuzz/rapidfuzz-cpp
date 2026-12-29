@@ -670,7 +670,7 @@ protected:
             return;
         }
 
-        derived._distance(scores, score_count, s2, score_cutoff);
+        derived._distance(scores, derived.result_count(), s2, score_cutoff);
     }
 
     template <typename InputIt2>
@@ -752,7 +752,7 @@ protected:
             return;
         }
 
-        derived._similarity(scores, score_count, s2, score_cutoff);
+        derived._similarity(scores, derived.result_count(), s2, score_cutoff);
     }
 
     template <typename InputIt2>
