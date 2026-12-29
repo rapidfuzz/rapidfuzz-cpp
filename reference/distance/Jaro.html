@@ -687,7 +687,7 @@ operations on a bit mask of every character of the first string. Strings of up t
 only require a single machine word, longer strings use a blockwise implementation.</p></li>
 <li><p>After flagging the characters, the number of matches is compared with <code class="docutils literal notranslate"><span class="pre">score_cutoff</span></code>. This
 allows to skip the counting of transpositions when the similarity can not reach <code class="docutils literal notranslate"><span class="pre">score_cutoff</span></code> anymore.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">experimental::MultiJaro&lt;MaxLen&gt;</span></code> (requires <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code>) calculates the score of multiple strings in parallel
+<li><p><code class="docutils literal notranslate"><span class="pre">experimental::MultiJaroShort&lt;MaxLen&gt;</span></code> (requires <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code>) calculates the score of multiple strings in parallel
 using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).</p></li>
 </ul>
 </section>

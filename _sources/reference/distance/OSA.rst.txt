@@ -37,7 +37,7 @@ With a ``score_cutoff`` the time complexity improves to ``O([score_cutoff/64]M)`
   ``score_cutoff`` skips more of the matrix. If ``2 * score_cutoff + 1 <= 64`` the band fits into a single
   64 bit word, which is moved along the diagonal, so the time complexity becomes ``O(M)``.
 
-- ``experimental::MultiOSA<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple strings in parallel
+- ``experimental::MultiOSAShort<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple strings in parallel
   using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).
 
 - ``experimental::MultiOSALong(count, longest_len)`` (requires ``RAPIDFUZZ_SIMD``) does the same for

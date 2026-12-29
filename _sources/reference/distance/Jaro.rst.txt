@@ -32,5 +32,5 @@ The Jaro similarity :cite:`1989:jaro` is calculated with a worst-case performanc
 - After flagging the characters, the number of matches is compared with ``score_cutoff``. This
   allows to skip the counting of transpositions when the similarity can not reach ``score_cutoff`` anymore.
 
-- ``experimental::MultiJaro<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple strings in parallel
+- ``experimental::MultiJaroShort<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple strings in parallel
   using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).
