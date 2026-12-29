@@ -34,25 +34,25 @@ size_t damerau_levenshtein_distance(const Sentence1& s1, const Sentence2& s2,
         std::vector<size_t> results(256 / 8);
 
         if (s1.size() <= 8) {
-            rapidfuzz::experimental::MultiDamerauLevenshtein<8> simd_scorer(1);
+            rapidfuzz::experimental::MultiDamerauLevenshteinShort<8> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
         }
         if (s1.size() <= 16) {
-            rapidfuzz::experimental::MultiDamerauLevenshtein<16> simd_scorer(1);
+            rapidfuzz::experimental::MultiDamerauLevenshteinShort<16> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
         }
         if (s1.size() <= 32) {
-            rapidfuzz::experimental::MultiDamerauLevenshtein<32> simd_scorer(1);
+            rapidfuzz::experimental::MultiDamerauLevenshteinShort<32> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
         }
         if (s1.size() <= 64) {
-            rapidfuzz::experimental::MultiDamerauLevenshtein<64> simd_scorer(1);
+            rapidfuzz::experimental::MultiDamerauLevenshteinShort<64> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
@@ -584,7 +584,7 @@ void check_multi_damerau_levenshtein(std::mt19937& engine, size_t alphabet, size
         inputs.push_back(gen(len));
     }
 
-    rapidfuzz::experimental::MultiDamerauLevenshtein<MaxLen> scorer(count);
+    rapidfuzz::experimental::MultiDamerauLevenshteinShort<MaxLen> scorer(count);
     for (const auto& s1 : inputs)
         scorer.insert(s1);
 
@@ -619,7 +619,7 @@ void check_multi_damerau_levenshtein(std::mt19937& engine, size_t alphabet, size
 }
 } // namespace
 
-TEST_CASE("MultiDamerauLevenshtein")
+TEST_CASE("MultiDamerauLevenshteinShort")
 {
     std::mt19937 engine(2718);
     for (int iter = 0; iter < 40; ++iter) {

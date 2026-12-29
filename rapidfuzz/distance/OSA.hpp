@@ -165,11 +165,11 @@ Editops osa_editops(const Sentence1& s1, const Sentence2& s2,
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiOSA
-    : public detail::MultiDistanceBase<MultiOSA<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()> {
+struct MultiOSAShort : public detail::MultiDistanceBase<MultiOSAShort<MaxLen>, size_t, 0,
+                                                        std::numeric_limits<int64_t>::max()> {
 private:
-    friend detail::MultiDistanceBase<MultiOSA<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
-    friend detail::MultiNormalizedMetricBase<MultiOSA<MaxLen>, size_t>;
+    friend detail::MultiDistanceBase<MultiOSAShort<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiOSAShort<MaxLen>, size_t>;
 
     using VecType = typename std::conditional<
         MaxLen == 8, uint8_t,
@@ -178,7 +178,7 @@ private:
         type;
 
 public:
-    explicit MultiOSA(size_t count) : storage(count)
+    explicit MultiOSAShort(size_t count) : storage(count)
     {
         str_lens.resize(result_count());
         str_masks.resize(result_count());

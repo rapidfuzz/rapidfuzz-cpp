@@ -164,13 +164,13 @@ double damerau_levenshtein_normalized_similarity(const Sentence1& s1, const Sent
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiDamerauLevenshtein
-    : public detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0,
+struct MultiDamerauLevenshteinShort
+    : public detail::MultiDistanceBase<MultiDamerauLevenshteinShort<MaxLen>, size_t, 0,
                                        std::numeric_limits<int64_t>::max()> {
 private:
-    friend detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0,
+    friend detail::MultiDistanceBase<MultiDamerauLevenshteinShort<MaxLen>, size_t, 0,
                                      std::numeric_limits<int64_t>::max()>;
-    friend detail::MultiNormalizedMetricBase<MultiDamerauLevenshtein<MaxLen>, size_t>;
+    friend detail::MultiNormalizedMetricBase<MultiDamerauLevenshteinShort<MaxLen>, size_t>;
 
     using VecType = typename std::conditional<
         MaxLen == 8, uint8_t,
@@ -179,7 +179,7 @@ private:
         type;
 
 public:
-    explicit MultiDamerauLevenshtein(size_t count) : storage(count)
+    explicit MultiDamerauLevenshteinShort(size_t count) : storage(count)
     {
         str_lens.resize(result_count());
         str_masks.resize(result_count());
@@ -255,9 +255,8 @@ private:
     std::vector<VecType> str_masks;
 };
 
-struct MultiDamerauLevenshteinLong
-    : public detail::MultiDistanceBase<MultiDamerauLevenshteinLong, size_t, 0,
-                                       std::numeric_limits<int64_t>::max()> {
+struct MultiDamerauLevenshteinLong : public detail::MultiDistanceBase<MultiDamerauLevenshteinLong, size_t, 0,
+                                                                      std::numeric_limits<int64_t>::max()> {
 private:
     friend detail::MultiDistanceBase<MultiDamerauLevenshteinLong, size_t, 0,
                                      std::numeric_limits<int64_t>::max()>;

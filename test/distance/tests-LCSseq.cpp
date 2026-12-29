@@ -30,25 +30,25 @@ size_t lcs_seq_distance(const Sentence1& s1, const Sentence2& s2,
         std::vector<size_t> results(256 / 8);
 
         if (s1.size() <= 8) {
-            rapidfuzz::experimental::MultiLCSseq<8> simd_scorer(1);
+            rapidfuzz::experimental::MultiLCSseqShort<8> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
         }
         if (s1.size() <= 16) {
-            rapidfuzz::experimental::MultiLCSseq<16> simd_scorer(1);
+            rapidfuzz::experimental::MultiLCSseqShort<16> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
         }
         if (s1.size() <= 32) {
-            rapidfuzz::experimental::MultiLCSseq<32> simd_scorer(1);
+            rapidfuzz::experimental::MultiLCSseqShort<32> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
         }
         if (s1.size() <= 64) {
-            rapidfuzz::experimental::MultiLCSseq<64> simd_scorer(1);
+            rapidfuzz::experimental::MultiLCSseqShort<64> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.distance(&results[0], results.size(), s2, max);
             REQUIRE(res1 == results[0]);
@@ -77,22 +77,22 @@ size_t lcs_seq_similarity(const Sentence1& s1, const Sentence2& s2, size_t max =
         std::vector<size_t> results(256 / 8);
 
         if (s1.size() <= 8) {
-            rapidfuzz::experimental::MultiLCSseq<8> simd_scorer(1);
+            rapidfuzz::experimental::MultiLCSseqShort<8> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.similarity(&results[0], results.size(), s2, max);
         }
         else if (s1.size() <= 16) {
-            rapidfuzz::experimental::MultiLCSseq<16> simd_scorer(1);
+            rapidfuzz::experimental::MultiLCSseqShort<16> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.similarity(&results[0], results.size(), s2, max);
         }
         else if (s1.size() <= 32) {
-            rapidfuzz::experimental::MultiLCSseq<32> simd_scorer(1);
+            rapidfuzz::experimental::MultiLCSseqShort<32> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.similarity(&results[0], results.size(), s2, max);
         }
         else {
-            rapidfuzz::experimental::MultiLCSseq<64> simd_scorer(1);
+            rapidfuzz::experimental::MultiLCSseqShort<64> simd_scorer(1);
             simd_scorer.insert(s1);
             simd_scorer.similarity(&results[0], results.size(), s2, max);
         }
@@ -207,7 +207,7 @@ TEST_CASE("LCSseq")
 #ifdef RAPIDFUZZ_SIMD
 TEST_CASE("SIMD wraparound")
 {
-    rapidfuzz::experimental::MultiLCSseq<8> scorer(4);
+    rapidfuzz::experimental::MultiLCSseqShort<8> scorer(4);
     scorer.insert(std::string("a"));
     scorer.insert(std::string("b"));
     scorer.insert(std::string("aa"));

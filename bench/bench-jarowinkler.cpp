@@ -55,7 +55,7 @@ static void BM_Jaro_SIMD(benchmark::State& state)
 
     size_t num = 0;
     for (auto _ : state) {
-        rapidfuzz::experimental::MultiJaro<MaxLen1> scorer(seq1.size());
+        rapidfuzz::experimental::MultiJaroShort<MaxLen1> scorer(seq1.size());
         for (const auto& str1 : seq1)
             scorer.insert(str1);
 

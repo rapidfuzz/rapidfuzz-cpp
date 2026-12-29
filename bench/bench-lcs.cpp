@@ -133,7 +133,7 @@ static void BM_LCS_SIMD(benchmark::State& state)
 
     size_t num = 0;
     for (auto _ : state) {
-        rapidfuzz::experimental::MultiLCSseq<MaxLen> scorer(seq1.size());
+        rapidfuzz::experimental::MultiLCSseqShort<MaxLen> scorer(seq1.size());
         for (const auto& str1 : seq1)
             scorer.insert(str1);
 

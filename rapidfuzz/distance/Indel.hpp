@@ -163,14 +163,14 @@ Editops indel_editops(const Sentence1& s1, const Sentence2& s2,
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiIndel
-    : public detail::MultiDistanceBase<MultiIndel<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()> {
+struct MultiIndelShort : public detail::MultiDistanceBase<MultiIndelShort<MaxLen>, size_t, 0,
+                                                          std::numeric_limits<int64_t>::max()> {
 private:
-    friend detail::MultiDistanceBase<MultiIndel<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
-    friend detail::MultiNormalizedMetricBase<MultiIndel<MaxLen>, size_t>;
+    friend detail::MultiDistanceBase<MultiIndelShort<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiIndelShort<MaxLen>, size_t>;
 
 public:
-    explicit MultiIndel(size_t count) : scorer(count)
+    explicit MultiIndelShort(size_t count) : scorer(count)
     {}
 
     /**
@@ -178,7 +178,7 @@ public:
      */
     static constexpr size_t result_count(size_t count)
     {
-        return MultiLCSseq<MaxLen>::result_count(count);
+        return MultiLCSseqShort<MaxLen>::result_count(count);
     }
 
     /**
@@ -245,7 +245,7 @@ private:
     }
 
     std::vector<size_t> str_lens;
-    MultiLCSseq<MaxLen> scorer;
+    MultiLCSseqShort<MaxLen> scorer;
 };
 } /* namespace experimental */
 #endif

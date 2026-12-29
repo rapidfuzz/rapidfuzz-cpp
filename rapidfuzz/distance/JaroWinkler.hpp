@@ -147,14 +147,15 @@ double jaro_winkler_normalized_similarity(const Sentence1& s1, const Sentence2& 
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiJaroWinkler : public detail::MultiSimilarityBase<MultiJaroWinkler<MaxLen>, double, 0, 1> {
+struct MultiJaroWinklerShort
+    : public detail::MultiSimilarityBase<MultiJaroWinklerShort<MaxLen>, double, 0, 1> {
 
 private:
-    friend detail::MultiSimilarityBase<MultiJaroWinkler<MaxLen>, double, 0, 1>;
-    friend detail::MultiNormalizedMetricBase<MultiJaroWinkler<MaxLen>, double>;
+    friend detail::MultiSimilarityBase<MultiJaroWinklerShort<MaxLen>, double, 0, 1>;
+    friend detail::MultiNormalizedMetricBase<MultiJaroWinklerShort<MaxLen>, double>;
 
 public:
-    explicit MultiJaroWinkler(size_t count, double prefix_weight_ = 0.1)
+    explicit MultiJaroWinklerShort(size_t count, double prefix_weight_ = 0.1)
         : scorer(count), prefix_weight(prefix_weight_)
     {}
 
@@ -163,7 +164,7 @@ public:
      */
     static constexpr size_t result_count(size_t count)
     {
-        return MultiJaro<MaxLen>::result_count(count);
+        return MultiJaroShort<MaxLen>::result_count(count);
     }
 
     /**
@@ -227,7 +228,7 @@ private:
 
     double length_best_score(size_t len1, size_t len2) const
     {
-        double sim = MultiJaro<MaxLen>::length_best_score(len1, len2);
+        double sim = MultiJaroShort<MaxLen>::length_best_score(len1, len2);
         size_t prefix = std::min(std::min(len1, len2), size_t(4));
         return std::nextafter(detail::jaro_winkler_add_prefix(sim, prefix, prefix_weight), 2.0);
     }
@@ -251,7 +252,7 @@ private:
     std::vector<size_t> str_lens;
     // todo this could lead to incorrect results when comparing uint64_t with int64_t
     std::vector<std::array<uint64_t, 4>> prefixes;
-    MultiJaro<MaxLen> scorer;
+    MultiJaroShort<MaxLen> scorer;
     double prefix_weight;
 };
 

@@ -51,7 +51,7 @@ different optimized implementations are used:
   When ``score_cutoff`` is large only the blocks inside of the Ukkonen band :cite:`1985:ukkonen` are calculated.
   The time complexity of this algorithm is ``O([N/64]M)``.
 
-- ``experimental::MultiLCSseq<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple strings in parallel
+- ``experimental::MultiLCSseqShort<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple strings in parallel
   using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).
 
 Editops / Opcodes

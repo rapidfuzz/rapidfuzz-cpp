@@ -133,14 +133,14 @@ double jaro_normalized_similarity(const Sentence1& s1, const Sentence2& s2, doub
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiJaro : public detail::MultiSimilarityBase<MultiJaro<MaxLen>, double, 0, 1> {
+struct MultiJaroShort : public detail::MultiSimilarityBase<MultiJaroShort<MaxLen>, double, 0, 1> {
 
 private:
-    friend detail::MultiSimilarityBase<MultiJaro<MaxLen>, double, 0, 1>;
-    friend detail::MultiNormalizedMetricBase<MultiJaro<MaxLen>, double>;
+    friend detail::MultiSimilarityBase<MultiJaroShort<MaxLen>, double, 0, 1>;
+    friend detail::MultiNormalizedMetricBase<MultiJaroShort<MaxLen>, double>;
     /* calls _similarity, after checking the length skip itself */
     template <int>
-    friend struct MultiJaroWinkler;
+    friend struct MultiJaroWinklerShort;
 
     static_assert(MaxLen == 8 || MaxLen == 16 || MaxLen == 32 || MaxLen == 64, "incorrect MaxLen used");
 
@@ -151,7 +151,7 @@ private:
         type;
 
 public:
-    explicit MultiJaro(size_t count) : storage(count), str_lens(storage.result_count(), VecType(0))
+    explicit MultiJaroShort(size_t count) : storage(count), str_lens(storage.result_count(), VecType(0))
     {}
 
     /**

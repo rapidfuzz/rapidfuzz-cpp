@@ -61,9 +61,9 @@ double ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiRatio {
+struct MultiRatioShort {
 public:
-    explicit MultiRatio(size_t count) : input_count(count), scorer(count)
+    explicit MultiRatioShort(size_t count) : input_count(count), scorer(count)
     {}
 
     /**
@@ -71,7 +71,7 @@ public:
      */
     static constexpr size_t result_count(size_t count)
     {
-        return rapidfuzz::experimental::MultiIndel<MaxLen>::result_count(count);
+        return rapidfuzz::experimental::MultiIndelShort<MaxLen>::result_count(count);
     }
 
     size_t result_count() const
@@ -110,7 +110,7 @@ public:
 
 private:
     size_t input_count;
-    rapidfuzz::experimental::MultiIndel<MaxLen> scorer;
+    rapidfuzz::experimental::MultiIndelShort<MaxLen> scorer;
 };
 } /* namespace experimental */
 #endif
@@ -338,9 +338,9 @@ double token_sort_ratio(const Sentence1& s1, const Sentence2& s2, double score_c
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiTokenSortRatio {
+struct MultiTokenSortRatioShort {
 public:
-    explicit MultiTokenSortRatio(size_t count) : scorer(count)
+    explicit MultiTokenSortRatioShort(size_t count) : scorer(count)
     {}
 
     /**
@@ -348,7 +348,7 @@ public:
      */
     static constexpr size_t result_count(size_t count)
     {
-        return MultiRatio<MaxLen>::result_count(count);
+        return MultiRatioShort<MaxLen>::result_count(count);
     }
 
     size_t result_count() const
@@ -382,7 +382,7 @@ public:
     }
 
 private:
-    MultiRatio<MaxLen> scorer;
+    MultiRatioShort<MaxLen> scorer;
 };
 } /* namespace experimental */
 #endif
@@ -1040,9 +1040,9 @@ double QRatio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0)
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiQRatio {
+struct MultiQRatioShort {
 public:
-    explicit MultiQRatio(size_t count) : scorer(count)
+    explicit MultiQRatioShort(size_t count) : scorer(count)
     {}
 
     /**
@@ -1050,7 +1050,7 @@ public:
      */
     static constexpr size_t result_count(size_t count)
     {
-        return MultiRatio<MaxLen>::result_count(count);
+        return MultiRatioShort<MaxLen>::result_count(count);
     }
 
     size_t result_count() const
@@ -1100,7 +1100,7 @@ public:
 
 private:
     std::vector<size_t> str_lens;
-    MultiRatio<MaxLen> scorer;
+    MultiRatioShort<MaxLen> scorer;
 };
 } /* namespace experimental */
 #endif

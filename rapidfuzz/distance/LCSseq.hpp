@@ -165,17 +165,18 @@ Editops lcs_seq_editops(const Sentence1& s1, const Sentence2& s2,
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiLCSseq : public detail::MultiSimilarityBase<MultiLCSseq<MaxLen>, size_t, 0,
-                                                        std::numeric_limits<int64_t>::max()> {
+struct MultiLCSseqShort : public detail::MultiSimilarityBase<MultiLCSseqShort<MaxLen>, size_t, 0,
+                                                             std::numeric_limits<int64_t>::max()> {
 private:
-    friend detail::MultiSimilarityBase<MultiLCSseq<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
-    friend detail::MultiNormalizedMetricBase<MultiLCSseq<MaxLen>, size_t>;
+    friend detail::MultiSimilarityBase<MultiLCSseqShort<MaxLen>, size_t, 0,
+                                       std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiLCSseqShort<MaxLen>, size_t>;
     /* calls _similarity, after checking the length skip itself */
     template <int>
-    friend struct MultiIndel;
+    friend struct MultiIndelShort;
 
 public:
-    explicit MultiLCSseq(size_t count) : storage(count)
+    explicit MultiLCSseqShort(size_t count) : storage(count)
     {
         str_lens.resize(result_count());
     }

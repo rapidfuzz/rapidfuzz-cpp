@@ -34,7 +34,7 @@ double jaro_similarity(const Sentence1& s1, const Sentence2& s2, double score_cu
 #ifdef RAPIDFUZZ_SIMD
     std::vector<double> results(256 / 8);
     if (s1.size() <= 8) {
-        rapidfuzz::experimental::MultiJaro<8> simd_scorer(32);
+        rapidfuzz::experimental::MultiJaroShort<8> simd_scorer(32);
         for (size_t i = 0; i < 32; ++i)
             simd_scorer.insert(s1);
 
@@ -43,7 +43,7 @@ double jaro_similarity(const Sentence1& s1, const Sentence2& s2, double score_cu
             REQUIRE_THAT(res1, WithinAbs(results[i], 0.000001));
     }
     if (s1.size() <= 16) {
-        rapidfuzz::experimental::MultiJaro<16> simd_scorer(16);
+        rapidfuzz::experimental::MultiJaroShort<16> simd_scorer(16);
         for (size_t i = 0; i < 16; ++i)
             simd_scorer.insert(s1);
 
@@ -52,7 +52,7 @@ double jaro_similarity(const Sentence1& s1, const Sentence2& s2, double score_cu
             REQUIRE_THAT(res1, WithinAbs(results[i], 0.000001));
     }
     if (s1.size() <= 32) {
-        rapidfuzz::experimental::MultiJaro<32> simd_scorer(8);
+        rapidfuzz::experimental::MultiJaroShort<32> simd_scorer(8);
         for (size_t i = 0; i < 8; ++i)
             simd_scorer.insert(s1);
 
@@ -61,7 +61,7 @@ double jaro_similarity(const Sentence1& s1, const Sentence2& s2, double score_cu
             REQUIRE_THAT(res1, WithinAbs(results[i], 0.000001));
     }
     if (s1.size() <= 64) {
-        rapidfuzz::experimental::MultiJaro<64> simd_scorer(4);
+        rapidfuzz::experimental::MultiJaroShort<64> simd_scorer(4);
         for (size_t i = 0; i < 4; ++i)
             simd_scorer.insert(s1);
 
@@ -104,7 +104,7 @@ double jaro_distance(const Sentence1& s1, const Sentence2& s2, double score_cuto
 #ifdef RAPIDFUZZ_SIMD
     std::vector<double> results(256 / 8);
     if (s1.size() <= 8) {
-        rapidfuzz::experimental::MultiJaro<8> simd_scorer(32);
+        rapidfuzz::experimental::MultiJaroShort<8> simd_scorer(32);
         for (size_t i = 0; i < 32; ++i)
             simd_scorer.insert(s1);
 
@@ -113,7 +113,7 @@ double jaro_distance(const Sentence1& s1, const Sentence2& s2, double score_cuto
             REQUIRE_THAT(res1, WithinAbs(results[i], 0.000001));
     }
     if (s1.size() <= 16) {
-        rapidfuzz::experimental::MultiJaro<16> simd_scorer(16);
+        rapidfuzz::experimental::MultiJaroShort<16> simd_scorer(16);
         for (size_t i = 0; i < 16; ++i)
             simd_scorer.insert(s1);
 
@@ -122,7 +122,7 @@ double jaro_distance(const Sentence1& s1, const Sentence2& s2, double score_cuto
             REQUIRE_THAT(res1, WithinAbs(results[i], 0.000001));
     }
     if (s1.size() <= 32) {
-        rapidfuzz::experimental::MultiJaro<32> simd_scorer(8);
+        rapidfuzz::experimental::MultiJaroShort<32> simd_scorer(8);
         for (size_t i = 0; i < 8; ++i)
             simd_scorer.insert(s1);
 
@@ -131,7 +131,7 @@ double jaro_distance(const Sentence1& s1, const Sentence2& s2, double score_cuto
             REQUIRE_THAT(res1, WithinAbs(results[i], 0.000001));
     }
     if (s1.size() <= 64) {
-        rapidfuzz::experimental::MultiJaro<64> simd_scorer(4);
+        rapidfuzz::experimental::MultiJaroShort<64> simd_scorer(4);
         for (size_t i = 0; i < 4; ++i)
             simd_scorer.insert(s1);
 
@@ -240,7 +240,7 @@ TEST_CASE("JaroTest")
                              "0101010101010101010101010101010101010101010101010101010101";
 
             std::vector<double> results(512 / 8);
-            rapidfuzz::experimental::MultiJaro<8> simd_scorer(64);
+            rapidfuzz::experimental::MultiJaroShort<8> simd_scorer(64);
             for (size_t i = 0; i < 32; ++i)
                 simd_scorer.insert("10010010");
 
@@ -257,10 +257,10 @@ TEST_CASE("JaroTest")
 }
 
 #ifdef RAPIDFUZZ_SIMD
-TEST_CASE("MultiJaro exact score_cutoff")
+TEST_CASE("MultiJaroShort exact score_cutoff")
 {
     auto check = [](const std::string& s1, const std::string& s2) {
-        rapidfuzz::experimental::MultiJaro<16> simd_scorer(2);
+        rapidfuzz::experimental::MultiJaroShort<16> simd_scorer(2);
         simd_scorer.insert(s1);
         simd_scorer.insert(s1);
         std::vector<double> results(simd_scorer.result_count());

@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-29 10:08:34.608773
+//  Generated: 2026-12-29 10:52:52.594096
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -7317,12 +7317,13 @@ double damerau_levenshtein_normalized_similarity(const Sentence1& s1, const Sent
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiDamerauLevenshtein : public detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0,
-                                                                  std::numeric_limits<int64_t>::max()> {
+struct MultiDamerauLevenshteinShort
+    : public detail::MultiDistanceBase<MultiDamerauLevenshteinShort<MaxLen>, size_t, 0,
+                                       std::numeric_limits<int64_t>::max()> {
 private:
-    friend detail::MultiDistanceBase<MultiDamerauLevenshtein<MaxLen>, size_t, 0,
+    friend detail::MultiDistanceBase<MultiDamerauLevenshteinShort<MaxLen>, size_t, 0,
                                      std::numeric_limits<int64_t>::max()>;
-    friend detail::MultiNormalizedMetricBase<MultiDamerauLevenshtein<MaxLen>, size_t>;
+    friend detail::MultiNormalizedMetricBase<MultiDamerauLevenshteinShort<MaxLen>, size_t>;
 
     using VecType = typename std::conditional<
         MaxLen == 8, uint8_t,
@@ -7331,7 +7332,7 @@ private:
         type;
 
 public:
-    explicit MultiDamerauLevenshtein(size_t count) : storage(count)
+    explicit MultiDamerauLevenshteinShort(size_t count) : storage(count)
     {
         str_lens.resize(result_count());
         str_masks.resize(result_count());
@@ -8934,17 +8935,18 @@ Editops lcs_seq_editops(const Sentence1& s1, const Sentence2& s2,
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiLCSseq : public detail::MultiSimilarityBase<MultiLCSseq<MaxLen>, size_t, 0,
-                                                        std::numeric_limits<int64_t>::max()> {
+struct MultiLCSseqShort : public detail::MultiSimilarityBase<MultiLCSseqShort<MaxLen>, size_t, 0,
+                                                             std::numeric_limits<int64_t>::max()> {
 private:
-    friend detail::MultiSimilarityBase<MultiLCSseq<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
-    friend detail::MultiNormalizedMetricBase<MultiLCSseq<MaxLen>, size_t>;
+    friend detail::MultiSimilarityBase<MultiLCSseqShort<MaxLen>, size_t, 0,
+                                       std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiLCSseqShort<MaxLen>, size_t>;
     /* calls _similarity, after checking the length skip itself */
     template <int>
-    friend struct MultiIndel;
+    friend struct MultiIndelShort;
 
 public:
-    explicit MultiLCSseq(size_t count) : storage(count)
+    explicit MultiLCSseqShort(size_t count) : storage(count)
     {
         str_lens.resize(result_count());
     }
@@ -9313,14 +9315,14 @@ Editops indel_editops(const Sentence1& s1, const Sentence2& s2,
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiIndel
-    : public detail::MultiDistanceBase<MultiIndel<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()> {
+struct MultiIndelShort : public detail::MultiDistanceBase<MultiIndelShort<MaxLen>, size_t, 0,
+                                                          std::numeric_limits<int64_t>::max()> {
 private:
-    friend detail::MultiDistanceBase<MultiIndel<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
-    friend detail::MultiNormalizedMetricBase<MultiIndel<MaxLen>, size_t>;
+    friend detail::MultiDistanceBase<MultiIndelShort<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiIndelShort<MaxLen>, size_t>;
 
 public:
-    explicit MultiIndel(size_t count) : scorer(count)
+    explicit MultiIndelShort(size_t count) : scorer(count)
     {}
 
     /**
@@ -9328,7 +9330,7 @@ public:
      */
     static constexpr size_t result_count(size_t count)
     {
-        return MultiLCSseq<MaxLen>::result_count(count);
+        return MultiLCSseqShort<MaxLen>::result_count(count);
     }
 
     /**
@@ -9395,7 +9397,7 @@ private:
     }
 
     std::vector<size_t> str_lens;
-    MultiLCSseq<MaxLen> scorer;
+    MultiLCSseqShort<MaxLen> scorer;
 };
 } /* namespace experimental */
 #endif
@@ -10474,14 +10476,14 @@ double jaro_normalized_similarity(const Sentence1& s1, const Sentence2& s2, doub
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiJaro : public detail::MultiSimilarityBase<MultiJaro<MaxLen>, double, 0, 1> {
+struct MultiJaroShort : public detail::MultiSimilarityBase<MultiJaroShort<MaxLen>, double, 0, 1> {
 
 private:
-    friend detail::MultiSimilarityBase<MultiJaro<MaxLen>, double, 0, 1>;
-    friend detail::MultiNormalizedMetricBase<MultiJaro<MaxLen>, double>;
+    friend detail::MultiSimilarityBase<MultiJaroShort<MaxLen>, double, 0, 1>;
+    friend detail::MultiNormalizedMetricBase<MultiJaroShort<MaxLen>, double>;
     /* calls _similarity, after checking the length skip itself */
     template <int>
-    friend struct MultiJaroWinkler;
+    friend struct MultiJaroWinklerShort;
 
     static_assert(MaxLen == 8 || MaxLen == 16 || MaxLen == 32 || MaxLen == 64, "incorrect MaxLen used");
 
@@ -10492,7 +10494,7 @@ private:
         type;
 
 public:
-    explicit MultiJaro(size_t count) : storage(count), str_lens(storage.result_count(), VecType(0))
+    explicit MultiJaroShort(size_t count) : storage(count), str_lens(storage.result_count(), VecType(0))
     {}
 
     /**
@@ -10874,14 +10876,15 @@ double jaro_winkler_normalized_similarity(const Sentence1& s1, const Sentence2& 
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiJaroWinkler : public detail::MultiSimilarityBase<MultiJaroWinkler<MaxLen>, double, 0, 1> {
+struct MultiJaroWinklerShort
+    : public detail::MultiSimilarityBase<MultiJaroWinklerShort<MaxLen>, double, 0, 1> {
 
 private:
-    friend detail::MultiSimilarityBase<MultiJaroWinkler<MaxLen>, double, 0, 1>;
-    friend detail::MultiNormalizedMetricBase<MultiJaroWinkler<MaxLen>, double>;
+    friend detail::MultiSimilarityBase<MultiJaroWinklerShort<MaxLen>, double, 0, 1>;
+    friend detail::MultiNormalizedMetricBase<MultiJaroWinklerShort<MaxLen>, double>;
 
 public:
-    explicit MultiJaroWinkler(size_t count, double prefix_weight_ = 0.1)
+    explicit MultiJaroWinklerShort(size_t count, double prefix_weight_ = 0.1)
         : scorer(count), prefix_weight(prefix_weight_)
     {}
 
@@ -10890,7 +10893,7 @@ public:
      */
     static constexpr size_t result_count(size_t count)
     {
-        return MultiJaro<MaxLen>::result_count(count);
+        return MultiJaroShort<MaxLen>::result_count(count);
     }
 
     /**
@@ -10954,7 +10957,7 @@ private:
 
     double length_best_score(size_t len1, size_t len2) const
     {
-        double sim = MultiJaro<MaxLen>::length_best_score(len1, len2);
+        double sim = MultiJaroShort<MaxLen>::length_best_score(len1, len2);
         size_t prefix = std::min(std::min(len1, len2), size_t(4));
         return std::nextafter(detail::jaro_winkler_add_prefix(sim, prefix, prefix_weight), 2.0);
     }
@@ -10978,7 +10981,7 @@ private:
     std::vector<size_t> str_lens;
     // todo this could lead to incorrect results when comparing uint64_t with int64_t
     std::vector<std::array<uint64_t, 4>> prefixes;
-    MultiJaro<MaxLen> scorer;
+    MultiJaroShort<MaxLen> scorer;
     double prefix_weight;
 };
 
@@ -15527,11 +15530,11 @@ Editops osa_editops(const Sentence1& s1, const Sentence2& s2,
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiOSA
-    : public detail::MultiDistanceBase<MultiOSA<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()> {
+struct MultiOSAShort : public detail::MultiDistanceBase<MultiOSAShort<MaxLen>, size_t, 0,
+                                                        std::numeric_limits<int64_t>::max()> {
 private:
-    friend detail::MultiDistanceBase<MultiOSA<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
-    friend detail::MultiNormalizedMetricBase<MultiOSA<MaxLen>, size_t>;
+    friend detail::MultiDistanceBase<MultiOSAShort<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiOSAShort<MaxLen>, size_t>;
 
     using VecType = typename std::conditional<
         MaxLen == 8, uint8_t,
@@ -15540,7 +15543,7 @@ private:
         type;
 
 public:
-    explicit MultiOSA(size_t count) : storage(count)
+    explicit MultiOSAShort(size_t count) : storage(count)
     {
         str_lens.resize(result_count());
         str_masks.resize(result_count());
@@ -16803,9 +16806,9 @@ double ratio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0);
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiRatio {
+struct MultiRatioShort {
 public:
-    explicit MultiRatio(size_t count) : input_count(count), scorer(count)
+    explicit MultiRatioShort(size_t count) : input_count(count), scorer(count)
     {}
 
     /**
@@ -16813,7 +16816,7 @@ public:
      */
     static constexpr size_t result_count(size_t count)
     {
-        return rapidfuzz::experimental::MultiIndel<MaxLen>::result_count(count);
+        return rapidfuzz::experimental::MultiIndelShort<MaxLen>::result_count(count);
     }
 
     size_t result_count() const
@@ -16852,7 +16855,7 @@ public:
 
 private:
     size_t input_count;
-    rapidfuzz::experimental::MultiIndel<MaxLen> scorer;
+    rapidfuzz::experimental::MultiIndelShort<MaxLen> scorer;
 };
 } /* namespace experimental */
 #endif
@@ -17080,9 +17083,9 @@ double token_sort_ratio(const Sentence1& s1, const Sentence2& s2, double score_c
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiTokenSortRatio {
+struct MultiTokenSortRatioShort {
 public:
-    explicit MultiTokenSortRatio(size_t count) : scorer(count)
+    explicit MultiTokenSortRatioShort(size_t count) : scorer(count)
     {}
 
     /**
@@ -17090,7 +17093,7 @@ public:
      */
     static constexpr size_t result_count(size_t count)
     {
-        return MultiRatio<MaxLen>::result_count(count);
+        return MultiRatioShort<MaxLen>::result_count(count);
     }
 
     size_t result_count() const
@@ -17124,7 +17127,7 @@ public:
     }
 
 private:
-    MultiRatio<MaxLen> scorer;
+    MultiRatioShort<MaxLen> scorer;
 };
 } /* namespace experimental */
 #endif
@@ -17782,9 +17785,9 @@ double QRatio(const Sentence1& s1, const Sentence2& s2, double score_cutoff = 0)
 #ifdef RAPIDFUZZ_SIMD
 namespace experimental {
 template <int MaxLen>
-struct MultiQRatio {
+struct MultiQRatioShort {
 public:
-    explicit MultiQRatio(size_t count) : scorer(count)
+    explicit MultiQRatioShort(size_t count) : scorer(count)
     {}
 
     /**
@@ -17792,7 +17795,7 @@ public:
      */
     static constexpr size_t result_count(size_t count)
     {
-        return MultiRatio<MaxLen>::result_count(count);
+        return MultiRatioShort<MaxLen>::result_count(count);
     }
 
     size_t result_count() const
@@ -17842,7 +17845,7 @@ public:
 
 private:
     std::vector<size_t> str_lens;
-    MultiRatio<MaxLen> scorer;
+    MultiRatioShort<MaxLen> scorer;
 };
 } /* namespace experimental */
 #endif

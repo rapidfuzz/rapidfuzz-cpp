@@ -75,7 +75,7 @@ TEST_CASE("ratio at an exact percentage cutoff")
     CHECK(cached.similarity(choice, above) == 0.0);
 
 #ifdef RAPIDFUZZ_SIMD
-    fuzz::experimental::MultiRatio<8> multi(1);
+    fuzz::experimental::MultiRatioShort<8> multi(1);
     multi.insert(query);
     std::vector<double> scores(multi.result_count());
     multi.similarity(scores.data(), scores.size(), choice, score);
@@ -705,9 +705,9 @@ TEST_CASE("partial_ratio matches a naive implementation where it uses seaweed")
 }
 
 #ifdef RAPIDFUZZ_SIMD
-TEST_CASE("MultiQRatio validates score_count on empty query and rejects overlong inserts")
+TEST_CASE("MultiQRatioShort validates score_count on empty query and rejects overlong inserts")
 {
-    rapidfuzz::fuzz::experimental::MultiQRatio<8> scorer(4);
+    rapidfuzz::fuzz::experimental::MultiQRatioShort<8> scorer(4);
     REQUIRE_THROWS_AS(scorer.insert(std::string(9, 'a')), std::invalid_argument);
     scorer.insert(std::string("alpha"));
     scorer.insert(std::string("beta"));
@@ -745,15 +745,15 @@ static void require_static_result_count_short()
 {
     namespace multi = rapidfuzz::experimental;
     require_static_result_count<multi::MultiLevenshteinShort<MaxLen>>();
-    require_static_result_count<multi::MultiOSA<MaxLen>>();
-    require_static_result_count<multi::MultiDamerauLevenshtein<MaxLen>>();
-    require_static_result_count<multi::MultiLCSseq<MaxLen>>();
-    require_static_result_count<multi::MultiIndel<MaxLen>>();
-    require_static_result_count<multi::MultiJaro<MaxLen>>();
-    require_static_result_count<multi::MultiJaroWinkler<MaxLen>>();
-    require_static_result_count<fuzz::experimental::MultiRatio<MaxLen>>();
-    require_static_result_count<fuzz::experimental::MultiTokenSortRatio<MaxLen>>();
-    require_static_result_count<fuzz::experimental::MultiQRatio<MaxLen>>();
+    require_static_result_count<multi::MultiOSAShort<MaxLen>>();
+    require_static_result_count<multi::MultiDamerauLevenshteinShort<MaxLen>>();
+    require_static_result_count<multi::MultiLCSseqShort<MaxLen>>();
+    require_static_result_count<multi::MultiIndelShort<MaxLen>>();
+    require_static_result_count<multi::MultiJaroShort<MaxLen>>();
+    require_static_result_count<multi::MultiJaroWinklerShort<MaxLen>>();
+    require_static_result_count<fuzz::experimental::MultiRatioShort<MaxLen>>();
+    require_static_result_count<fuzz::experimental::MultiTokenSortRatioShort<MaxLen>>();
+    require_static_result_count<fuzz::experimental::MultiQRatioShort<MaxLen>>();
 }
 
 TEST_CASE("Multi scorers know their result_count at compile time")

@@ -35,7 +35,7 @@ double jaro_winkler_similarity(const Sentence1& s1, const Sentence2& s2, double 
 #ifdef RAPIDFUZZ_SIMD
     std::vector<double> results(256 / 8);
     if (s1.size() <= 8) {
-        rapidfuzz::experimental::MultiJaroWinkler<8> simd_scorer(32, prefix_weight);
+        rapidfuzz::experimental::MultiJaroWinklerShort<8> simd_scorer(32, prefix_weight);
         for (unsigned int i = 0; i < 32; ++i)
             simd_scorer.insert(s1);
         simd_scorer.similarity(&results[0], results.size(), s2, score_cutoff);
@@ -43,19 +43,19 @@ double jaro_winkler_similarity(const Sentence1& s1, const Sentence2& s2, double 
             REQUIRE_THAT(res1, WithinAbs(results[i], 0.000001));
     }
     if (s1.size() <= 16) {
-        rapidfuzz::experimental::MultiJaroWinkler<16> simd_scorer(1, prefix_weight);
+        rapidfuzz::experimental::MultiJaroWinklerShort<16> simd_scorer(1, prefix_weight);
         simd_scorer.insert(s1);
         simd_scorer.similarity(&results[0], results.size(), s2, score_cutoff);
         REQUIRE_THAT(res1, WithinAbs(results[0], 0.000001));
     }
     if (s1.size() <= 32) {
-        rapidfuzz::experimental::MultiJaroWinkler<32> simd_scorer(1, prefix_weight);
+        rapidfuzz::experimental::MultiJaroWinklerShort<32> simd_scorer(1, prefix_weight);
         simd_scorer.insert(s1);
         simd_scorer.similarity(&results[0], results.size(), s2, score_cutoff);
         REQUIRE_THAT(res1, WithinAbs(results[0], 0.000001));
     }
     if (s1.size() <= 64) {
-        rapidfuzz::experimental::MultiJaroWinkler<64> simd_scorer(1, prefix_weight);
+        rapidfuzz::experimental::MultiJaroWinklerShort<64> simd_scorer(1, prefix_weight);
         simd_scorer.insert(s1);
         simd_scorer.similarity(&results[0], results.size(), s2, score_cutoff);
         REQUIRE_THAT(res1, WithinAbs(results[0], 0.000001));
@@ -91,25 +91,25 @@ double jaro_winkler_distance(const Sentence1& s1, const Sentence2& s2, double pr
 #ifdef RAPIDFUZZ_SIMD
     std::vector<double> results(256 / 8);
     if (s1.size() <= 8) {
-        rapidfuzz::experimental::MultiJaroWinkler<8> simd_scorer(1, prefix_weight);
+        rapidfuzz::experimental::MultiJaroWinklerShort<8> simd_scorer(1, prefix_weight);
         simd_scorer.insert(s1);
         simd_scorer.distance(&results[0], results.size(), s2, score_cutoff);
         REQUIRE_THAT(res1, WithinAbs(results[0], 0.000001));
     }
     if (s1.size() <= 16) {
-        rapidfuzz::experimental::MultiJaroWinkler<16> simd_scorer(1, prefix_weight);
+        rapidfuzz::experimental::MultiJaroWinklerShort<16> simd_scorer(1, prefix_weight);
         simd_scorer.insert(s1);
         simd_scorer.distance(&results[0], results.size(), s2, score_cutoff);
         REQUIRE_THAT(res1, WithinAbs(results[0], 0.000001));
     }
     if (s1.size() <= 32) {
-        rapidfuzz::experimental::MultiJaroWinkler<32> simd_scorer(1, prefix_weight);
+        rapidfuzz::experimental::MultiJaroWinklerShort<32> simd_scorer(1, prefix_weight);
         simd_scorer.insert(s1);
         simd_scorer.distance(&results[0], results.size(), s2, score_cutoff);
         REQUIRE_THAT(res1, WithinAbs(results[0], 0.000001));
     }
     if (s1.size() <= 64) {
-        rapidfuzz::experimental::MultiJaroWinkler<64> simd_scorer(1, prefix_weight);
+        rapidfuzz::experimental::MultiJaroWinklerShort<64> simd_scorer(1, prefix_weight);
         simd_scorer.insert(s1);
         simd_scorer.distance(&results[0], results.size(), s2, score_cutoff);
         REQUIRE_THAT(res1, WithinAbs(results[0], 0.000001));

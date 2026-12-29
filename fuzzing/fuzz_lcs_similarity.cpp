@@ -13,7 +13,7 @@ void validate_simd(const std::vector<uint8_t>& s1, const std::vector<uint8_t>& s
 {
 #ifdef RAPIDFUZZ_SIMD
     size_t count = s1.size() / MaxLen + ((s1.size() % MaxLen) != 0);
-    rapidfuzz::experimental::MultiLCSseq<MaxLen> scorer(count);
+    rapidfuzz::experimental::MultiLCSseqShort<MaxLen> scorer(count);
 
     std::vector<std::vector<uint8_t>> strings;
 

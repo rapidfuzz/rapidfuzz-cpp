@@ -96,7 +96,7 @@ static void BM_OSA_SIMD(benchmark::State& state)
 
     size_t num = 0;
     for (auto _ : state) {
-        rapidfuzz::experimental::MultiOSA<MaxLen> scorer(seq1.size());
+        rapidfuzz::experimental::MultiOSAShort<MaxLen> scorer(seq1.size());
         for (const auto& str1 : seq1)
             scorer.insert(str1);
 
