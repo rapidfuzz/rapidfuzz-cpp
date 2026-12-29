@@ -155,6 +155,14 @@ public:
     {}
 
     /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiShortPatternStorage<MaxLen>::result_count(count);
+    }
+
+    /**
      * @brief get minimum size required for result vectors passed into
      * - distance
      * - similarity

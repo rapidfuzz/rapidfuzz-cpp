@@ -229,6 +229,14 @@ public:
     }
 
     /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiShortPatternStorage<MaxLen>::result_count(count);
+    }
+
+    /**
      * @brief get minimum size required for result vectors passed into
      * - distance
      * - similarity
@@ -347,6 +355,14 @@ public:
         if (!uniform) throw std::invalid_argument("unsupported weights");
     }
 
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiLongPatternStorage::result_count(count);
+    }
+
     size_t result_count() const
     {
         return scorer.result_count();
@@ -437,15 +453,20 @@ private:
     using Storage = detail::MultiSmallBandStorage<Lane>;
 
 public:
-    static constexpr size_t max_score_cutoff = static_cast<size_t>(MaxCutoff);
-    static constexpr size_t batch_size = Storage::batch_size;
-
     MultiLevenshteinSmallBand(size_t count, size_t longest_len, LevenshteinWeightTable aWeights = {1, 1, 1})
         : storage(count, longest_len), weights(aWeights)
     {
         bool uniform =
             weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
         if (!uniform) throw std::invalid_argument("unsupported weights");
+    }
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return Storage::result_count(count);
     }
 
     size_t result_count() const
@@ -483,7 +504,7 @@ private:
         }
 
         const size_t max = detail::ceil_div(score_cutoff, weights.insert_cost);
-        if (max > max_score_cutoff)
+        if (max > static_cast<size_t>(MaxCutoff))
             throw std::invalid_argument(
                 "score_cutoff has to be <= MaxCutoff * insert_cost for MultiLevenshteinSmallBand");
 

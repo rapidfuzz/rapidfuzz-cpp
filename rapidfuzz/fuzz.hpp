@@ -66,6 +66,14 @@ public:
     explicit MultiRatio(size_t count) : input_count(count), scorer(count)
     {}
 
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return rapidfuzz::experimental::MultiIndel<MaxLen>::result_count(count);
+    }
+
     size_t result_count() const
     {
         return scorer.result_count();
@@ -334,6 +342,14 @@ struct MultiTokenSortRatio {
 public:
     explicit MultiTokenSortRatio(size_t count) : scorer(count)
     {}
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return MultiRatio<MaxLen>::result_count(count);
+    }
 
     size_t result_count() const
     {
@@ -1028,6 +1044,14 @@ struct MultiQRatio {
 public:
     explicit MultiQRatio(size_t count) : scorer(count)
     {}
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return MultiRatio<MaxLen>::result_count(count);
+    }
 
     size_t result_count() const
     {

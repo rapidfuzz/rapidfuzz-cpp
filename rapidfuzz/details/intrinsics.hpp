@@ -87,10 +87,9 @@ inline uint64_t addc64(uint64_t a, uint64_t b, uint64_t carryin, uint64_t* carry
 }
 
 template <typename T, typename U>
-RAPIDFUZZ_CONSTEXPR_CXX14 T ceil_div(T a, U divisor)
+constexpr T ceil_div(T a, U divisor)
 {
-    T _div = static_cast<T>(divisor);
-    return a / _div + static_cast<T>(a % _div != 0);
+    return a / static_cast<T>(divisor) + static_cast<T>(a % static_cast<T>(divisor) != 0);
 }
 
 static inline size_t popcount(uint64_t x)

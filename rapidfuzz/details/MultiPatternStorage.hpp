@@ -26,7 +26,7 @@ template <int MaxLen>
 struct MultiShortPatternStorage {
     static_assert(MaxLen <= 64, "expected MaxLen <= 64");
 
-    RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
+    static constexpr size_t get_vec_size()
     {
 #    ifdef RAPIDFUZZ_AVX2
         using namespace simd_avx2;
@@ -35,14 +35,10 @@ struct MultiShortPatternStorage {
 #    else
         using namespace simd_sse2;
 #    endif
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 8)
-            return native_simd<uint8_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 16)
-            return native_simd<uint16_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 32)
-            return native_simd<uint32_t>::size;
-        else
-            return native_simd<uint64_t>::size;
+        return MaxLen <= 8    ? static_cast<size_t>(native_simd<uint8_t>::size)
+               : MaxLen <= 16 ? static_cast<size_t>(native_simd<uint16_t>::size)
+               : MaxLen <= 32 ? static_cast<size_t>(native_simd<uint32_t>::size)
+                              : static_cast<size_t>(native_simd<uint64_t>::size);
     }
 
     static size_t find_block_count(size_t count)
@@ -57,10 +53,14 @@ struct MultiShortPatternStorage {
     {}
 
     /* number of results, which are written (multiple of the vector size) */
+    static constexpr size_t result_count(size_t count)
+    {
+        return ceil_div(count, get_vec_size()) * get_vec_size();
+    }
+
     size_t result_count() const
     {
-        size_t vec_size = get_vec_size();
-        return ceil_div(input_count, vec_size) * vec_size;
+        return result_count(input_count);
     }
 
     template <typename InputIt1>
@@ -121,9 +121,14 @@ struct MultiLongPatternStorage {
     }
 
     /* number of results, which are written (multiple of the lanes) */
+    static constexpr size_t result_count(size_t count)
+    {
+        return ceil_div(count, get_lanes()) * get_lanes();
+    }
+
     size_t result_count() const
     {
-        return ceil_div(input_count, get_lanes()) * get_lanes();
+        return result_count(input_count);
     }
 
     template <typename InputIt1>

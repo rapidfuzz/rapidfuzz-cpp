@@ -185,6 +185,14 @@ public:
         str_masks.resize(result_count());
     }
 
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiShortPatternStorage<MaxLen>::result_count(count);
+    }
+
     size_t result_count() const
     {
         return storage.result_count();
@@ -258,6 +266,14 @@ private:
 public:
     MultiDamerauLevenshteinLong(size_t count, size_t longest_len) : storage(count, longest_len)
     {}
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiLongPatternStorage::result_count(count);
+    }
 
     size_t result_count() const
     {

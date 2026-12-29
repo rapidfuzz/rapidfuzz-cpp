@@ -5,7 +5,7 @@
 #    include <catch2/matchers/catch_matchers_floating_point.hpp>
 #endif
 
-#include <rapidfuzz/distance/LCSseq.hpp>
+#include <rapidfuzz/distance.hpp>
 #include <rapidfuzz/fuzz.hpp>
 
 #include <cmath>
@@ -725,5 +725,49 @@ TEST_CASE("MultiQRatio validates score_count on empty query and rejects overlong
     scorer.similarity(scores.data(), scores.size(), std::string(""));
     for (size_t i = 0; i < scorer.result_count(); ++i)
         REQUIRE(scores[i] == 0.0);
+}
+#endif
+
+#ifdef RAPIDFUZZ_SIMD
+template <typename Scorer, typename... Args>
+static void require_static_result_count(Args... args)
+{
+    for (size_t count : {size_t(0), size_t(1), size_t(31), size_t(32), size_t(33)}) {
+        Scorer scorer(count, args...);
+        REQUIRE(Scorer::result_count(count) == scorer.result_count());
+    }
+
+    static_assert(Scorer::result_count(1) >= 1, "");
+}
+
+template <int MaxLen>
+static void require_static_result_count_short()
+{
+    namespace multi = rapidfuzz::experimental;
+    require_static_result_count<multi::MultiLevenshteinShort<MaxLen>>();
+    require_static_result_count<multi::MultiOSA<MaxLen>>();
+    require_static_result_count<multi::MultiDamerauLevenshtein<MaxLen>>();
+    require_static_result_count<multi::MultiLCSseq<MaxLen>>();
+    require_static_result_count<multi::MultiIndel<MaxLen>>();
+    require_static_result_count<multi::MultiJaro<MaxLen>>();
+    require_static_result_count<multi::MultiJaroWinkler<MaxLen>>();
+    require_static_result_count<fuzz::experimental::MultiRatio<MaxLen>>();
+    require_static_result_count<fuzz::experimental::MultiTokenSortRatio<MaxLen>>();
+    require_static_result_count<fuzz::experimental::MultiQRatio<MaxLen>>();
+}
+
+TEST_CASE("Multi scorers know their result_count at compile time")
+{
+    namespace multi = rapidfuzz::experimental;
+    require_static_result_count_short<8>();
+    require_static_result_count_short<16>();
+    require_static_result_count_short<32>();
+    require_static_result_count_short<64>();
+    require_static_result_count<multi::MultiLevenshteinLong>(size_t(100));
+    require_static_result_count<multi::MultiOSALong>(size_t(100));
+    require_static_result_count<multi::MultiDamerauLevenshteinLong>(size_t(100));
+    require_static_result_count<multi::MultiLevenshteinSmallBand<3>>(size_t(100));
+    require_static_result_count<multi::MultiLevenshteinSmallBand<7>>(size_t(100));
+    require_static_result_count<multi::MultiLevenshteinSmallBand<15>>(size_t(100));
 }
 #endif

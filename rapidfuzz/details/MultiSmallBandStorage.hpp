@@ -89,9 +89,14 @@ struct MultiSmallBandStorage {
     {}
 
     /* number of results, which are written (multiple of batch_size) */
+    static constexpr size_t result_count(size_t count)
+    {
+        return ceil_div(count, batch_size) * batch_size;
+    }
+
     size_t result_count() const
     {
-        return batch_count() * batch_size;
+        return result_count(input_count);
     }
 
     size_t batch_count() const

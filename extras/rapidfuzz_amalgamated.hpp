@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-20 15:46:28.413796
+//  Generated: 2026-12-29 10:08:34.608773
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -969,10 +969,9 @@ inline uint64_t addc64(uint64_t a, uint64_t b, uint64_t carryin, uint64_t* carry
 }
 
 template <typename T, typename U>
-RAPIDFUZZ_CONSTEXPR_CXX14 T ceil_div(T a, U divisor)
+constexpr T ceil_div(T a, U divisor)
 {
-    T _div = static_cast<T>(divisor);
-    return a / _div + static_cast<T>(a % _div != 0);
+    return a / static_cast<T>(divisor) + static_cast<T>(a % static_cast<T>(divisor) != 0);
 }
 
 static inline size_t popcount(uint64_t x)
@@ -3827,7 +3826,7 @@ template <int MaxLen>
 struct MultiShortPatternStorage {
     static_assert(MaxLen <= 64, "expected MaxLen <= 64");
 
-    RAPIDFUZZ_CONSTEXPR_CXX14 static size_t get_vec_size()
+    static constexpr size_t get_vec_size()
     {
 #    ifdef RAPIDFUZZ_AVX2
         using namespace simd_avx2;
@@ -3836,14 +3835,10 @@ struct MultiShortPatternStorage {
 #    else
         using namespace simd_sse2;
 #    endif
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 8)
-            return native_simd<uint8_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 16)
-            return native_simd<uint16_t>::size;
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen <= 32)
-            return native_simd<uint32_t>::size;
-        else
-            return native_simd<uint64_t>::size;
+        return MaxLen <= 8    ? static_cast<size_t>(native_simd<uint8_t>::size)
+               : MaxLen <= 16 ? static_cast<size_t>(native_simd<uint16_t>::size)
+               : MaxLen <= 32 ? static_cast<size_t>(native_simd<uint32_t>::size)
+                              : static_cast<size_t>(native_simd<uint64_t>::size);
     }
 
     static size_t find_block_count(size_t count)
@@ -3858,20 +3853,25 @@ struct MultiShortPatternStorage {
     {}
 
     /* number of results, which are written (multiple of the vector size) */
+    static constexpr size_t result_count(size_t count)
+    {
+        return ceil_div(count, get_vec_size()) * get_vec_size();
+    }
+
     size_t result_count() const
     {
-        size_t vec_size = get_vec_size();
-        return ceil_div(input_count, vec_size) * vec_size;
+        return result_count(input_count);
     }
 
     template <typename InputIt1>
     size_t insert(InputIt1 first1, InputIt1 last1)
     {
+        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
+        if (len > static_cast<size_t>(MaxLen)) throw std::invalid_argument("string longer than max_len");
+
         int block_pos = static_cast<int>((pos * MaxLen) % 64);
         auto block = (pos * MaxLen) / 64;
-        assert(std::distance(first1, last1) <= MaxLen);
-
-        if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 
         for (; first1 != last1; ++first1) {
             PM.insert(block, *first1, block_pos);
@@ -3921,9 +3921,14 @@ struct MultiLongPatternStorage {
     }
 
     /* number of results, which are written (multiple of the lanes) */
+    static constexpr size_t result_count(size_t count)
+    {
+        return ceil_div(count, get_lanes()) * get_lanes();
+    }
+
     size_t result_count() const
     {
-        return ceil_div(input_count, get_lanes()) * get_lanes();
+        return result_count(input_count);
     }
 
     template <typename InputIt1>
@@ -6235,7 +6240,7 @@ protected:
             return;
         }
 
-        derived._distance(scores, score_count, s2, score_cutoff);
+        derived._distance(scores, derived.result_count(), s2, score_cutoff);
     }
 
     template <typename InputIt2>
@@ -6317,7 +6322,7 @@ protected:
             return;
         }
 
-        derived._similarity(scores, score_count, s2, score_cutoff);
+        derived._similarity(scores, derived.result_count(), s2, score_cutoff);
     }
 
     template <typename InputIt2>
@@ -7332,6 +7337,14 @@ public:
         str_masks.resize(result_count());
     }
 
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiShortPatternStorage<MaxLen>::result_count(count);
+    }
+
     size_t result_count() const
     {
         return storage.result_count();
@@ -7404,6 +7417,14 @@ private:
 public:
     MultiDamerauLevenshteinLong(size_t count, size_t longest_len) : storage(count, longest_len)
     {}
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiLongPatternStorage::result_count(count);
+    }
 
     size_t result_count() const
     {
@@ -8929,6 +8950,14 @@ public:
     }
 
     /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiShortPatternStorage<MaxLen>::result_count(count);
+    }
+
+    /**
      * @brief get minimum size required for result vectors passed into
      * - distance
      * - similarity
@@ -9293,6 +9322,14 @@ private:
 public:
     explicit MultiIndel(size_t count) : scorer(count)
     {}
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return MultiLCSseq<MaxLen>::result_count(count);
+    }
 
     /**
      * @brief get minimum size required for result vectors passed into
@@ -10459,6 +10496,14 @@ public:
     {}
 
     /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiShortPatternStorage<MaxLen>::result_count(count);
+    }
+
+    /**
      * @brief get minimum size required for result vectors passed into
      * - distance
      * - similarity
@@ -10841,6 +10886,14 @@ public:
     {}
 
     /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return MultiJaro<MaxLen>::result_count(count);
+    }
+
+    /**
      * @brief get minimum size required for result vectors passed into
      * - distance
      * - similarity
@@ -11079,9 +11132,14 @@ struct MultiSmallBandStorage {
     {}
 
     /* number of results, which are written (multiple of batch_size) */
+    static constexpr size_t result_count(size_t count)
+    {
+        return ceil_div(count, batch_size) * batch_size;
+    }
+
     size_t result_count() const
     {
-        return batch_count() * batch_size;
+        return result_count(input_count);
     }
 
     size_t batch_count() const
@@ -13617,6 +13675,14 @@ public:
     }
 
     /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiShortPatternStorage<MaxLen>::result_count(count);
+    }
+
+    /**
      * @brief get minimum size required for result vectors passed into
      * - distance
      * - similarity
@@ -13655,7 +13721,7 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        auto scores_ = detail::MutableRange<size_t>(scores, score_count);
+        auto scores_ = detail::MutableRange<size_t>(scores, result_count());
 
         /* no substitutions are performed -> only the LCS is relevant */
         if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
@@ -13668,7 +13734,7 @@ private:
             else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
                 detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, 0);
 
-            for (size_t i = 0; i < score_count; ++i)
+            for (size_t i = 0; i < result_count(); ++i)
                 scores[i] = detail::levenshtein_no_replace_dist(static_cast<size_t>(str_lens[i]), s2.size(),
                                                                 scores[i], weights, score_cutoff);
             return;
@@ -13676,7 +13742,7 @@ private:
 
         /* uniform Levenshtein multiplied with the common factor */
         if (weights.insert_cost == 0) {
-            for (size_t i = 0; i < score_count; ++i)
+            for (size_t i = 0; i < result_count(); ++i)
                 scores[i] = 0;
             return;
         }
@@ -13686,7 +13752,7 @@ private:
                                                      s2, new_score_cutoff);
 
         if (weights.insert_cost != 1) {
-            for (size_t i = 0; i < score_count; ++i) {
+            for (size_t i = 0; i < result_count(); ++i) {
                 size_t dist = scores[i] * weights.insert_cost;
                 scores[i] = (dist <= score_cutoff) ? dist : score_cutoff + 1;
             }
@@ -13733,6 +13799,14 @@ public:
         bool uniform =
             weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
         if (!uniform) throw std::invalid_argument("unsupported weights");
+    }
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiLongPatternStorage::result_count(count);
     }
 
     size_t result_count() const
@@ -13826,15 +13900,20 @@ private:
     using Storage = detail::MultiSmallBandStorage<Lane>;
 
 public:
-    static constexpr size_t max_score_cutoff = static_cast<size_t>(MaxCutoff);
-    static constexpr size_t batch_size = Storage::batch_size;
-
     MultiLevenshteinSmallBand(size_t count, size_t longest_len, LevenshteinWeightTable aWeights = {1, 1, 1})
         : storage(count, longest_len), weights(aWeights)
     {
         bool uniform =
             weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
         if (!uniform) throw std::invalid_argument("unsupported weights");
+    }
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return Storage::result_count(count);
     }
 
     size_t result_count() const
@@ -13872,7 +13951,7 @@ private:
         }
 
         const size_t max = detail::ceil_div(score_cutoff, weights.insert_cost);
-        if (max > max_score_cutoff)
+        if (max > static_cast<size_t>(MaxCutoff))
             throw std::invalid_argument(
                 "score_cutoff has to be <= MaxCutoff * insert_cost for MultiLevenshteinSmallBand");
 
@@ -15468,6 +15547,14 @@ public:
     }
 
     /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiShortPatternStorage<MaxLen>::result_count(count);
+    }
+
+    /**
      * @brief get minimum size required for result vectors passed into
      * - distance
      * - similarity
@@ -15546,6 +15633,14 @@ private:
 public:
     MultiOSALong(size_t count, size_t longest_len) : storage(count, longest_len)
     {}
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiLongPatternStorage::result_count(count);
+    }
 
     size_t result_count() const
     {
@@ -16713,6 +16808,14 @@ public:
     explicit MultiRatio(size_t count) : input_count(count), scorer(count)
     {}
 
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return rapidfuzz::experimental::MultiIndel<MaxLen>::result_count(count);
+    }
+
     size_t result_count() const
     {
         return scorer.result_count();
@@ -16981,6 +17084,14 @@ struct MultiTokenSortRatio {
 public:
     explicit MultiTokenSortRatio(size_t count) : scorer(count)
     {}
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return MultiRatio<MaxLen>::result_count(count);
+    }
 
     size_t result_count() const
     {
@@ -17676,6 +17787,14 @@ public:
     explicit MultiQRatio(size_t count) : scorer(count)
     {}
 
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return MultiRatio<MaxLen>::result_count(count);
+    }
+
     size_t result_count() const
     {
         return scorer.result_count();
@@ -17704,9 +17823,12 @@ public:
     template <typename Sentence2>
     void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
     {
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
         auto s2_ = detail::make_range(s2);
         if (s2_.empty()) {
-            for (size_t i = 0; i < str_lens.size(); ++i)
+            for (size_t i = 0; i < result_count(); ++i)
                 scores[i] = 0;
 
             return;

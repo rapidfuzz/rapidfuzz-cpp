@@ -185,6 +185,14 @@ public:
     }
 
     /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiShortPatternStorage<MaxLen>::result_count(count);
+    }
+
+    /**
      * @brief get minimum size required for result vectors passed into
      * - distance
      * - similarity
@@ -263,6 +271,14 @@ private:
 public:
     MultiOSALong(size_t count, size_t longest_len) : storage(count, longest_len)
     {}
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return detail::MultiLongPatternStorage::result_count(count);
+    }
 
     size_t result_count() const
     {
