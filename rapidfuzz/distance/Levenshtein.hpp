@@ -8,6 +8,7 @@
 #include "rapidfuzz/distance/Levenshtein_impl.hpp"
 #include <limits>
 #include <memory>
+#include <stdexcept>
 
 namespace rapidfuzz {
 
@@ -275,6 +276,8 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
+        detail::levenshtein_check_weights(MaxLen, s2.size(), weights);
+
         auto scores_ = detail::MutableRange<size_t>(scores, result_count());
 
         /* no substitutions are performed -> only the LCS is relevant */
@@ -390,6 +393,8 @@ private:
         if (score_count < result_count())
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
+        detail::levenshtein_check_weights(this->max_len, s2.size(), weights);
+
         if (weights.insert_cost == 0) {
             std::fill(scores, scores + get_input_count(), 0);
             return;
@@ -499,6 +504,8 @@ private:
         if (storage.pos != storage.input_count)
             throw std::logic_error("MultiLevenshteinSmallBand requires all announced strings to be inserted");
 
+        detail::levenshtein_check_weights(storage.longest_len, s2.size(), weights);
+
         if (weights.insert_cost == 0) {
             std::fill(scores, scores + get_input_count(), 0);
             return;
@@ -595,6 +602,8 @@ private:
     template <typename InputIt2>
     size_t _distance(const detail::Range<InputIt2>& s2, size_t score_cutoff, size_t score_hint) const
     {
+        detail::levenshtein_check_weights(s1.size(), s2.size(), weights);
+
         if (weights.insert_cost == weights.delete_cost) {
             /* when insertions + deletions operations are free there can not be any edit distance */
             if (weights.insert_cost == 0) return 0;

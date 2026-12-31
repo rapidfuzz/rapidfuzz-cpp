@@ -82,6 +82,18 @@ LevenshteinResult<false, true>& getBitRowRef(LevenshteinResult<RecordMatrix, Rec
 #endif
 }
 
+static inline void levenshtein_check_weights(size_t len1, size_t len2, LevenshteinWeightTable weights)
+{
+    constexpr size_t limit = std::numeric_limits<size_t>::max() / 4;
+    if (weights.insert_cost > limit || weights.delete_cost > limit || weights.replace_cost > limit)
+        throw std::overflow_error("weights are too large");
+
+    size_t weight_sum = weights.insert_cost + weights.delete_cost + weights.replace_cost;
+    size_t len_sum = checked_add(len1, len2, 1);
+    if (weight_sum != 0 && len_sum > limit / weight_sum)
+        throw std::overflow_error("weights are too large for the length of the strings");
+}
+
 /*
  * When replace_cost >= insert_cost + delete_cost a substitution can always be replaced by a
  * deletion + insertion, so the distance only depends on the length of the LCS:
@@ -111,6 +123,7 @@ static inline size_t levenshtein_no_replace_dist(size_t len1, size_t len2, size_
  */
 static inline size_t levenshtein_maximum(size_t len1, size_t len2, LevenshteinWeightTable weights)
 {
+    levenshtein_check_weights(len1, len2, weights);
     size_t max_dist = len1 * weights.delete_cost + len2 * weights.insert_cost;
 
     if (len1 >= len2)
@@ -1880,6 +1893,8 @@ size_t levenshtein_distance(const Range<InputIt1>& s1, const Range<InputIt2>& s2
                             size_t score_cutoff = std::numeric_limits<size_t>::max(),
                             size_t score_hint = std::numeric_limits<size_t>::max())
 {
+    levenshtein_check_weights(s1.size(), s2.size(), weights);
+
     if (weights.insert_cost == weights.delete_cost) {
         /* when insertions + deletions operations are free there can not be any edit distance */
         if (weights.insert_cost == 0) return 0;
@@ -2201,6 +2216,8 @@ template <typename InputIt1, typename InputIt2>
 Editops levenshtein_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
                             LevenshteinWeightTable weights, size_t score_hint)
 {
+    levenshtein_check_weights(s1.size(), s2.size(), weights);
+
     /* a replacement is never cheaper than a deletion + insertion, so only insertions/deletions are used */
     if (weights.replace_cost >= weights.insert_cost + weights.delete_cost)
         return lcs_seq_editops(s1, s2, score_hint);
