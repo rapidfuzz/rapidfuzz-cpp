@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 11:10:14.318680
+//  Generated: 2026-12-31 11:27:24.164333
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -951,6 +951,29 @@ struct range_iterator<
     }
 };
 
+/*
+ * Compares characters like the pattern match vectors, which use static_cast<uint64_t>(ch) as key. For mixed
+ * signedness a plain `==` differs: int32_t(-1) == uint32_t(0xFFFFFFFF), but their keys are not equal.
+ */
+template <typename CharT1, typename CharT2>
+struct needs_key_compare
+    : std::integral_constant<bool, std::is_integral<CharT1>::value && std::is_integral<CharT2>::value &&
+                                       (std::is_signed<CharT1>::value != std::is_signed<CharT2>::value)> {};
+
+template <typename CharT1, typename CharT2>
+inline auto char_equal(CharT1 a, CharT2 b)
+    -> rapidfuzz::rf_enable_if_t<needs_key_compare<CharT1, CharT2>::value, bool>
+{
+    return static_cast<uint64_t>(a) == static_cast<uint64_t>(b);
+}
+
+template <typename CharT1, typename CharT2>
+inline auto char_equal(CharT1 a, CharT2 b)
+    -> rapidfuzz::rf_enable_if_t<!needs_key_compare<CharT1, CharT2>::value, bool>
+{
+    return a == b;
+}
+
 template <typename Iter>
 using range_iterator_t = typename range_iterator<canonical_iterator_t<Iter>>::type;
 
@@ -985,11 +1008,28 @@ auto make_range(T& x) -> Range<range_iterator_t<decltype(to_begin(x))>>
 }
 
 template <typename InputIt1, typename InputIt2>
+inline bool range_equal(const Range<InputIt1>& a, const Range<InputIt2>& b, std::false_type)
+{
+    return std::equal(a.begin(), a.end(), b.begin());
+}
+
+template <typename InputIt1, typename InputIt2>
+inline bool range_equal(const Range<InputIt1>& a, const Range<InputIt2>& b, std::true_type)
+{
+    auto it2 = b.begin();
+    for (auto it1 = a.begin(); it1 != a.end(); ++it1, ++it2)
+        if (!char_equal(*it1, *it2)) return false;
+    return true;
+}
+
+template <typename InputIt1, typename InputIt2>
 inline bool operator==(const Range<InputIt1>& a, const Range<InputIt2>& b)
 {
     if (a.size() != b.size()) return false;
 
-    return std::equal(a.begin(), a.end(), b.begin());
+    return range_equal(
+        a, b,
+        needs_key_compare<typename Range<InputIt1>::value_type, typename Range<InputIt2>::value_type>());
 }
 
 template <typename InputIt1, typename InputIt2>
@@ -5375,7 +5415,7 @@ DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceVi
 template <class InputIt1, class InputIt2>
 std::pair<InputIt1, InputIt2> rf_mismatch(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
 {
-    while (first1 != last1 && first2 != last2 && *first1 == *first2)
+    while (first1 != last1 && first2 != last2 && char_equal(*first1, *first2))
         ++first1, ++first2;
 
     return std::make_pair(first1, first2);
@@ -5388,7 +5428,7 @@ template <typename InputIt1, typename InputIt2>
 size_t common_prefix_length(InputIt1 a, InputIt2 b, size_t limit)
 {
     size_t i = 0;
-    while (i < limit && a[i] == b[i])
+    while (i < limit && char_equal(a[i], b[i]))
         ++i;
     return i;
 }
@@ -5449,7 +5489,7 @@ RAPIDFUZZ_NOINLINE size_t common_prefix_length_long(const CharT* a, const CharT*
         if (diff != 0) return i + leading_equal_chars<CharT>(diff);
     }
 
-    while (i < limit && a[i] == b[i])
+    while (i < limit && char_equal(a[i], b[i]))
         ++i;
     return i;
 }
@@ -5471,7 +5511,7 @@ inline size_t common_prefix_length(const CharT* a, const CharT* b, size_t limit)
     }
 
     size_t i = 0;
-    while (i < limit && a[i] == b[i])
+    while (i < limit && char_equal(a[i], b[i]))
         ++i;
     return i;
 }
@@ -5501,7 +5541,8 @@ RAPIDFUZZ_NOINLINE size_t common_suffix_length_long(const CharT* a_end, const Ch
         if (diff != 0) return i + trailing_equal_chars<CharT>(diff);
     }
 
-    while (i < limit && a_end[-static_cast<ptrdiff_t>(i) - 1] == b_end[-static_cast<ptrdiff_t>(i) - 1])
+    while (i < limit &&
+           char_equal(a_end[-static_cast<ptrdiff_t>(i) - 1], b_end[-static_cast<ptrdiff_t>(i) - 1]))
         ++i;
     return i;
 }
@@ -5523,7 +5564,8 @@ inline size_t common_suffix_length(const CharT* a_end, const CharT* b_end, size_
     }
 
     size_t i = 0;
-    while (i < limit && a_end[-static_cast<ptrdiff_t>(i) - 1] == b_end[-static_cast<ptrdiff_t>(i) - 1])
+    while (i < limit &&
+           char_equal(a_end[-static_cast<ptrdiff_t>(i) - 1], b_end[-static_cast<ptrdiff_t>(i) - 1]))
         ++i;
     return i;
 }
@@ -7089,9 +7131,9 @@ void damerau_levenshtein_trace_pass(DLTracePass& out, const Range<InputIt1>& s1,
 
         auto iter_s1 = s1.begin();
         for (int64_t j = 1; j <= len1; j++) {
-            int64_t temp = std::min({R1[j - 1] + (*iter_s1 != *iter_s2), R[j - 1] + 1, R1[j] + 1});
+            int64_t temp = std::min({R1[j - 1] + (!char_equal(*iter_s1, *iter_s2)), R[j - 1] + 1, R1[j] + 1});
 
-            if (*iter_s1 == *iter_s2) {
+            if (char_equal(*iter_s1, *iter_s2)) {
                 last_col_id = j;
                 FR[j] = R1[j - 2];
                 V[j] = i - 1;
@@ -7146,7 +7188,7 @@ void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2>
      * keeps the first matching character */
     if (len1 == 1) {
         size_t p = 0;
-        while (p < len2 && s2[p] != s1[0])
+        while (p < len2 && !char_equal(s2[p], s1[0]))
             ++p;
         bool found = p < len2;
         if (!found) {
@@ -7161,7 +7203,7 @@ void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2>
     }
     if (len2 == 1) {
         size_t p = 0;
-        while (p < len1 && s1[p] != s2[0])
+        while (p < len1 && !char_equal(s1[p], s2[0]))
             ++p;
         bool found = p < len1;
         if (!found) {
@@ -7202,19 +7244,19 @@ void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2>
     bool crossing = false;
 
     /* adjacent in s2: v2 = mid - 1, v1 = mid */
-    if (s2[mid - 1] != s2[mid]) {
+    if (!char_equal(s2[mid - 1], s2[mid])) {
         int64_t best_prefix = std::numeric_limits<int64_t>::max();
         int64_t best_u1 = 0;
         for (int64_t u2 = 1; u2 < m; ++u2) {
             int64_t u1 = u2 - 1;
-            if (s1[static_cast<size_t>(u1)] == s2[mid]) {
+            if (char_equal(s1[static_cast<size_t>(u1)], s2[mid])) {
                 int64_t cand = fwd.Hprev[static_cast<size_t>(u1)] - u1;
                 if (cand < best_prefix) {
                     best_prefix = cand;
                     best_u1 = u1;
                 }
             }
-            if (s1[static_cast<size_t>(u2)] == s2[mid - 1] &&
+            if (char_equal(s1[static_cast<size_t>(u2)], s2[mid - 1]) &&
                 best_prefix != std::numeric_limits<int64_t>::max())
             {
                 int64_t cost = best_prefix + u2 + bwd.Hprev[static_cast<size_t>(m - (u2 + 1))];
@@ -7233,7 +7275,7 @@ void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2>
     /* adjacent in s1 */
     for (int64_t u1 = 0; u1 + 1 < m; ++u1) {
         int64_t u2 = u1 + 1;
-        if (s1[static_cast<size_t>(u1)] == s1[static_cast<size_t>(u2)]) continue;
+        if (char_equal(s1[static_cast<size_t>(u1)], s1[static_cast<size_t>(u2)])) continue;
         int64_t v2 = fwd.V[static_cast<size_t>(u2 + 1)];
         int64_t vr = bwd.V[static_cast<size_t>(m - u1)];
         if (v2 < 0 || vr < 0) continue;
@@ -7719,7 +7761,7 @@ class Hamming : public DistanceBase<Hamming, size_t, 0, std::numeric_limits<int6
         auto iter_s1 = s1.begin();
         auto iter_s2 = s2.begin();
         for (size_t i = 0; i < min_len; ++i)
-            dist -= bool(*(iter_s1++) == *(iter_s2++));
+            dist -= bool(char_equal(*(iter_s1++), *(iter_s2++)));
 
         return (dist <= score_cutoff) ? dist : score_cutoff + 1;
     }
@@ -7734,7 +7776,7 @@ Editops hamming_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2, bo
     size_t min_len = std::min(s1.size(), s2.size());
     size_t i = 0;
     for (; i < min_len; ++i)
-        if (s1[i] != s2[i]) ops.emplace_back(EditType::Replace, i, i);
+        if (!char_equal(s1[i], s2[i])) ops.emplace_back(EditType::Replace, i, i);
 
     for (; i < s1.size(); ++i)
         ops.emplace_back(EditType::Delete, i, s2.size());
@@ -8084,7 +8126,7 @@ size_t lcs_seq_mbleven2018(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
         if (!ops) break;
 
         while (iter_s1 != s1.end() && iter_s2 != s2.end()) {
-            if (*iter_s1 != *iter_s2) {
+            if (!char_equal(*iter_s1, *iter_s2)) {
                 if (!ops) break;
                 if (ops & 1)
                     iter_s1++;
@@ -8640,7 +8682,7 @@ void recover_alignment(Editops& editops, const Range<InputIt1>& s1, const Range<
             /* Match */
             else {
                 col--;
-                assert(s1[col] == s2[row]);
+                assert(char_equal(s1[col], s2[row]));
             }
         }
     }
@@ -11584,7 +11626,7 @@ size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const R
         for (; i <= hi; ++i, ++it1) {
             size_t up = cache[i];
             size_t cur = diag;
-            if (*it1 != ch2) cur = std::min({left + del, up + ins, diag + rep});
+            if (!char_equal(*it1, ch2)) cur = std::min({left + del, up + ins, diag + rep});
             diag = up;
             cache[i] = cur;
             left = cur;
@@ -11645,8 +11687,8 @@ size_t levenshtein_mbleven2018(const Range<InputIt1>& s1, const Range<InputIt2>&
     size_t len2 = s2.size();
     assert(len1 > 0);
     assert(len2 > 0);
-    assert(*s1.begin() != *s2.begin());
-    assert(*std::prev(s1.end()) != *std::prev(s2.end()));
+    assert(!char_equal(*s1.begin(), *s2.begin()));
+    assert(!char_equal(*std::prev(s1.end()), *std::prev(s2.end())));
 
     if (len1 < len2) return levenshtein_mbleven2018(s2, s1, max);
 
@@ -11666,7 +11708,7 @@ size_t levenshtein_mbleven2018(const Range<InputIt1>& s1, const Range<InputIt2>&
         if (!ops) break;
 
         while (iter_s1 != s1.end() && iter_s2 != s2.end()) {
-            if (*iter_s1 != *iter_s2) {
+            if (!char_equal(*iter_s1, *iter_s2)) {
                 cur_dist++;
                 if (!ops) break;
                 if (ops & 1) iter_s1++;
@@ -13194,7 +13236,7 @@ void recover_alignment(Editops& editops, const Range<InputIt1>& s1, const Range<
                 col--;
 
                 /* Replace (Matches are not recorded) */
-                if (s1[col] != s2[row]) {
+                if (!char_equal(s1[col], s2[row])) {
                     assert(dist > 0);
                     dist--;
                     editops[editop_pos + dist].type = EditType::Replace;
@@ -13532,7 +13574,7 @@ Editops generalized_levenshtein_editops(Range<InputIt1> s1, Range<InputIt2> s2,
     for (size_t i = 1; i <= len1; ++i) {
         D[i * cols] = i * del;
         for (size_t j = 1; j <= len2; ++j) {
-            size_t diag = D[(i - 1) * cols + j - 1] + ((s1[i - 1] == s2[j - 1]) ? 0 : rep);
+            size_t diag = D[(i - 1) * cols + j - 1] + (char_equal(s1[i - 1], s2[j - 1]) ? 0 : rep);
             size_t cur = std::min(D[(i - 1) * cols + j] + del, D[i * cols + j - 1] + ins);
             D[i * cols + j] = std::min(cur, diag);
         }
@@ -13543,7 +13585,7 @@ Editops generalized_levenshtein_editops(Range<InputIt1> s1, Range<InputIt2> s2,
     size_t j = len2;
     while (i && j) {
         size_t cur = D[i * cols + j];
-        if (s1[i - 1] == s2[j - 1] && cur == D[(i - 1) * cols + j - 1]) {
+        if (char_equal(s1[i - 1], s2[j - 1]) && cur == D[(i - 1) * cols + j - 1]) {
             --i;
             --j;
         }
@@ -15194,12 +15236,14 @@ void osa_recover_alignment(Editops& editops, const Range<InputIt1>& s1, const Ra
             editops[editop_pos + dist] = {EditType::Insert, col + src_pos, row + dest_pos};
         }
         /* Match */
-        else if (s1[col - 1] == s2[row - 1]) {
+        else if (char_equal(s1[col - 1], s2[row - 1])) {
             col--;
             row--;
         }
         /* Transposition */
-        else if (row > 1 && col > 1 && s1[col - 1] == s2[row - 2] && s1[col - 2] == s2[row - 1]) {
+        else if (row > 1 && col > 1 && char_equal(s1[col - 1], s2[row - 2]) &&
+                 char_equal(s1[col - 2], s2[row - 1]))
+        {
             assert(dist > 0);
             dist--;
             col -= 2;
@@ -15379,8 +15423,8 @@ OSAHirschbergPos osa_find_hirschberg_pos(const Range<InputIt1>& s1, const Range<
 
         /* the alignment transposes s1[pos - 2] and s1[pos - 1] with s2[left_size - 1] and s2[left_size] */
         for (size_t pos = 2; pos <= len1; ++pos) {
-            if (s1[pos - 2] != s2[left_size] || s1[pos - 1] != s2[left_size - 1] ||
-                s1[pos - 2] == s1[pos - 1])
+            if (!char_equal(s1[pos - 2], s2[left_size]) || !char_equal(s1[pos - 1], s2[left_size - 1]) ||
+                char_equal(s1[pos - 2], s1[pos - 1]))
                 continue;
 
             size_t left_score, right_score;
@@ -16390,7 +16434,7 @@ size_t smith_waterman_similarity(const Range<InputIt1>& s1, const Range<InputIt2
 
         for (const auto& ch1 : s1) {
             int64_t up = *cache_iter;
-            int64_t score = diag + ((ch1 == ch2) ? weights.match : weights.mismatch);
+            int64_t score = diag + ((char_equal(ch1, ch2)) ? weights.match : weights.mismatch);
             score = std::max(score, up + weights.gap);
             score = std::max<int64_t>(score, 0);
             /* only this depends on the previous cell. Having it last keeps the dependency chain short */
@@ -16452,7 +16496,7 @@ ScoreAlignment<size_t> smith_waterman_alignment(const Range<InputIt1>& s1, const
         for (const auto& ch1 : s1) {
             /* an alignment with a score of 0 is empty, so a new one starts here */
             Cell cell = (diag.score > 0) ? diag : Cell{0, s1_pos, s2_pos};
-            cell.score += (ch1 == ch2) ? weights.match : weights.mismatch;
+            cell.score += (char_equal(ch1, ch2)) ? weights.match : weights.mismatch;
 
             /* skip the character of s1 */
             if (cache_iter->score + weights.gap > cell.score) {

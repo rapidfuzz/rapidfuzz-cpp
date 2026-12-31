@@ -427,6 +427,29 @@ struct range_iterator<Iter, rapidfuzz::rf_enable_if_t<!std::is_pointer<Iter>::va
     }
 };
 
+/*
+ * Compares characters like the pattern match vectors, which use static_cast<uint64_t>(ch) as key. For mixed
+ * signedness a plain `==` differs: int32_t(-1) == uint32_t(0xFFFFFFFF), but their keys are not equal.
+ */
+template <typename CharT1, typename CharT2>
+struct needs_key_compare
+    : std::integral_constant<bool, std::is_integral<CharT1>::value && std::is_integral<CharT2>::value &&
+                                       (std::is_signed<CharT1>::value != std::is_signed<CharT2>::value)> {};
+
+template <typename CharT1, typename CharT2>
+inline auto char_equal(CharT1 a, CharT2 b)
+    -> rapidfuzz::rf_enable_if_t<needs_key_compare<CharT1, CharT2>::value, bool>
+{
+    return static_cast<uint64_t>(a) == static_cast<uint64_t>(b);
+}
+
+template <typename CharT1, typename CharT2>
+inline auto char_equal(CharT1 a, CharT2 b)
+    -> rapidfuzz::rf_enable_if_t<!needs_key_compare<CharT1, CharT2>::value, bool>
+{
+    return a == b;
+}
+
 template <typename Iter>
 using range_iterator_t = typename range_iterator<canonical_iterator_t<Iter>>::type;
 
@@ -461,11 +484,27 @@ auto make_range(T& x) -> Range<range_iterator_t<decltype(to_begin(x))>>
 }
 
 template <typename InputIt1, typename InputIt2>
+inline bool range_equal(const Range<InputIt1>& a, const Range<InputIt2>& b, std::false_type)
+{
+    return std::equal(a.begin(), a.end(), b.begin());
+}
+
+template <typename InputIt1, typename InputIt2>
+inline bool range_equal(const Range<InputIt1>& a, const Range<InputIt2>& b, std::true_type)
+{
+    auto it2 = b.begin();
+    for (auto it1 = a.begin(); it1 != a.end(); ++it1, ++it2)
+        if (!char_equal(*it1, *it2)) return false;
+    return true;
+}
+
+template <typename InputIt1, typename InputIt2>
 inline bool operator==(const Range<InputIt1>& a, const Range<InputIt2>& b)
 {
     if (a.size() != b.size()) return false;
 
-    return std::equal(a.begin(), a.end(), b.begin());
+    return range_equal(a, b, needs_key_compare<typename Range<InputIt1>::value_type,
+                                               typename Range<InputIt2>::value_type>());
 }
 
 template <typename InputIt1, typename InputIt2>

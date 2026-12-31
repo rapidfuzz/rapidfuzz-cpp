@@ -42,7 +42,7 @@ DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceVi
 template <class InputIt1, class InputIt2>
 std::pair<InputIt1, InputIt2> rf_mismatch(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2)
 {
-    while (first1 != last1 && first2 != last2 && *first1 == *first2)
+    while (first1 != last1 && first2 != last2 && char_equal(*first1, *first2))
         ++first1, ++first2;
 
     return std::make_pair(first1, first2);
@@ -55,7 +55,7 @@ template <typename InputIt1, typename InputIt2>
 size_t common_prefix_length(InputIt1 a, InputIt2 b, size_t limit)
 {
     size_t i = 0;
-    while (i < limit && a[i] == b[i])
+    while (i < limit && char_equal(a[i], b[i]))
         ++i;
     return i;
 }
@@ -116,7 +116,7 @@ RAPIDFUZZ_NOINLINE size_t common_prefix_length_long(const CharT* a, const CharT*
         if (diff != 0) return i + leading_equal_chars<CharT>(diff);
     }
 
-    while (i < limit && a[i] == b[i])
+    while (i < limit && char_equal(a[i], b[i]))
         ++i;
     return i;
 }
@@ -138,7 +138,7 @@ inline size_t common_prefix_length(const CharT* a, const CharT* b, size_t limit)
     }
 
     size_t i = 0;
-    while (i < limit && a[i] == b[i])
+    while (i < limit && char_equal(a[i], b[i]))
         ++i;
     return i;
 }
@@ -168,7 +168,7 @@ RAPIDFUZZ_NOINLINE size_t common_suffix_length_long(const CharT* a_end, const Ch
         if (diff != 0) return i + trailing_equal_chars<CharT>(diff);
     }
 
-    while (i < limit && a_end[-static_cast<ptrdiff_t>(i) - 1] == b_end[-static_cast<ptrdiff_t>(i) - 1])
+    while (i < limit && char_equal(a_end[-static_cast<ptrdiff_t>(i) - 1], b_end[-static_cast<ptrdiff_t>(i) - 1]))
         ++i;
     return i;
 }
@@ -190,7 +190,7 @@ inline size_t common_suffix_length(const CharT* a_end, const CharT* b_end, size_
     }
 
     size_t i = 0;
-    while (i < limit && a_end[-static_cast<ptrdiff_t>(i) - 1] == b_end[-static_cast<ptrdiff_t>(i) - 1])
+    while (i < limit && char_equal(a_end[-static_cast<ptrdiff_t>(i) - 1], b_end[-static_cast<ptrdiff_t>(i) - 1]))
         ++i;
     return i;
 }

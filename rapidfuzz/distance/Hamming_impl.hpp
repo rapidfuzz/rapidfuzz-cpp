@@ -34,7 +34,7 @@ class Hamming : public DistanceBase<Hamming, size_t, 0, std::numeric_limits<int6
         auto iter_s1 = s1.begin();
         auto iter_s2 = s2.begin();
         for (size_t i = 0; i < min_len; ++i)
-            dist -= bool(*(iter_s1++) == *(iter_s2++));
+            dist -= bool(char_equal(*(iter_s1++), *(iter_s2++)));
 
         return (dist <= score_cutoff) ? dist : score_cutoff + 1;
     }
@@ -49,7 +49,7 @@ Editops hamming_editops(const Range<InputIt1>& s1, const Range<InputIt2>& s2, bo
     size_t min_len = std::min(s1.size(), s2.size());
     size_t i = 0;
     for (; i < min_len; ++i)
-        if (s1[i] != s2[i]) ops.emplace_back(EditType::Replace, i, i);
+        if (!char_equal(s1[i], s2[i])) ops.emplace_back(EditType::Replace, i, i);
 
     for (; i < s1.size(); ++i)
         ops.emplace_back(EditType::Delete, i, s2.size());

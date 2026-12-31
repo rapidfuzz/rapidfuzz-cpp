@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstdint>
 #include <list>
 #include <rapidfuzz/distance.hpp>
 #include <rapidfuzz/fuzz.hpp>
@@ -154,4 +155,29 @@ TEST_CASE("char and char32_t: fuzz scorers are independent of score_cutoff")
         std::u32string s2 = U"\u00e8\u00e9 ";
         REQUIRE(near(fuzz::WRatio(s1, s2, 50), fuzz::WRatio(s1, s2)));
     }
+}
+
+TEST_CASE("int32_t and uint32_t: negative values are not equal to large unsigned values")
+{
+    std::vector<int32_t> s1 = {5, -1, 6, 7, -1};
+    std::vector<uint32_t> s2 = {8, 0xFFFFFFFFu, 6, 9, 0xFFFFFFFFu};
+
+    /* only the 6 matches */
+    REQUIRE(rapidfuzz::levenshtein_distance(s1, s2) == 4);
+    REQUIRE(rapidfuzz::levenshtein_distance(s1, s2, {1, 1, 1}, 4) == 4);
+    REQUIRE(rapidfuzz::indel_distance(s1, s2) == 8);
+    REQUIRE(rapidfuzz::lcs_seq_distance(s1, s2) == 4);
+    REQUIRE(rapidfuzz::osa_distance(s1, s2) == 4);
+    REQUIRE(rapidfuzz::damerau_levenshtein_distance(s1, s2) == 4);
+    REQUIRE(rapidfuzz::hamming_distance(s1, s2) == 4);
+    check_editops(rapidfuzz::levenshtein_editops(s1, s2), 4, s1.size(), s2.size());
+    check_editops(rapidfuzz::osa_editops(s1, s2), 4, s1.size(), s2.size());
+
+    /* the trailing pair used to be removed as common suffix, since -1 == 0xFFFFFFFF */
+    std::vector<int32_t> t1 = {-1};
+    std::vector<uint32_t> t2 = {0xFFFFFFFFu};
+    REQUIRE(rapidfuzz::levenshtein_distance(t1, t2) == 1);
+    /* same type and same sign still match */
+    REQUIRE(rapidfuzz::levenshtein_distance(t1, std::vector<int64_t>{-1}) == 0);
+    REQUIRE(rapidfuzz::levenshtein_distance(t2, std::vector<uint64_t>{0xFFFFFFFFu}) == 0);
 }

@@ -67,7 +67,7 @@ size_t smith_waterman_similarity(const Range<InputIt1>& s1, const Range<InputIt2
 
         for (const auto& ch1 : s1) {
             int64_t up = *cache_iter;
-            int64_t score = diag + ((ch1 == ch2) ? weights.match : weights.mismatch);
+            int64_t score = diag + ((char_equal(ch1, ch2)) ? weights.match : weights.mismatch);
             score = std::max(score, up + weights.gap);
             score = std::max<int64_t>(score, 0);
             /* only this depends on the previous cell. Having it last keeps the dependency chain short */
@@ -128,7 +128,7 @@ ScoreAlignment<size_t> smith_waterman_alignment(const Range<InputIt1>& s1, const
         for (const auto& ch1 : s1) {
             /* an alignment with a score of 0 is empty, so a new one starts here */
             Cell cell = (diag.score > 0) ? diag : Cell{0, s1_pos, s2_pos};
-            cell.score += (ch1 == ch2) ? weights.match : weights.mismatch;
+            cell.score += (char_equal(ch1, ch2)) ? weights.match : weights.mismatch;
 
             /* skip the character of s1 */
             if (cache_iter->score + weights.gap > cell.score) {

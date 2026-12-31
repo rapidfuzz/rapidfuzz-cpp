@@ -617,9 +617,9 @@ void damerau_levenshtein_trace_pass(DLTracePass& out, const Range<InputIt1>& s1,
 
         auto iter_s1 = s1.begin();
         for (int64_t j = 1; j <= len1; j++) {
-            int64_t temp = std::min({R1[j - 1] + (*iter_s1 != *iter_s2), R[j - 1] + 1, R1[j] + 1});
+            int64_t temp = std::min({R1[j - 1] + (!char_equal(*iter_s1, *iter_s2)), R[j - 1] + 1, R1[j] + 1});
 
-            if (*iter_s1 == *iter_s2) {
+            if (char_equal(*iter_s1, *iter_s2)) {
                 last_col_id = j;
                 FR[j] = R1[j - 2];
                 V[j] = i - 1;
@@ -674,7 +674,7 @@ void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2>
      * keeps the first matching character */
     if (len1 == 1) {
         size_t p = 0;
-        while (p < len2 && s2[p] != s1[0])
+        while (p < len2 && !char_equal(s2[p], s1[0]))
             ++p;
         bool found = p < len2;
         if (!found) {
@@ -689,7 +689,7 @@ void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2>
     }
     if (len2 == 1) {
         size_t p = 0;
-        while (p < len1 && s1[p] != s2[0])
+        while (p < len1 && !char_equal(s1[p], s2[0]))
             ++p;
         bool found = p < len1;
         if (!found) {
@@ -730,19 +730,19 @@ void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2>
     bool crossing = false;
 
     /* adjacent in s2: v2 = mid - 1, v1 = mid */
-    if (s2[mid - 1] != s2[mid]) {
+    if (!char_equal(s2[mid - 1], s2[mid])) {
         int64_t best_prefix = std::numeric_limits<int64_t>::max();
         int64_t best_u1 = 0;
         for (int64_t u2 = 1; u2 < m; ++u2) {
             int64_t u1 = u2 - 1;
-            if (s1[static_cast<size_t>(u1)] == s2[mid]) {
+            if (char_equal(s1[static_cast<size_t>(u1)], s2[mid])) {
                 int64_t cand = fwd.Hprev[static_cast<size_t>(u1)] - u1;
                 if (cand < best_prefix) {
                     best_prefix = cand;
                     best_u1 = u1;
                 }
             }
-            if (s1[static_cast<size_t>(u2)] == s2[mid - 1] &&
+            if (char_equal(s1[static_cast<size_t>(u2)], s2[mid - 1]) &&
                 best_prefix != std::numeric_limits<int64_t>::max())
             {
                 int64_t cost = best_prefix + u2 + bwd.Hprev[static_cast<size_t>(m - (u2 + 1))];
@@ -761,7 +761,7 @@ void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2>
     /* adjacent in s1 */
     for (int64_t u1 = 0; u1 + 1 < m; ++u1) {
         int64_t u2 = u1 + 1;
-        if (s1[static_cast<size_t>(u1)] == s1[static_cast<size_t>(u2)]) continue;
+        if (char_equal(s1[static_cast<size_t>(u1)], s1[static_cast<size_t>(u2)])) continue;
         int64_t v2 = fwd.V[static_cast<size_t>(u2 + 1)];
         int64_t vr = bwd.V[static_cast<size_t>(m - u1)];
         if (v2 < 0 || vr < 0) continue;

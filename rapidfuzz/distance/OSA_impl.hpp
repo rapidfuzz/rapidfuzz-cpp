@@ -974,12 +974,13 @@ void osa_recover_alignment(Editops& editops, const Range<InputIt1>& s1, const Ra
             editops[editop_pos + dist] = {EditType::Insert, col + src_pos, row + dest_pos};
         }
         /* Match */
-        else if (s1[col - 1] == s2[row - 1]) {
+        else if (char_equal(s1[col - 1], s2[row - 1])) {
             col--;
             row--;
         }
         /* Transposition */
-        else if (row > 1 && col > 1 && s1[col - 1] == s2[row - 2] && s1[col - 2] == s2[row - 1]) {
+        else if (row > 1 && col > 1 && char_equal(s1[col - 1], s2[row - 2]) &&
+                 char_equal(s1[col - 2], s2[row - 1])) {
             assert(dist > 0);
             dist--;
             col -= 2;
@@ -1159,8 +1160,8 @@ OSAHirschbergPos osa_find_hirschberg_pos(const Range<InputIt1>& s1, const Range<
 
         /* the alignment transposes s1[pos - 2] and s1[pos - 1] with s2[left_size - 1] and s2[left_size] */
         for (size_t pos = 2; pos <= len1; ++pos) {
-            if (s1[pos - 2] != s2[left_size] || s1[pos - 1] != s2[left_size - 1] ||
-                s1[pos - 2] == s1[pos - 1])
+            if (!char_equal(s1[pos - 2], s2[left_size]) || !char_equal(s1[pos - 1], s2[left_size - 1]) ||
+                char_equal(s1[pos - 2], s1[pos - 1]))
                 continue;
 
             size_t left_score, right_score;

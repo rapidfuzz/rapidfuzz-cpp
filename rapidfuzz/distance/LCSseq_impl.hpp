@@ -111,7 +111,7 @@ size_t lcs_seq_mbleven2018(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
         if (!ops) break;
 
         while (iter_s1 != s1.end() && iter_s2 != s2.end()) {
-            if (*iter_s1 != *iter_s2) {
+            if (!char_equal(*iter_s1, *iter_s2)) {
                 if (!ops) break;
                 if (ops & 1)
                     iter_s1++;
@@ -667,7 +667,7 @@ void recover_alignment(Editops& editops, const Range<InputIt1>& s1, const Range<
             /* Match */
             else {
                 col--;
-                assert(s1[col] == s2[row]);
+                assert(char_equal(s1[col], s2[row]));
             }
         }
     }

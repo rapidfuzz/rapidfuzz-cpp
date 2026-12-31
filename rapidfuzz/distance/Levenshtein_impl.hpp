@@ -204,7 +204,7 @@ size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const R
         for (; i <= hi; ++i, ++it1) {
             size_t up = cache[i];
             size_t cur = diag;
-            if (*it1 != ch2) cur = std::min({left + del, up + ins, diag + rep});
+            if (!char_equal(*it1, ch2)) cur = std::min({left + del, up + ins, diag + rep});
             diag = up;
             cache[i] = cur;
             left = cur;
@@ -265,8 +265,8 @@ size_t levenshtein_mbleven2018(const Range<InputIt1>& s1, const Range<InputIt2>&
     size_t len2 = s2.size();
     assert(len1 > 0);
     assert(len2 > 0);
-    assert(*s1.begin() != *s2.begin());
-    assert(*std::prev(s1.end()) != *std::prev(s2.end()));
+    assert(!char_equal(*s1.begin(), *s2.begin()));
+    assert(!char_equal(*std::prev(s1.end()), *std::prev(s2.end())));
 
     if (len1 < len2) return levenshtein_mbleven2018(s2, s1, max);
 
@@ -286,7 +286,7 @@ size_t levenshtein_mbleven2018(const Range<InputIt1>& s1, const Range<InputIt2>&
         if (!ops) break;
 
         while (iter_s1 != s1.end() && iter_s2 != s2.end()) {
-            if (*iter_s1 != *iter_s2) {
+            if (!char_equal(*iter_s1, *iter_s2)) {
                 cur_dist++;
                 if (!ops) break;
                 if (ops & 1) iter_s1++;
@@ -1813,7 +1813,7 @@ void recover_alignment(Editops& editops, const Range<InputIt1>& s1, const Range<
                 col--;
 
                 /* Replace (Matches are not recorded) */
-                if (s1[col] != s2[row]) {
+                if (!char_equal(s1[col], s2[row])) {
                     assert(dist > 0);
                     dist--;
                     editops[editop_pos + dist].type = EditType::Replace;
@@ -2151,7 +2151,7 @@ Editops generalized_levenshtein_editops(Range<InputIt1> s1, Range<InputIt2> s2,
     for (size_t i = 1; i <= len1; ++i) {
         D[i * cols] = i * del;
         for (size_t j = 1; j <= len2; ++j) {
-            size_t diag = D[(i - 1) * cols + j - 1] + ((s1[i - 1] == s2[j - 1]) ? 0 : rep);
+            size_t diag = D[(i - 1) * cols + j - 1] + (char_equal(s1[i - 1], s2[j - 1]) ? 0 : rep);
             size_t cur = std::min(D[(i - 1) * cols + j] + del, D[i * cols + j - 1] + ins);
             D[i * cols + j] = std::min(cur, diag);
         }
@@ -2162,7 +2162,7 @@ Editops generalized_levenshtein_editops(Range<InputIt1> s1, Range<InputIt2> s2,
     size_t j = len2;
     while (i && j) {
         size_t cur = D[i * cols + j];
-        if (s1[i - 1] == s2[j - 1] && cur == D[(i - 1) * cols + j - 1]) {
+        if (char_equal(s1[i - 1], s2[j - 1]) && cur == D[(i - 1) * cols + j - 1]) {
             --i;
             --j;
         }
