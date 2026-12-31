@@ -474,9 +474,9 @@ void levenshtein_hyrroe2003_simd(MutableRange<size_t> scores, const detail::Bloc
  * Requires max <= 31 and len1 > max for all active lanes.
  */
 template <typename InputIt2>
-void levenshtein_simd_small_band(size_t* dists, const BlockPatternMatchVector& PM, size_t word_offset,
-                                 size_t words, const size_t* lens1, const bool* active,
-                                 const Range<InputIt2>& s2, size_t max)
+void levenshtein_simd_small_band(size_t* dists, const BlockPatternMatchVector& PM, size_t words,
+                                 const size_t* lens1, const bool* active, const Range<InputIt2>& s2,
+                                 size_t max)
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
@@ -530,7 +530,7 @@ void levenshtein_simd_small_band(size_t* dists, const BlockPatternMatchVector& P
         /* Step 1: Computing D0 */
         native_simd<uint64_t> X(zero);
         if (start_pos < 0) {
-            const uint64_t* PM_block = PM.get_row(word_offset, ch);
+            const uint64_t* PM_block = PM.get_row(0, ch);
             X = native_simd<uint64_t>(PM_block) << static_cast<int>(-start_pos);
         }
         else {
@@ -539,16 +539,15 @@ void levenshtein_simd_small_band(size_t* dists, const BlockPatternMatchVector& P
 
             if (word < words) {
                 const uint64_t* PM_row = nullptr;
-                RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) PM_row = PM.get_row(word_offset, ch);
+                RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) PM_row = PM.get_row(0, ch);
 
                 const uint64_t* PM_block =
-                    extended_ascii_only ? PM_row + word * lanes : PM.get_row(word_offset + word * lanes, ch);
+                    extended_ascii_only ? PM_row + word * lanes : PM.get_row(word * lanes, ch);
                 X = native_simd<uint64_t>(PM_block) >> word_pos;
 
                 if (word + 1 < words && word_pos != 0) {
-                    const uint64_t* PM_block2 = extended_ascii_only
-                                                    ? PM_row + (word + 1) * lanes
-                                                    : PM.get_row(word_offset + (word + 1) * lanes, ch);
+                    const uint64_t* PM_block2 = extended_ascii_only ? PM_row + (word + 1) * lanes
+                                                                    : PM.get_row((word + 1) * lanes, ch);
                     X |= native_simd<uint64_t>(PM_block2) << (64 - word_pos);
                 }
             }
@@ -847,8 +846,8 @@ void levenshtein_simd_narrow_short(size_t* dists, const SmallBandBatch<T>& sb, c
  *                it exceeds max
  */
 template <typename InputIt2>
-void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t word_offset,
-                                size_t words, const size_t* lens1, const Range<InputIt2>& s2, size_t max)
+void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t words,
+                                const size_t* lens1, const Range<InputIt2>& s2, size_t max)
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
@@ -903,7 +902,7 @@ void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM
             if (active[j] && lens1[j] <= max) small_band = false;
 
         if (small_band) {
-            levenshtein_simd_small_band(dists, PM, word_offset, words, lens1, active, s2, max);
+            levenshtein_simd_small_band(dists, PM, words, lens1, active, s2, max);
             return;
         }
     }
@@ -944,12 +943,11 @@ void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM
         native_simd<uint64_t> HP_carry = one;
         native_simd<uint64_t> HN_carry(static_cast<uint64_t>(0));
         const uint64_t* PM_row = nullptr;
-        RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) PM_row = PM.get_row(word_offset, *iter_s2);
+        RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) PM_row = PM.get_row(0, *iter_s2);
 
         for (size_t block = first_block; block <= last_block; ++block) {
-            const uint64_t* PM_block = extended_ascii_only
-                                           ? PM_row + block * lanes
-                                           : PM.get_row(word_offset + block * lanes, *iter_s2);
+            const uint64_t* PM_block =
+                extended_ascii_only ? PM_row + block * lanes : PM.get_row(block * lanes, *iter_s2);
 
             native_simd<uint64_t> VP_b(&VP[block * lanes]);
             native_simd<uint64_t> VN_b(&VN[block * lanes]);

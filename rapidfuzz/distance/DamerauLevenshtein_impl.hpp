@@ -175,9 +175,8 @@ void damerau_levenshtein_bitparallel_simd(MutableRange<size_t> scores, const Blo
  *                it exceeds max
  */
 template <typename InputIt2>
-void damerau_levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t word_offset,
-                                        size_t words, const size_t* lens1, const Range<InputIt2>& s2,
-                                        size_t max)
+void damerau_levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t words,
+                                        const size_t* lens1, const Range<InputIt2>& s2, size_t max)
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
@@ -273,10 +272,9 @@ void damerau_levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVe
         native_simd<uint64_t> shift_carry_txi(zero);
 
         const uint64_t* PM_row = nullptr;
-        RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) PM_row = PM.get_row(word_offset, *iter_s2);
+        RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) PM_row = PM.get_row(0, *iter_s2);
         auto get_PM_block = [&](size_t block) {
-            return extended_ascii_only ? PM_row + block * lanes
-                                       : PM.get_row(word_offset + block * lanes, *iter_s2);
+            return extended_ascii_only ? PM_row + block * lanes : PM.get_row(block * lanes, *iter_s2);
         };
 
         native_simd<uint64_t> PM_j(get_PM_block(first_block));

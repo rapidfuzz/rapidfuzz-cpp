@@ -159,7 +159,7 @@ static void BM_OSA_Long_Multi(benchmark::State& state)
 {
     LongStrings<Charset> data(static_cast<size_t>(state.range(0)));
     size_t cutoff = get_cutoff(state);
-    rapidfuzz::experimental::MultiOSALong scorer(data.seq1.size(), data.max_len);
+    rapidfuzz::experimental::MultiOSALong scorer(data.seq1.size());
     for (const auto& s : data.seq1)
         scorer.insert(s);
     std::vector<size_t> results(scorer.result_count());

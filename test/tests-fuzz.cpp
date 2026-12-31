@@ -764,9 +764,9 @@ TEST_CASE("Multi scorers know their result_count at compile time")
     require_static_result_count_short<16>();
     require_static_result_count_short<32>();
     require_static_result_count_short<64>();
-    require_static_result_count<multi::MultiLevenshteinLong>(size_t(100));
-    require_static_result_count<multi::MultiOSALong>(size_t(100));
-    require_static_result_count<multi::MultiDamerauLevenshteinLong>(size_t(100));
+    require_static_result_count<multi::MultiLevenshteinLong>();
+    require_static_result_count<multi::MultiOSALong>();
+    require_static_result_count<multi::MultiDamerauLevenshteinLong>();
     require_static_result_count<multi::MultiLevenshteinSmallBand<3>>(size_t(100));
     require_static_result_count<multi::MultiLevenshteinSmallBand<7>>(size_t(100));
     require_static_result_count<multi::MultiLevenshteinSmallBand<15>>(size_t(100));

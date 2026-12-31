@@ -1,6 +1,6 @@
 ## Changelog
 
-## [4.2.1]
+## [4.3.0]
 
 ### Fixed
 - Fix character truncation in Levenshtein small band kernel
@@ -11,6 +11,10 @@
 - Fix copy construction of CachedTokenSetRatio, CachedPartialTokenSetRatio,
   CachedTokenRatio, CachedPartialTokenRatio, CachedWRatio
 - fix handling for C++20 views tagged as input iterators
+
+### Changed
+- `experimental::MultiLevenshteinLong`, `experimental::MultiOSALong` and `experimental::MultiDamerauLevenshteinLong`
+  no longer need to know the length of the longest on construction
 
 ## [4.2.0] - 2026-12-27
 

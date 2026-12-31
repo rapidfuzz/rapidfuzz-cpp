@@ -827,17 +827,15 @@ static void check_multi_levenshtein_long(std::mt19937_64& gen)
         size_t cost = (iter % 5 == 0) ? 3 : 1;
 
         std::vector<std::vector<CharT>> strings;
-        size_t max_len = 0;
         auto base = random_string<CharT>(base_len, alphabet, gen);
         for (size_t i = 0; i < count; ++i) {
             auto s = similar ? mutate_string(base, gen() % 40, alphabet, gen)
                              : random_string<CharT>(gen() % 700, alphabet, gen);
-            max_len = std::max(max_len, s.size());
             strings.push_back(std::move(s));
         }
 
         rapidfuzz::LevenshteinWeightTable weights = {cost, cost, cost};
-        rapidfuzz::experimental::MultiLevenshteinLong scorer(count, max_len, weights);
+        rapidfuzz::experimental::MultiLevenshteinLong scorer(count, weights);
         for (const auto& s : strings)
             scorer.insert(s);
 

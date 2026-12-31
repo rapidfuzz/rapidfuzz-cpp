@@ -205,6 +205,18 @@ struct BlockPatternMatchVector {
         return m_block_count;
     }
 
+    void grow(size_t block_count)
+    {
+        if (block_count <= m_block_count) return;
+
+        BitMatrix<uint64_t> extended(256, block_count, 0);
+        for (size_t ch = 0; ch < 256 && m_block_count; ++ch)
+            std::copy_n(&m_extendedAscii[ch][0], m_block_count, &extended[ch][0]);
+        m_extendedAscii.swap(extended);
+        if (!m_groups.empty()) m_groups.resize(ceil_div(block_count, group_size));
+        m_block_count = block_count;
+    }
+
     template <typename CharT>
     void insert(size_t block, CharT ch, int pos) noexcept
     {

@@ -108,13 +108,11 @@ struct MultiLongPatternStorage {
 
     /**
      * @param count number of strings, that are going to be inserted
-     * @param longest_len length of the longest string, that is going to be inserted
      */
-    MultiLongPatternStorage(size_t count, size_t longest_len)
+    MultiLongPatternStorage(size_t count)
         : input_count(count),
           pos(0),
-          block_stride(std::max<size_t>(1, ceil_div(longest_len, 64))),
-          PM(checked_mul(ceil_div(count, get_lanes()), block_stride, get_lanes(), 64)),
+          PM(ceil_div(count, get_lanes()), BlockPatternMatchVector(0)),
           group_blocks(ceil_div(count, get_lanes()), 0)
     {
         str_lens.resize(result_count());
@@ -136,24 +134,27 @@ struct MultiLongPatternStorage {
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
-        if (len > block_stride * 64) throw std::invalid_argument("string longer than max_len");
 
         size_t group = pos / get_lanes();
         size_t lane = pos % get_lanes();
         str_lens[pos] = len;
-        group_blocks[group] = std::max(group_blocks[group], ceil_div(len, 64));
+        size_t blocks = ceil_div(len, 64);
+        if (blocks > group_blocks[group]) {
+            group_blocks[group] = blocks;
+            PM[group].grow(checked_mul(blocks, get_lanes()));
+        }
 
         size_t i = 0;
         for (; first1 != last1; ++first1, ++i) {
-            size_t word = (group * block_stride + i / 64) * get_lanes() + lane;
-            PM.insert(word, *first1, static_cast<int>(i % 64));
+            size_t word = (i / 64) * get_lanes() + lane;
+            PM[group].insert(word, *first1, static_cast<int>(i % 64));
         }
         pos++;
     }
 
     /**
-     * @brief calls kernel(group_scores, PM, word_offset, words, lens1) for every group of strings. The
-     * 64 bit word of block b and lane j of a group is word `word_offset + b * lanes + j` of PM.
+     * @brief calls kernel(group_scores, PM, words, lens1) for every group of strings. PM only holds the
+     * strings of the group. The 64 bit word of block b and lane j is word `b * lanes + j` of PM.
      */
     template <typename Kernel>
     void for_each_group(size_t* scores, size_t score_count, Kernel kernel) const
@@ -163,15 +164,12 @@ struct MultiLongPatternStorage {
 
         constexpr size_t lanes = get_lanes();
         for (size_t group = 0; group < group_blocks.size(); ++group)
-            kernel(scores + group * lanes, PM, group * block_stride * lanes, group_blocks[group],
-                   &str_lens[group * lanes]);
+            kernel(scores + group * lanes, PM[group], group_blocks[group], &str_lens[group * lanes]);
     }
 
     size_t input_count;
     size_t pos;
-    /* blocks per group in PM */
-    size_t block_stride;
-    BlockPatternMatchVector PM;
+    std::vector<BlockPatternMatchVector> PM;
     /* blocks used by the longest string of each group */
     std::vector<size_t> group_blocks;
     std::vector<size_t> str_lens;

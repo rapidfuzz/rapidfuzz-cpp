@@ -40,7 +40,7 @@ With a ``score_cutoff`` the time complexity improves to ``O([score_cutoff/64]M)`
 - ``experimental::MultiOSAShort<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple strings in parallel
   using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).
 
-- ``experimental::MultiOSALong(count, longest_len)`` (requires ``RAPIDFUZZ_SIMD``) does the same for
+- ``experimental::MultiOSALong(count)`` (requires ``RAPIDFUZZ_SIMD``) does the same for
   strings of arbitrary length using the blockwise algorithm. The strings are processed in groups of
   ``native_simd<uint64_t>::size`` strings (4 with AVX2, 2 with SSE2 / NEON), so it is fastest when the strings
   are of similar length.

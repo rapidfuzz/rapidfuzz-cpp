@@ -463,17 +463,15 @@ static void check_multi_osa_long(std::mt19937_64& gen)
         bool similar = iter % 3 != 0;
 
         std::vector<std::vector<CharT>> strings;
-        size_t max_len = 0;
         auto base = random_string<CharT>(base_len, alphabet, gen);
         for (size_t i = 0; i < count; ++i) {
             auto str =
                 similar ? swap_neighbours(mutate_string(base, gen() % 8, alphabet, gen), gen() % 40, gen)
                         : random_string<CharT>(lens[gen() % (sizeof(lens) / sizeof(lens[0]))], alphabet, gen);
-            max_len = std::max(max_len, str.size());
             strings.push_back(std::move(str));
         }
 
-        rapidfuzz::experimental::MultiOSALong scorer(count, max_len);
+        rapidfuzz::experimental::MultiOSALong scorer(count);
         for (const auto& str : strings)
             scorer.insert(str);
 

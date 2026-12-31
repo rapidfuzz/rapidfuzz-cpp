@@ -269,7 +269,7 @@ private:
     friend detail::MultiNormalizedMetricBase<MultiOSALong, size_t>;
 
 public:
-    MultiOSALong(size_t count, size_t longest_len) : storage(count, longest_len)
+    MultiOSALong(size_t count) : storage(count)
     {}
 
     /**
@@ -306,8 +306,8 @@ private:
     {
         storage.for_each_group(scores, score_count,
                                [&](size_t* group_scores, const detail::BlockPatternMatchVector& PM,
-                                   size_t word_offset, size_t words, const size_t* lens1) {
-                                   detail::osa_simd_blockwise(group_scores, PM, word_offset, words, lens1, s2,
+                                   size_t words, const size_t* lens1) {
+                                   detail::osa_simd_blockwise(group_scores, PM, words, lens1, s2,
                                                               score_cutoff);
                                });
     }

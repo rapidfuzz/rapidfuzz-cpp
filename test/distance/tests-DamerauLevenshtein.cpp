@@ -671,13 +671,11 @@ void check_multi_damerau_levenshtein_long(std::mt19937& engine, size_t alphabet_
     bool similar = engine() % 3 != 0;
     Str base = gen(lens[engine() % nlens] + engine() % 3);
     std::vector<Str> inputs;
-    size_t max_len = 0;
     for (size_t i = 0; i < count; ++i) {
         inputs.push_back(similar ? edit(base, engine() % 12) : gen(lens[engine() % nlens]));
-        max_len = std::max(max_len, inputs.back().size());
     }
 
-    rapidfuzz::experimental::MultiDamerauLevenshteinLong scorer(count, max_len);
+    rapidfuzz::experimental::MultiDamerauLevenshteinLong scorer(count);
     for (const auto& s1 : inputs)
         scorer.insert(s1);
 
@@ -719,7 +717,7 @@ TEST_CASE("MultiDamerauLevenshteinLong")
                         std::swap(s2[pos], s2[pos + 1]);
                         s2.insert(pos + 1, std::string(gap, 'x'));
                     }
-                    rapidfuzz::experimental::MultiDamerauLevenshteinLong scorer(2, len);
+                    rapidfuzz::experimental::MultiDamerauLevenshteinLong scorer(2);
                     scorer.insert(s1);
                     scorer.insert(s2);
                     size_t reference = rapidfuzz_reference::damerau_levenshtein_distance(s1, s2);

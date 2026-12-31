@@ -58,18 +58,16 @@ static void validate_simd_long(const std::vector<uint8_t>& s1, const std::vector
     static const size_t chunk_lens[] = {64, 65, 1, 130, 63, 200, 127, 128, 0, 192};
 
     std::vector<std::vector<uint8_t>> strings;
-    size_t longest = 0;
     size_t pos = 0;
     for (size_t i = 0; pos < s1.size(); ++i) {
         size_t len = std::min(chunk_lens[i % (sizeof(chunk_lens) / sizeof(chunk_lens[0]))], s1.size() - pos);
         strings.emplace_back(s1.begin() + static_cast<ptrdiff_t>(pos),
                              s1.begin() + static_cast<ptrdiff_t>(pos + len));
-        longest = std::max(longest, len);
         pos += len;
     }
     if (strings.empty()) return;
 
-    rapidfuzz::experimental::MultiLevenshteinLong scorer(strings.size(), longest);
+    rapidfuzz::experimental::MultiLevenshteinLong scorer(strings.size());
     for (const auto& s : strings)
         scorer.insert(s);
 

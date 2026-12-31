@@ -347,8 +347,8 @@ private:
     friend detail::MultiNormalizedMetricBase<MultiLevenshteinLong, size_t>;
 
 public:
-    MultiLevenshteinLong(size_t count, size_t longest_len, LevenshteinWeightTable aWeights = {1, 1, 1})
-        : scorer(count, longest_len), weights(aWeights)
+    MultiLevenshteinLong(size_t count, LevenshteinWeightTable aWeights = {1, 1, 1})
+        : scorer(count), weights(aWeights)
     {
         bool uniform =
             weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
@@ -398,9 +398,9 @@ private:
         size_t new_score_cutoff = detail::ceil_div(score_cutoff, weights.insert_cost);
         scorer.for_each_group(scores, score_count,
                               [&](size_t* group_scores, const detail::BlockPatternMatchVector& PM,
-                                  size_t word_offset, size_t words, const size_t* lens1) {
-                                  detail::levenshtein_simd_blockwise(group_scores, PM, word_offset, words,
-                                                                     lens1, s2, new_score_cutoff);
+                                  size_t words, const size_t* lens1) {
+                                  detail::levenshtein_simd_blockwise(group_scores, PM, words, lens1, s2,
+                                                                     new_score_cutoff);
                               });
 
         if (weights.insert_cost != 1) {
