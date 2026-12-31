@@ -151,7 +151,8 @@ Editops lcs_seq_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * @param score_hint Expected result. Only used to select a faster implementation. The distance stays the
+ *   same, but it can change which of several optimal alignments is returned.
  * Default deactivates this behaviour.
  * @return edit operations required to turn s1 into s2
  */

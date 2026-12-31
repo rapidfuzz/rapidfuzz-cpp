@@ -9414,7 +9414,8 @@ Editops lcs_seq_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputI
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * @param score_hint Expected result. Only used to select a faster implementation. The distance stays the
+ *   same, but it can change which of several optimal alignments is returned.
  * Default deactivates this behaviour.
  * @return edit operations required to turn s1 into s2
  */
@@ -9784,7 +9785,8 @@ Editops indel_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * @param score_hint Expected result. Only used to select a faster implementation. The distance stays the
+ *   same, but it can change which of several optimal alignments is returned.
  * Default deactivates this behaviour.
  * @return edit operations required to turn s1 into s2
  */
@@ -14197,7 +14199,8 @@ Editops levenshtein_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, In
  * 1}. The number of operations is only the distance for the default weights, otherwise the distance is
  * the sum of the weights of the operations. Weights that are neither uniform nor make replacements
  * pointless (replace_cost >= insert_cost + delete_cost) use a quadratic time and memory implementation.
- * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * @param score_hint Expected result. Only used to select a faster implementation. The distance stays the
+ *   same, but it can change which of several optimal alignments is returned.
  * Default deactivates this behaviour.
  * @return edit operations required to turn s1 into s2
  */
@@ -16106,7 +16109,8 @@ Editops osa_editops(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 l
  * @tparam Sentence2 sequence type with begin() and end()
  * @param s1 first sequence
  * @param s2 second sequence
- * @param score_hint Expected result. Only used to select a faster implementation, never changes the result.
+ * @param score_hint Expected result. Only used to select a faster implementation. The distance stays the
+ *   same, but it can change which of several optimal alignments is returned.
  * Default deactivates this behaviour.
  * @return edit operations required to turn s1 into s2
  */
