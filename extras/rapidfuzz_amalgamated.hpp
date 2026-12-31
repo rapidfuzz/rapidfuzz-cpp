@@ -6369,7 +6369,7 @@ struct RowId {
  * It extends the algorithm of Hyyroe (2003), which calculates the OSA distance, with a transposition
  * that can be preceded by deletions or followed by insertions. Based on
  * "An O(N) bit-parallel algorithm for the unrestricted Damerau-Levenshtein distance"
- * from Heikki Vesalainen (2026, https://doi.org/10.5281/zenodo.19255200).
+ * from Heikki Vesalainen (2026, https://doi.org/10.5281/zenodo.19255199).
  * Besides VP / VN it keeps two additional bit vectors:
  *  - TXI: rows, where a transposition can be completed by a later match (transposition before inserts)
  *  - TX:  rows, where a transposition ends in the current column
