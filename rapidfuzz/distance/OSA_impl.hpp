@@ -492,7 +492,7 @@ void osa_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t
     for (ptrdiff_t col = 1; col <= n; ++col, ++iter_s2) {
         /* band in bit indices (row - 1) */
         ptrdiff_t first_bit = col - band_hi - 1;
-        ptrdiff_t last_bit = col - band_lo - 1;
+        ptrdiff_t last_bit = col - band_lo;
         size_t new_first = first_bit > 0 ? static_cast<size_t>(first_bit / word_size) : 0;
         size_t last_block = std::min(words - 1, static_cast<size_t>(last_bit / word_size));
 

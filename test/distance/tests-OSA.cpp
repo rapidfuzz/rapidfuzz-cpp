@@ -506,4 +506,32 @@ TEST_CASE("MultiOSALong")
         check_multi_osa_long<uint32_t>(gen);
     }
 }
+
+TEST_CASE("MultiOSALong[transposition on the edge of the band]")
+{
+    /* a score_cutoff equal to the distance places the transposition on the outermost diagonal of the band */
+    auto check = [](const std::string& s1, const std::string& s2) {
+        size_t dist = rapidfuzz_reference::osa_distance(s1, s2);
+        rapidfuzz::experimental::MultiOSALong scorer(1);
+        scorer.insert(s1);
+        std::vector<size_t> results(scorer.result_count());
+
+        for (size_t cutoff : {dist - 1, dist, dist + 1}) {
+            scorer.distance(&results[0], results.size(), s2, cutoff);
+            REQUIRE(results[0] == std::min(dist, cutoff + 1));
+        }
+    };
+
+    /* slides the transposition across the 64 character block boundaries */
+    for (size_t len = 40; len < 135; ++len) {
+        std::string a(len, 'a');
+        std::string b(16, 'b');
+        check(a + "xyz", a + "yxz" + b + b);
+        check(a + "xyz" + b + b, a + "yxz");
+        check(b + a + "xyz", a + "yxz" + b);
+        check(a + "xyz" + b, b + a + "yxz");
+        check(b + b + a + "xyz", a + "yxz");
+        check(a + "xyz", b + b + a + "yxz");
+    }
+}
 #endif
