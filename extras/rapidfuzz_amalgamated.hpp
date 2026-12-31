@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 14:26:42.264519
+//  Generated: 2026-12-31 14:58:52.791780
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -9,6 +9,7 @@
 #ifndef RAPIDFUZZ_AMALGAMATED_HPP_INCLUDED
 #define RAPIDFUZZ_AMALGAMATED_HPP_INCLUDED
 
+#include <algorithm>
 #include <array>
 #include <stdint.h>
 #include <stdio.h>
@@ -1433,10 +1434,11 @@ using RangeVec = std::vector<Range<InputIt>>;
 namespace rapidfuzz {
 namespace detail {
 
-/* hashmap holding at most SlotCount / 2 keys. A slot is unused as long as its value is 0 */
+/* Hashmap for at most SlotCount / 2 keys, a slot is unused while its value is 0. Probing is limited to
+ * max_probes slots, so keys chosen to collide can not make lookups slow. Other keys are kept in m_overflow.
+ */
 template <typename ValueT, size_t SlotCount>
 struct BitvectorHashmap {
-    /* the probe sequence wraps around modulo 2^64, which only keeps the slot unchanged for powers of two */
     static_assert((SlotCount & (SlotCount - 1)) == 0, "SlotCount has to be a power of two");
 
     BitvectorHashmap() : m_map()
@@ -1445,48 +1447,72 @@ struct BitvectorHashmap {
     template <typename CharT>
     ValueT get(CharT key) const noexcept
     {
-        return m_map[lookup(static_cast<uint64_t>(key))].value;
+        return *get_ptr(key);
     }
 
     template <typename CharT>
     const ValueT* get_ptr(CharT key) const noexcept
     {
-        return &m_map[lookup(static_cast<uint64_t>(key))].value;
+        size_t i = lookup(static_cast<uint64_t>(key));
+        return (i != SlotCount) ? &m_map[i].value : overflow_get_ptr(static_cast<uint64_t>(key));
     }
 
     template <typename CharT>
-    ValueT& operator[](CharT key) noexcept
+    ValueT& operator[](CharT key)
     {
         size_t i = lookup(static_cast<uint64_t>(key));
+        if (i == SlotCount) return overflow_insert(static_cast<uint64_t>(key));
+
         m_map[i].key = static_cast<uint64_t>(key);
         return m_map[i].value;
     }
 
 private:
-    /**
-     * lookup key inside the hashmap using a similar collision resolution
-     * strategy to CPython and Ruby
-     */
+    /* returns the slot of the key (or the free slot for it), SlotCount when the key belongs in m_overflow */
     size_t lookup(uint64_t key) const noexcept
     {
         size_t i = key % SlotCount;
-
-        if (!m_map[i].value || m_map[i].key == key) return i;
-
         uint64_t perturb = key;
-        while (true) {
-            i = (static_cast<uint64_t>(i) * 5 + perturb + 1) % SlotCount;
+        for (int n = 0; n < max_probes; ++n) {
             if (!m_map[i].value || m_map[i].key == key) return i;
 
+            i = (static_cast<uint64_t>(i) * 5 + perturb + 1) % SlotCount;
             perturb >>= 5;
         }
+        return SlotCount;
     }
+
+    static constexpr int max_probes = 5;
 
     struct MapElem {
         uint64_t key = 0;
         ValueT value = 0;
     };
+
+    static bool key_less(const MapElem& elem, uint64_t key) noexcept
+    {
+        return elem.key < key;
+    }
+
+    const ValueT* overflow_get_ptr(uint64_t key) const noexcept
+    {
+        static const ValueT empty = 0;
+        auto iter = std::lower_bound(m_overflow.begin(), m_overflow.end(), key, key_less);
+        return (iter != m_overflow.end() && iter->key == key) ? &iter->value : &empty;
+    }
+
+    RAPIDFUZZ_NOINLINE ValueT& overflow_insert(uint64_t key)
+    {
+        auto iter = std::lower_bound(m_overflow.begin(), m_overflow.end(), key, key_less);
+        if (iter == m_overflow.end() || iter->key != key) {
+            iter = m_overflow.insert(iter, MapElem());
+            iter->key = key;
+        }
+        return iter->value;
+    }
+
     std::array<MapElem, SlotCount> m_map;
+    std::vector<MapElem> m_overflow;
 };
 
 struct PatternMatchVector {
@@ -1505,7 +1531,7 @@ struct PatternMatchVector {
     }
 
     template <typename InputIt>
-    void insert(const Range<InputIt>& s) noexcept
+    void insert(const Range<InputIt>& s)
     {
         uint64_t mask = 1;
         for (const auto& ch : s) {
@@ -1515,7 +1541,7 @@ struct PatternMatchVector {
     }
 
     template <typename CharT>
-    void insert(CharT key, int64_t pos) noexcept
+    void insert(CharT key, int64_t pos)
     {
         insert_mask(key, UINT64_C(1) << pos);
     }
@@ -1578,7 +1604,7 @@ struct PatternMatchVector {
     }
 
     template <typename CharT>
-    void insert_mask(CharT key, uint64_t mask) noexcept
+    void insert_mask(CharT key, uint64_t mask)
     {
         if (key >= 0 && key <= 255)
             m_extendedAscii[static_cast<uint8_t>(key)] |= mask;

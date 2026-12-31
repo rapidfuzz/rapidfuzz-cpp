@@ -11,6 +11,7 @@
 - Fix copy construction of CachedTokenSetRatio, CachedPartialTokenSetRatio,
   CachedTokenRatio, CachedPartialTokenRatio, CachedWRatio
 - fix handling for C++20 views tagged as input iterators
+- Fix hash flooding in the pattern match vectors, which allowed characters above 255 to make the bit-parallel scorers up to ~100x slower
 - Fix integer overflow on 32-bit platforms without SIMD, which made `partial_ratio` fall back to the slow window search for needles with 65536 or more characters
 
 ### Changed
