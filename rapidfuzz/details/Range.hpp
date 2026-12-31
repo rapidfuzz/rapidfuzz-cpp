@@ -230,7 +230,7 @@ public:
               typename = rapidfuzz::rf_enable_if_t<
                   std::is_base_of<std::random_access_iterator_tag,
                                   typename std::iterator_traits<IterCopy>::iterator_category>::value>>
-    auto operator[](size_t n) const -> decltype(*_first)
+    auto operator[](size_t n) const -> decltype(std::declval<const IterCopy&>()[std::declval<ptrdiff_t>()])
     {
         return _first[static_cast<ptrdiff_t>(n)];
     }
@@ -258,11 +258,26 @@ public:
         return res;
     }
 
-    value_type front() const
+    auto front() const -> decltype(*_first)
     {
         return *_first;
     }
 
+    template <typename IterCopy = Iter,
+              rapidfuzz::rf_enable_if_t<
+                  std::is_base_of<std::random_access_iterator_tag,
+                                  typename std::iterator_traits<IterCopy>::iterator_category>::value,
+                  int> = 0>
+    auto back() const -> decltype(std::declval<const IterCopy&>()[std::declval<ptrdiff_t>()])
+    {
+        return _first[static_cast<ptrdiff_t>(_size) - 1];
+    }
+
+    template <typename IterCopy = Iter,
+              rapidfuzz::rf_enable_if_t<
+                  !std::is_base_of<std::random_access_iterator_tag,
+                                   typename std::iterator_traits<IterCopy>::iterator_category>::value,
+                  int> = 0>
     value_type back() const
     {
         Iter it = _last;
@@ -442,10 +457,10 @@ struct range_iterator<const char*, void> {
 };
 
 template <typename Iter>
-struct range_iterator<Iter, rapidfuzz::rf_enable_if_t<!std::is_pointer<Iter>::value &&
-                                                       std::is_same<remove_cvref_t<typename std::iterator_traits<
-                                                                        Iter>::value_type>,
-                                                                    char>::value>> {
+struct range_iterator<
+    Iter, rapidfuzz::rf_enable_if_t<
+              !std::is_pointer<Iter>::value &&
+              std::is_same<remove_cvref_t<typename std::iterator_traits<Iter>::value_type>, char>::value>> {
     using type = UnsignedCharIterator<Iter>;
     static type apply(Iter it)
     {
@@ -529,8 +544,9 @@ inline bool operator==(const Range<InputIt1>& a, const Range<InputIt2>& b)
 {
     if (a.size() != b.size()) return false;
 
-    return range_equal(a, b, needs_key_compare<typename Range<InputIt1>::value_type,
-                                               typename Range<InputIt2>::value_type>());
+    return range_equal(
+        a, b,
+        needs_key_compare<typename Range<InputIt1>::value_type, typename Range<InputIt2>::value_type>());
 }
 
 template <typename InputIt1, typename InputIt2>

@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <iterator>
 #include <list>
 #if __has_include(<ranges>)
 #    include <ranges>
@@ -371,7 +372,8 @@ TEST_CASE("make_range converts contiguous containers to (const) pointers")
     std::list<char> lst = {'a', 'b'};
 
     static_assert(std::is_pointer<decltype(make_range(str).begin())>::value, "string");
-    static_assert(std::is_same<decltype(make_range(cstr)), Range<const unsigned char*>>::value, "const string");
+    static_assert(std::is_same<decltype(make_range(cstr)), Range<const unsigned char*>>::value,
+                  "const string");
     static_assert(std::is_same<decltype(make_range(vec)), Range<const uint16_t*>>::value, "vector");
     static_assert(std::is_same<decltype(make_range(cvec)), Range<const uint32_t*>>::value, "const vector");
     static_assert(std::is_same<decltype(make_range(arr)), Range<const unsigned char*>>::value, "array");
@@ -394,12 +396,14 @@ TEST_CASE("make_range converts contiguous containers to (const) pointers")
     static_assert(std::is_same<decltype(make_range(vbool)), Range<std::vector<bool>::iterator>>::value,
                   "vector<bool>");
     /* plain char is always viewed as unsigned char, since it is treated as a value in [0, 255] */
-    static_assert(std::is_same<decltype(make_range(deq)),
-                               Range<rapidfuzz::detail::UnsignedCharIterator<std::deque<char>::iterator>>>::value,
-                  "deque");
-    static_assert(std::is_same<decltype(make_range(lst)),
-                               Range<rapidfuzz::detail::UnsignedCharIterator<std::list<char>::iterator>>>::value,
-                  "list");
+    static_assert(
+        std::is_same<decltype(make_range(deq)),
+                     Range<rapidfuzz::detail::UnsignedCharIterator<std::deque<char>::iterator>>>::value,
+        "deque");
+    static_assert(
+        std::is_same<decltype(make_range(lst)),
+                     Range<rapidfuzz::detail::UnsignedCharIterator<std::list<char>::iterator>>>::value,
+        "list");
 
     auto range = make_range(str);
     REQUIRE(range.size() == 3);
@@ -423,12 +427,13 @@ TEST_CASE("make_range converts contiguous containers to (const) pointers")
     /* C++20 can convert iterators of contiguous containers */
     static_assert(std::is_same<decltype(make_range(vec.begin(), vec.end())), Range<const uint16_t*>>::value,
                   "vector iterators");
-    static_assert(std::is_same<decltype(make_range(cstr.begin(), cstr.end())),
-                               Range<const unsigned char*>>::value,
-                  "string iterators");
-    static_assert(std::is_same<decltype(make_range(deq.begin(), deq.end())),
-                               Range<rapidfuzz::detail::UnsignedCharIterator<std::deque<char>::iterator>>>::value,
-                  "deque iterators");
+    static_assert(
+        std::is_same<decltype(make_range(cstr.begin(), cstr.end())), Range<const unsigned char*>>::value,
+        "string iterators");
+    static_assert(
+        std::is_same<decltype(make_range(deq.begin(), deq.end())),
+                     Range<rapidfuzz::detail::UnsignedCharIterator<std::deque<char>::iterator>>>::value,
+        "deque iterators");
     REQUIRE(make_range(vec.begin(), vec.end()).begin() == vec.data());
     REQUIRE(make_range(vec.end(), vec.end()).empty());
 #endif
@@ -500,3 +505,119 @@ TEST_CASE("distances of filtered transform views match the distances of the stri
     REQUIRE(rapidfuzz::indel_distance(v1.begin(), v1.end(), v2.begin(), v2.end()) == 8);
 }
 #endif
+
+namespace {
+/* random access iterator, where operator* returns a reference, but operator[] returns a value */
+struct ValueSubscriptIterator {
+    using iterator_category = std::random_access_iterator_tag;
+    using value_type = int;
+    using difference_type = std::ptrdiff_t;
+    using pointer = const int*;
+    using reference = const int&;
+
+    const int* p;
+
+    reference operator*() const
+    {
+        return *p;
+    }
+    int operator[](difference_type n) const
+    {
+        return p[n];
+    }
+    ValueSubscriptIterator& operator++()
+    {
+        ++p;
+        return *this;
+    }
+    ValueSubscriptIterator operator++(int)
+    {
+        ValueSubscriptIterator tmp = *this;
+        ++p;
+        return tmp;
+    }
+    ValueSubscriptIterator& operator--()
+    {
+        --p;
+        return *this;
+    }
+    ValueSubscriptIterator operator--(int)
+    {
+        ValueSubscriptIterator tmp = *this;
+        --p;
+        return tmp;
+    }
+    ValueSubscriptIterator& operator+=(difference_type n)
+    {
+        p += n;
+        return *this;
+    }
+    ValueSubscriptIterator& operator-=(difference_type n)
+    {
+        p -= n;
+        return *this;
+    }
+    friend ValueSubscriptIterator operator+(ValueSubscriptIterator a, difference_type n)
+    {
+        return a += n;
+    }
+    friend ValueSubscriptIterator operator+(difference_type n, ValueSubscriptIterator a)
+    {
+        return a += n;
+    }
+    friend ValueSubscriptIterator operator-(ValueSubscriptIterator a, difference_type n)
+    {
+        return a -= n;
+    }
+    friend difference_type operator-(ValueSubscriptIterator a, ValueSubscriptIterator b)
+    {
+        return a.p - b.p;
+    }
+    friend bool operator==(ValueSubscriptIterator a, ValueSubscriptIterator b)
+    {
+        return a.p == b.p;
+    }
+    friend bool operator!=(ValueSubscriptIterator a, ValueSubscriptIterator b)
+    {
+        return a.p != b.p;
+    }
+    friend bool operator<(ValueSubscriptIterator a, ValueSubscriptIterator b)
+    {
+        return a.p < b.p;
+    }
+    friend bool operator>(ValueSubscriptIterator a, ValueSubscriptIterator b)
+    {
+        return a.p > b.p;
+    }
+    friend bool operator<=(ValueSubscriptIterator a, ValueSubscriptIterator b)
+    {
+        return a.p <= b.p;
+    }
+    friend bool operator>=(ValueSubscriptIterator a, ValueSubscriptIterator b)
+    {
+        return a.p >= b.p;
+    }
+};
+} // namespace
+
+TEST_CASE("range elements are returned by value")
+{
+    using Range = rapidfuzz::detail::Range<ValueSubscriptIterator>;
+    static_assert(std::is_same<decltype(std::declval<Range>()[0]), int>::value, "operator[]");
+    static_assert(std::is_same<decltype(std::declval<Range>().back()), int>::value, "back");
+    /* a reference is only returned, when the iterator returns one */
+    static_assert(std::is_same<decltype(std::declval<Range>().front()), const int&>::value, "front");
+    static_assert(
+        std::is_same<decltype(std::declval<rapidfuzz::detail::Range<const int*>>()[0]), const int&>::value,
+        "pointer operator[]");
+    static_assert(std::is_same<decltype(std::declval<rapidfuzz::detail::Range<const int*>>().back()),
+                               const int&>::value,
+                  "pointer back");
+
+    const std::vector<int> s1 = {'x', 'a', 'a', 'a', 'a', 'x'};
+    const std::vector<int> s2 = {'y', 'a', 'a', 'a', 'a', 'y'};
+    auto editops = rapidfuzz::levenshtein_editops(
+        ValueSubscriptIterator{s1.data()}, ValueSubscriptIterator{s1.data() + s1.size()},
+        ValueSubscriptIterator{s2.data()}, ValueSubscriptIterator{s2.data() + s2.size()});
+    REQUIRE(editops.size() == 2);
+}

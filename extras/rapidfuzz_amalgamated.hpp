@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 12:38:15.761905
+//  Generated: 2026-12-31 12:49:05.020540
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1075,7 +1075,7 @@ public:
               typename = rapidfuzz::rf_enable_if_t<
                   std::is_base_of<std::random_access_iterator_tag,
                                   typename std::iterator_traits<IterCopy>::iterator_category>::value>>
-    auto operator[](size_t n) const -> decltype(*_first)
+    auto operator[](size_t n) const -> decltype(std::declval<const IterCopy&>()[std::declval<ptrdiff_t>()])
     {
         return _first[static_cast<ptrdiff_t>(n)];
     }
@@ -1103,11 +1103,26 @@ public:
         return res;
     }
 
-    value_type front() const
+    auto front() const -> decltype(*_first)
     {
         return *_first;
     }
 
+    template <typename IterCopy = Iter,
+              rapidfuzz::rf_enable_if_t<
+                  std::is_base_of<std::random_access_iterator_tag,
+                                  typename std::iterator_traits<IterCopy>::iterator_category>::value,
+                  int> = 0>
+    auto back() const -> decltype(std::declval<const IterCopy&>()[std::declval<ptrdiff_t>()])
+    {
+        return _first[static_cast<ptrdiff_t>(_size) - 1];
+    }
+
+    template <typename IterCopy = Iter,
+              rapidfuzz::rf_enable_if_t<
+                  !std::is_base_of<std::random_access_iterator_tag,
+                                   typename std::iterator_traits<IterCopy>::iterator_category>::value,
+                  int> = 0>
     value_type back() const
     {
         Iter it = _last;
