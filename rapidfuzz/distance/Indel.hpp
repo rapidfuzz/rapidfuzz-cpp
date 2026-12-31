@@ -173,6 +173,14 @@ public:
     explicit MultiIndelShort(size_t count) : scorer(count)
     {}
 
+    MultiIndelShort(const MultiIndelShort&) = default;
+    MultiIndelShort(MultiIndelShort&&) = default;
+    MultiIndelShort& operator=(const MultiIndelShort& other)
+    {
+        return *this = MultiIndelShort(other);
+    }
+    MultiIndelShort& operator=(MultiIndelShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -278,6 +286,14 @@ struct CachedIndel
     template <typename Sentence1>
     explicit CachedIndel(const Sentence1& s1_) : CachedIndel(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedIndel(const CachedIndel&) = default;
+    CachedIndel(CachedIndel&&) = default;
+    CachedIndel& operator=(const CachedIndel& other)
+    {
+        return *this = CachedIndel(other);
+    }
+    CachedIndel& operator=(CachedIndel&&) = default;
 
 private:
     friend detail::CachedDistanceBase<CachedIndel<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()>;

@@ -159,6 +159,14 @@ public:
         : scorer(count), prefix_weight(prefix_weight_)
     {}
 
+    MultiJaroWinklerShort(const MultiJaroWinklerShort&) = default;
+    MultiJaroWinklerShort(MultiJaroWinklerShort&&) = default;
+    MultiJaroWinklerShort& operator=(const MultiJaroWinklerShort& other)
+    {
+        return *this = MultiJaroWinklerShort(other);
+    }
+    MultiJaroWinklerShort& operator=(MultiJaroWinklerShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -288,6 +296,14 @@ struct CachedJaroWinkler : public detail::CachedSimilarityBase<CachedJaroWinkler
     explicit CachedJaroWinkler(const Sentence1& s1_, double _prefix_weight = 0.1)
         : CachedJaroWinkler(detail::to_begin(s1_), detail::to_end(s1_), _prefix_weight)
     {}
+
+    CachedJaroWinkler(const CachedJaroWinkler&) = default;
+    CachedJaroWinkler(CachedJaroWinkler&&) = default;
+    CachedJaroWinkler& operator=(const CachedJaroWinkler& other)
+    {
+        return *this = CachedJaroWinkler(other);
+    }
+    CachedJaroWinkler& operator=(CachedJaroWinkler&&) = default;
 
 private:
     friend detail::CachedSimilarityBase<CachedJaroWinkler<CharT1>, double, 0, 1>;

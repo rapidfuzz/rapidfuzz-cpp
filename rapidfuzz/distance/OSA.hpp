@@ -180,6 +180,14 @@ public:
         str_masks.resize(result_count());
     }
 
+    MultiOSAShort(const MultiOSAShort&) = default;
+    MultiOSAShort(MultiOSAShort&&) = default;
+    MultiOSAShort& operator=(const MultiOSAShort& other)
+    {
+        return *this = MultiOSAShort(other);
+    }
+    MultiOSAShort& operator=(MultiOSAShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -267,6 +275,14 @@ private:
 public:
     MultiOSALong(size_t count) : storage(count)
     {}
+
+    MultiOSALong(const MultiOSALong&) = default;
+    MultiOSALong(MultiOSALong&&) = default;
+    MultiOSALong& operator=(const MultiOSALong& other)
+    {
+        return *this = MultiOSALong(other);
+    }
+    MultiOSALong& operator=(MultiOSALong&&) = default;
 
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
@@ -362,6 +378,14 @@ struct CachedOSA
     template <typename Sentence1>
     explicit CachedOSA(const Sentence1& s1_) : CachedOSA(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedOSA(const CachedOSA&) = default;
+    CachedOSA(CachedOSA&&) = default;
+    CachedOSA& operator=(const CachedOSA& other)
+    {
+        return *this = CachedOSA(other);
+    }
+    CachedOSA& operator=(CachedOSA&&) = default;
 
 private:
     friend detail::CachedDistanceBase<CachedOSA<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()>;

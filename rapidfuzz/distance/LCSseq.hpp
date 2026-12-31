@@ -183,6 +183,14 @@ public:
         str_lens.resize(result_count());
     }
 
+    MultiLCSseqShort(const MultiLCSseqShort&) = default;
+    MultiLCSseqShort(MultiLCSseqShort&&) = default;
+    MultiLCSseqShort& operator=(const MultiLCSseqShort& other)
+    {
+        return *this = MultiLCSseqShort(other);
+    }
+    MultiLCSseqShort& operator=(MultiLCSseqShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -285,6 +293,14 @@ struct CachedLCSseq
     template <typename Sentence1>
     explicit CachedLCSseq(const Sentence1& s1_) : CachedLCSseq(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedLCSseq(const CachedLCSseq&) = default;
+    CachedLCSseq(CachedLCSseq&&) = default;
+    CachedLCSseq& operator=(const CachedLCSseq& other)
+    {
+        return *this = CachedLCSseq(other);
+    }
+    CachedLCSseq& operator=(CachedLCSseq&&) = default;
 
 private:
     friend detail::CachedSimilarityBase<CachedLCSseq<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()>;

@@ -225,6 +225,14 @@ public:
         if (!uniform && !no_replace) throw std::invalid_argument("unsupported weights");
     }
 
+    MultiLevenshteinShort(const MultiLevenshteinShort&) = default;
+    MultiLevenshteinShort(MultiLevenshteinShort&&) = default;
+    MultiLevenshteinShort& operator=(const MultiLevenshteinShort& other)
+    {
+        return *this = MultiLevenshteinShort(other);
+    }
+    MultiLevenshteinShort& operator=(MultiLevenshteinShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -347,6 +355,14 @@ public:
         if (!uniform) throw std::invalid_argument("unsupported weights");
     }
 
+    MultiLevenshteinLong(const MultiLevenshteinLong&) = default;
+    MultiLevenshteinLong(MultiLevenshteinLong&&) = default;
+    MultiLevenshteinLong& operator=(const MultiLevenshteinLong& other)
+    {
+        return *this = MultiLevenshteinLong(other);
+    }
+    MultiLevenshteinLong& operator=(MultiLevenshteinLong&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -455,6 +471,14 @@ public:
             weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
         if (!uniform) throw std::invalid_argument("unsupported weights");
     }
+
+    MultiLevenshteinSmallBand(const MultiLevenshteinSmallBand&) = default;
+    MultiLevenshteinSmallBand(MultiLevenshteinSmallBand&&) = default;
+    MultiLevenshteinSmallBand& operator=(const MultiLevenshteinSmallBand& other)
+    {
+        return *this = MultiLevenshteinSmallBand(other);
+    }
+    MultiLevenshteinSmallBand& operator=(MultiLevenshteinSmallBand&&) = default;
 
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
@@ -576,6 +600,14 @@ struct CachedLevenshtein : public detail::CachedDistanceBase<CachedLevenshtein<C
     explicit CachedLevenshtein(const Sentence1& s1_, LevenshteinWeightTable aWeights = {1, 1, 1})
         : CachedLevenshtein(detail::to_begin(s1_), detail::to_end(s1_), aWeights)
     {}
+
+    CachedLevenshtein(const CachedLevenshtein&) = default;
+    CachedLevenshtein(CachedLevenshtein&&) = default;
+    CachedLevenshtein& operator=(const CachedLevenshtein& other)
+    {
+        return *this = CachedLevenshtein(other);
+    }
+    CachedLevenshtein& operator=(CachedLevenshtein&&) = default;
 
 private:
     friend detail::CachedDistanceBase<CachedLevenshtein<CharT1>, size_t, 0,

@@ -66,6 +66,14 @@ public:
     explicit MultiRatioShort(size_t count) : input_count(count), scorer(count)
     {}
 
+    MultiRatioShort(const MultiRatioShort&) = default;
+    MultiRatioShort(MultiRatioShort&&) = default;
+    MultiRatioShort& operator=(const MultiRatioShort& other)
+    {
+        return *this = MultiRatioShort(other);
+    }
+    MultiRatioShort& operator=(MultiRatioShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -263,6 +271,14 @@ struct CachedPartialRatio {
         : CachedPartialRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    CachedPartialRatio(const CachedPartialRatio&) = default;
+    CachedPartialRatio(CachedPartialRatio&&) = default;
+    CachedPartialRatio& operator=(const CachedPartialRatio& other)
+    {
+        return *this = CachedPartialRatio(other);
+    }
+    CachedPartialRatio& operator=(CachedPartialRatio&&) = default;
+
     /**
      * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
      */
@@ -414,6 +430,14 @@ struct CachedTokenSortRatio {
         : CachedTokenSortRatio(detail::to_begin(s1), detail::to_end(s1))
     {}
 
+    CachedTokenSortRatio(const CachedTokenSortRatio&) = default;
+    CachedTokenSortRatio(CachedTokenSortRatio&&) = default;
+    CachedTokenSortRatio& operator=(const CachedTokenSortRatio& other)
+    {
+        return *this = CachedTokenSortRatio(other);
+    }
+    CachedTokenSortRatio& operator=(CachedTokenSortRatio&&) = default;
+
     /**
      * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
      */
@@ -504,6 +528,14 @@ struct CachedPartialTokenSortRatio {
     explicit CachedPartialTokenSortRatio(const Sentence1& s1)
         : CachedPartialTokenSortRatio(detail::to_begin(s1), detail::to_end(s1))
     {}
+
+    CachedPartialTokenSortRatio(const CachedPartialTokenSortRatio&) = default;
+    CachedPartialTokenSortRatio(CachedPartialTokenSortRatio&&) = default;
+    CachedPartialTokenSortRatio& operator=(const CachedPartialTokenSortRatio& other)
+    {
+        return *this = CachedPartialTokenSortRatio(other);
+    }
+    CachedPartialTokenSortRatio& operator=(CachedPartialTokenSortRatio&&) = default;
 
     /**
      * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
@@ -1109,6 +1141,14 @@ public:
     explicit MultiQRatioShort(size_t count) : scorer(count)
     {}
 
+    MultiQRatioShort(const MultiQRatioShort&) = default;
+    MultiQRatioShort(MultiQRatioShort&&) = default;
+    MultiQRatioShort& operator=(const MultiQRatioShort& other)
+    {
+        return *this = MultiQRatioShort(other);
+    }
+    MultiQRatioShort& operator=(MultiQRatioShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -1192,6 +1232,14 @@ struct CachedQRatio {
     template <typename Sentence1>
     explicit CachedQRatio(const Sentence1& s1_) : CachedQRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedQRatio(const CachedQRatio&) = default;
+    CachedQRatio(CachedQRatio&&) = default;
+    CachedQRatio& operator=(const CachedQRatio& other)
+    {
+        return *this = CachedQRatio(other);
+    }
+    CachedQRatio& operator=(CachedQRatio&&) = default;
 
     /**
      * @brief Overload taking the second sequence as iterator range `[first2, last2)`.

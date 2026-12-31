@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 16:13:14.276461
+//  Generated: 2026-12-31 16:28:09.669779
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -7722,6 +7722,14 @@ public:
         str_masks.resize(result_count());
     }
 
+    MultiDamerauLevenshteinShort(const MultiDamerauLevenshteinShort&) = default;
+    MultiDamerauLevenshteinShort(MultiDamerauLevenshteinShort&&) = default;
+    MultiDamerauLevenshteinShort& operator=(const MultiDamerauLevenshteinShort& other)
+    {
+        return *this = MultiDamerauLevenshteinShort(other);
+    }
+    MultiDamerauLevenshteinShort& operator=(MultiDamerauLevenshteinShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -7801,6 +7809,14 @@ private:
 public:
     MultiDamerauLevenshteinLong(size_t count) : storage(count)
     {}
+
+    MultiDamerauLevenshteinLong(const MultiDamerauLevenshteinLong&) = default;
+    MultiDamerauLevenshteinLong(MultiDamerauLevenshteinLong&&) = default;
+    MultiDamerauLevenshteinLong& operator=(const MultiDamerauLevenshteinLong& other)
+    {
+        return *this = MultiDamerauLevenshteinLong(other);
+    }
+    MultiDamerauLevenshteinLong& operator=(MultiDamerauLevenshteinLong&&) = default;
 
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
@@ -7898,6 +7914,14 @@ struct CachedDamerauLevenshtein : public detail::CachedDistanceBase<CachedDamera
     explicit CachedDamerauLevenshtein(const Sentence1& s1_)
         : CachedDamerauLevenshtein(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedDamerauLevenshtein(const CachedDamerauLevenshtein&) = default;
+    CachedDamerauLevenshtein(CachedDamerauLevenshtein&&) = default;
+    CachedDamerauLevenshtein& operator=(const CachedDamerauLevenshtein& other)
+    {
+        return *this = CachedDamerauLevenshtein(other);
+    }
+    CachedDamerauLevenshtein& operator=(CachedDamerauLevenshtein&&) = default;
 
 private:
     friend detail::CachedDistanceBase<CachedDamerauLevenshtein<CharT1>, size_t, 0,
@@ -9345,6 +9369,14 @@ public:
         str_lens.resize(result_count());
     }
 
+    MultiLCSseqShort(const MultiLCSseqShort&) = default;
+    MultiLCSseqShort(MultiLCSseqShort&&) = default;
+    MultiLCSseqShort& operator=(const MultiLCSseqShort& other)
+    {
+        return *this = MultiLCSseqShort(other);
+    }
+    MultiLCSseqShort& operator=(MultiLCSseqShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -9447,6 +9479,14 @@ struct CachedLCSseq
     template <typename Sentence1>
     explicit CachedLCSseq(const Sentence1& s1_) : CachedLCSseq(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedLCSseq(const CachedLCSseq&) = default;
+    CachedLCSseq(CachedLCSseq&&) = default;
+    CachedLCSseq& operator=(const CachedLCSseq& other)
+    {
+        return *this = CachedLCSseq(other);
+    }
+    CachedLCSseq& operator=(CachedLCSseq&&) = default;
 
 private:
     friend detail::CachedSimilarityBase<CachedLCSseq<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()>;
@@ -9712,6 +9752,14 @@ public:
     explicit MultiIndelShort(size_t count) : scorer(count)
     {}
 
+    MultiIndelShort(const MultiIndelShort&) = default;
+    MultiIndelShort(MultiIndelShort&&) = default;
+    MultiIndelShort& operator=(const MultiIndelShort& other)
+    {
+        return *this = MultiIndelShort(other);
+    }
+    MultiIndelShort& operator=(MultiIndelShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -9817,6 +9865,14 @@ struct CachedIndel
     template <typename Sentence1>
     explicit CachedIndel(const Sentence1& s1_) : CachedIndel(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedIndel(const CachedIndel&) = default;
+    CachedIndel(CachedIndel&&) = default;
+    CachedIndel& operator=(const CachedIndel& other)
+    {
+        return *this = CachedIndel(other);
+    }
+    CachedIndel& operator=(CachedIndel&&) = default;
 
 private:
     friend detail::CachedDistanceBase<CachedIndel<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()>;
@@ -10881,6 +10937,14 @@ public:
     explicit MultiJaroShort(size_t count) : storage(count), str_lens(storage.result_count(), VecType(0))
     {}
 
+    MultiJaroShort(const MultiJaroShort&) = default;
+    MultiJaroShort(MultiJaroShort&&) = default;
+    MultiJaroShort& operator=(const MultiJaroShort& other)
+    {
+        return *this = MultiJaroShort(other);
+    }
+    MultiJaroShort& operator=(MultiJaroShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -10986,6 +11050,14 @@ struct CachedJaro : public detail::CachedSimilarityBase<CachedJaro<CharT1>, doub
     template <typename Sentence1>
     explicit CachedJaro(const Sentence1& s1_) : CachedJaro(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedJaro(const CachedJaro&) = default;
+    CachedJaro(CachedJaro&&) = default;
+    CachedJaro& operator=(const CachedJaro& other)
+    {
+        return *this = CachedJaro(other);
+    }
+    CachedJaro& operator=(CachedJaro&&) = default;
 
 private:
     friend detail::CachedSimilarityBase<CachedJaro<CharT1>, double, 0, 1>;
@@ -11272,6 +11344,14 @@ public:
         : scorer(count), prefix_weight(prefix_weight_)
     {}
 
+    MultiJaroWinklerShort(const MultiJaroWinklerShort&) = default;
+    MultiJaroWinklerShort(MultiJaroWinklerShort&&) = default;
+    MultiJaroWinklerShort& operator=(const MultiJaroWinklerShort& other)
+    {
+        return *this = MultiJaroWinklerShort(other);
+    }
+    MultiJaroWinklerShort& operator=(MultiJaroWinklerShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -11401,6 +11481,14 @@ struct CachedJaroWinkler : public detail::CachedSimilarityBase<CachedJaroWinkler
     explicit CachedJaroWinkler(const Sentence1& s1_, double _prefix_weight = 0.1)
         : CachedJaroWinkler(detail::to_begin(s1_), detail::to_end(s1_), _prefix_weight)
     {}
+
+    CachedJaroWinkler(const CachedJaroWinkler&) = default;
+    CachedJaroWinkler(CachedJaroWinkler&&) = default;
+    CachedJaroWinkler& operator=(const CachedJaroWinkler& other)
+    {
+        return *this = CachedJaroWinkler(other);
+    }
+    CachedJaroWinkler& operator=(CachedJaroWinkler&&) = default;
 
 private:
     friend detail::CachedSimilarityBase<CachedJaroWinkler<CharT1>, double, 0, 1>;
@@ -14077,6 +14165,14 @@ public:
         if (!uniform && !no_replace) throw std::invalid_argument("unsupported weights");
     }
 
+    MultiLevenshteinShort(const MultiLevenshteinShort&) = default;
+    MultiLevenshteinShort(MultiLevenshteinShort&&) = default;
+    MultiLevenshteinShort& operator=(const MultiLevenshteinShort& other)
+    {
+        return *this = MultiLevenshteinShort(other);
+    }
+    MultiLevenshteinShort& operator=(MultiLevenshteinShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -14199,6 +14295,14 @@ public:
         if (!uniform) throw std::invalid_argument("unsupported weights");
     }
 
+    MultiLevenshteinLong(const MultiLevenshteinLong&) = default;
+    MultiLevenshteinLong(MultiLevenshteinLong&&) = default;
+    MultiLevenshteinLong& operator=(const MultiLevenshteinLong& other)
+    {
+        return *this = MultiLevenshteinLong(other);
+    }
+    MultiLevenshteinLong& operator=(MultiLevenshteinLong&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -14307,6 +14411,14 @@ public:
             weights.insert_cost == weights.delete_cost && weights.insert_cost == weights.replace_cost;
         if (!uniform) throw std::invalid_argument("unsupported weights");
     }
+
+    MultiLevenshteinSmallBand(const MultiLevenshteinSmallBand&) = default;
+    MultiLevenshteinSmallBand(MultiLevenshteinSmallBand&&) = default;
+    MultiLevenshteinSmallBand& operator=(const MultiLevenshteinSmallBand& other)
+    {
+        return *this = MultiLevenshteinSmallBand(other);
+    }
+    MultiLevenshteinSmallBand& operator=(MultiLevenshteinSmallBand&&) = default;
 
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
@@ -14428,6 +14540,14 @@ struct CachedLevenshtein : public detail::CachedDistanceBase<CachedLevenshtein<C
     explicit CachedLevenshtein(const Sentence1& s1_, LevenshteinWeightTable aWeights = {1, 1, 1})
         : CachedLevenshtein(detail::to_begin(s1_), detail::to_end(s1_), aWeights)
     {}
+
+    CachedLevenshtein(const CachedLevenshtein&) = default;
+    CachedLevenshtein(CachedLevenshtein&&) = default;
+    CachedLevenshtein& operator=(const CachedLevenshtein& other)
+    {
+        return *this = CachedLevenshtein(other);
+    }
+    CachedLevenshtein& operator=(CachedLevenshtein&&) = default;
 
 private:
     friend detail::CachedDistanceBase<CachedLevenshtein<CharT1>, size_t, 0,
@@ -15947,6 +16067,14 @@ public:
         str_masks.resize(result_count());
     }
 
+    MultiOSAShort(const MultiOSAShort&) = default;
+    MultiOSAShort(MultiOSAShort&&) = default;
+    MultiOSAShort& operator=(const MultiOSAShort& other)
+    {
+        return *this = MultiOSAShort(other);
+    }
+    MultiOSAShort& operator=(MultiOSAShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -16034,6 +16162,14 @@ private:
 public:
     MultiOSALong(size_t count) : storage(count)
     {}
+
+    MultiOSALong(const MultiOSALong&) = default;
+    MultiOSALong(MultiOSALong&&) = default;
+    MultiOSALong& operator=(const MultiOSALong& other)
+    {
+        return *this = MultiOSALong(other);
+    }
+    MultiOSALong& operator=(MultiOSALong&&) = default;
 
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
@@ -16129,6 +16265,14 @@ struct CachedOSA
     template <typename Sentence1>
     explicit CachedOSA(const Sentence1& s1_) : CachedOSA(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedOSA(const CachedOSA&) = default;
+    CachedOSA(CachedOSA&&) = default;
+    CachedOSA& operator=(const CachedOSA& other)
+    {
+        return *this = CachedOSA(other);
+    }
+    CachedOSA& operator=(CachedOSA&&) = default;
 
 private:
     friend detail::CachedDistanceBase<CachedOSA<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()>;
@@ -17209,6 +17353,14 @@ public:
     explicit MultiRatioShort(size_t count) : input_count(count), scorer(count)
     {}
 
+    MultiRatioShort(const MultiRatioShort&) = default;
+    MultiRatioShort(MultiRatioShort&&) = default;
+    MultiRatioShort& operator=(const MultiRatioShort& other)
+    {
+        return *this = MultiRatioShort(other);
+    }
+    MultiRatioShort& operator=(MultiRatioShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -17406,6 +17558,14 @@ struct CachedPartialRatio {
         : CachedPartialRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
 
+    CachedPartialRatio(const CachedPartialRatio&) = default;
+    CachedPartialRatio(CachedPartialRatio&&) = default;
+    CachedPartialRatio& operator=(const CachedPartialRatio& other)
+    {
+        return *this = CachedPartialRatio(other);
+    }
+    CachedPartialRatio& operator=(CachedPartialRatio&&) = default;
+
     /**
      * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
      */
@@ -17557,6 +17717,14 @@ struct CachedTokenSortRatio {
         : CachedTokenSortRatio(detail::to_begin(s1), detail::to_end(s1))
     {}
 
+    CachedTokenSortRatio(const CachedTokenSortRatio&) = default;
+    CachedTokenSortRatio(CachedTokenSortRatio&&) = default;
+    CachedTokenSortRatio& operator=(const CachedTokenSortRatio& other)
+    {
+        return *this = CachedTokenSortRatio(other);
+    }
+    CachedTokenSortRatio& operator=(CachedTokenSortRatio&&) = default;
+
     /**
      * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
      */
@@ -17647,6 +17815,14 @@ struct CachedPartialTokenSortRatio {
     explicit CachedPartialTokenSortRatio(const Sentence1& s1)
         : CachedPartialTokenSortRatio(detail::to_begin(s1), detail::to_end(s1))
     {}
+
+    CachedPartialTokenSortRatio(const CachedPartialTokenSortRatio&) = default;
+    CachedPartialTokenSortRatio(CachedPartialTokenSortRatio&&) = default;
+    CachedPartialTokenSortRatio& operator=(const CachedPartialTokenSortRatio& other)
+    {
+        return *this = CachedPartialTokenSortRatio(other);
+    }
+    CachedPartialTokenSortRatio& operator=(CachedPartialTokenSortRatio&&) = default;
 
     /**
      * @brief Overload taking the second sequence as iterator range `[first2, last2)`.
@@ -18252,6 +18428,14 @@ public:
     explicit MultiQRatioShort(size_t count) : scorer(count)
     {}
 
+    MultiQRatioShort(const MultiQRatioShort&) = default;
+    MultiQRatioShort(MultiQRatioShort&&) = default;
+    MultiQRatioShort& operator=(const MultiQRatioShort& other)
+    {
+        return *this = MultiQRatioShort(other);
+    }
+    MultiQRatioShort& operator=(MultiQRatioShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -18335,6 +18519,14 @@ struct CachedQRatio {
     template <typename Sentence1>
     explicit CachedQRatio(const Sentence1& s1_) : CachedQRatio(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedQRatio(const CachedQRatio&) = default;
+    CachedQRatio(CachedQRatio&&) = default;
+    CachedQRatio& operator=(const CachedQRatio& other)
+    {
+        return *this = CachedQRatio(other);
+    }
+    CachedQRatio& operator=(CachedQRatio&&) = default;
 
     /**
      * @brief Overload taking the second sequence as iterator range `[first2, last2)`.

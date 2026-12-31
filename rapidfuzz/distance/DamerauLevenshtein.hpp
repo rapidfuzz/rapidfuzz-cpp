@@ -181,6 +181,14 @@ public:
         str_masks.resize(result_count());
     }
 
+    MultiDamerauLevenshteinShort(const MultiDamerauLevenshteinShort&) = default;
+    MultiDamerauLevenshteinShort(MultiDamerauLevenshteinShort&&) = default;
+    MultiDamerauLevenshteinShort& operator=(const MultiDamerauLevenshteinShort& other)
+    {
+        return *this = MultiDamerauLevenshteinShort(other);
+    }
+    MultiDamerauLevenshteinShort& operator=(MultiDamerauLevenshteinShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -260,6 +268,14 @@ private:
 public:
     MultiDamerauLevenshteinLong(size_t count) : storage(count)
     {}
+
+    MultiDamerauLevenshteinLong(const MultiDamerauLevenshteinLong&) = default;
+    MultiDamerauLevenshteinLong(MultiDamerauLevenshteinLong&&) = default;
+    MultiDamerauLevenshteinLong& operator=(const MultiDamerauLevenshteinLong& other)
+    {
+        return *this = MultiDamerauLevenshteinLong(other);
+    }
+    MultiDamerauLevenshteinLong& operator=(MultiDamerauLevenshteinLong&&) = default;
 
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
@@ -357,6 +373,14 @@ struct CachedDamerauLevenshtein : public detail::CachedDistanceBase<CachedDamera
     explicit CachedDamerauLevenshtein(const Sentence1& s1_)
         : CachedDamerauLevenshtein(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedDamerauLevenshtein(const CachedDamerauLevenshtein&) = default;
+    CachedDamerauLevenshtein(CachedDamerauLevenshtein&&) = default;
+    CachedDamerauLevenshtein& operator=(const CachedDamerauLevenshtein& other)
+    {
+        return *this = CachedDamerauLevenshtein(other);
+    }
+    CachedDamerauLevenshtein& operator=(CachedDamerauLevenshtein&&) = default;
 
 private:
     friend detail::CachedDistanceBase<CachedDamerauLevenshtein<CharT1>, size_t, 0,

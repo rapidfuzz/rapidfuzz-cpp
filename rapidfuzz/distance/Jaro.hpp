@@ -148,6 +148,14 @@ public:
     explicit MultiJaroShort(size_t count) : storage(count), str_lens(storage.result_count(), VecType(0))
     {}
 
+    MultiJaroShort(const MultiJaroShort&) = default;
+    MultiJaroShort(MultiJaroShort&&) = default;
+    MultiJaroShort& operator=(const MultiJaroShort& other)
+    {
+        return *this = MultiJaroShort(other);
+    }
+    MultiJaroShort& operator=(MultiJaroShort&&) = default;
+
     /**
      * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
      */
@@ -253,6 +261,14 @@ struct CachedJaro : public detail::CachedSimilarityBase<CachedJaro<CharT1>, doub
     template <typename Sentence1>
     explicit CachedJaro(const Sentence1& s1_) : CachedJaro(detail::to_begin(s1_), detail::to_end(s1_))
     {}
+
+    CachedJaro(const CachedJaro&) = default;
+    CachedJaro(CachedJaro&&) = default;
+    CachedJaro& operator=(const CachedJaro& other)
+    {
+        return *this = CachedJaro(other);
+    }
+    CachedJaro& operator=(CachedJaro&&) = default;
 
 private:
     friend detail::CachedSimilarityBase<CachedJaro<CharT1>, double, 0, 1>;
