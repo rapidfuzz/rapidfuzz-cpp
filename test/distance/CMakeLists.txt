@@ -14,11 +14,9 @@ function(rapidfuzz_add_test test)
         target_link_libraries(test_${test} PRIVATE project_warnings rapidfuzz_test_warnings)
     endif()
 
-    #target_compile_options(test_${test} PRIVATE -g -fsanitize=address)
-    #target_link_libraries(test_${test} PRIVATE -fsanitize=address)
-
     add_test(NAME ${test} COMMAND test_${test})
     set_tests_properties(${test} PROPERTIES TIMEOUT 7200)
+    rapidfuzz_configure_test(${test})
 endfunction()
 
 rapidfuzz_add_test(Hamming)

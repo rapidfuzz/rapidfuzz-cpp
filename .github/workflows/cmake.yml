@@ -106,6 +106,28 @@ jobs:
         working-directory: build
         run: ctest -C ${{matrix.BUILD_TYPE}} --rerun-failed --output-on-failure
 
+  build_linux_sanitizers:
+    name: AddressSanitizer + UndefinedBehaviorSanitizer (${{matrix.compiler}}, ${{matrix.BUILD_TYPE}})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        BUILD_TYPE: [Debug, Release]
+
+    steps:
+    - uses: actions/checkout@v2
+
+    - name: Configure CMake
+      run: cmake -B build -DCMAKE_BUILD_TYPE=${{matrix.BUILD_TYPE}} -DRAPIDFUZZ_BUILD_TESTING=1 -DRAPIDFUZZ_ENABLE_SANITIZERS=1 -DCMAKE_CXX_COMPILER=${{matrix.compiler}}
+
+    - name: Build
+      run: cmake --build build --config ${{matrix.BUILD_TYPE}}
+
+    - name: Test
+      working-directory: build
+      run: ctest -C ${{matrix.BUILD_TYPE}} --rerun-failed --output-on-failure
+
   build_windows:
     runs-on: ${{matrix.os}}
     strategy:

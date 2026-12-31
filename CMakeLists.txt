@@ -24,6 +24,7 @@ option(RAPIDFUZZ_BUILD_TESTING "Build tests" OFF)
 option(RAPIDFUZZ_ENABLE_LINTERS "Enable Linters for the test builds" OFF)
 option(RAPIDFUZZ_BUILD_BENCHMARKS "Build benchmarks" OFF)
 option(RAPIDFUZZ_BUILD_FUZZERS "Build fuzzers" OFF)
+option(RAPIDFUZZ_ENABLE_SANITIZERS "Build the tests with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
 # RapidFuzz's build breaks if done in-tree. You probably should not build
 # things in tree anyway, but we can allow projects that include RapidFuzz
