@@ -13,13 +13,46 @@
 namespace rapidfuzz {
 namespace detail {
 
+/* both word lists are sorted, so they can be merged in one pass, if they are ordered the same way. This is not
+ * the case for a signed and an unsigned type, since -1 is sorted first, but compares as the largest value */
+template <typename CharT1, typename CharT2>
+struct has_common_word_order
+    : std::integral_constant<bool, std::is_same<CharT1, CharT2>::value ||
+                                       (std::is_integral<CharT1>::value && std::is_integral<CharT2>::value &&
+                                        std::is_signed<CharT1>::value == std::is_signed<CharT2>::value)> {};
+
 template <typename InputIt1, typename InputIt2>
 DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceView<InputIt1> a,
-                                                              SplittedSentenceView<InputIt2> b)
+                                                              SplittedSentenceView<InputIt2> b,
+                                                              std::true_type)
 {
-    a.dedupe();
-    b.dedupe();
+    RangeVec<InputIt1> intersection;
+    RangeVec<InputIt1> difference_ab;
+    RangeVec<InputIt2> difference_ba;
 
+    const auto& words_a = a.words();
+    const auto& words_b = b.words();
+    size_t i = 0;
+    size_t j = 0;
+    while (i < words_a.size() && j < words_b.size()) {
+        if (words_a[i] < words_b[j])
+            difference_ab.push_back(words_a[i++]);
+        else if (words_b[j] < words_a[i])
+            difference_ba.push_back(words_b[j++]);
+        else
+            intersection.push_back(words_a[i++]), ++j;
+    }
+    difference_ab.insert(difference_ab.end(), words_a.begin() + static_cast<ptrdiff_t>(i), words_a.end());
+    difference_ba.insert(difference_ba.end(), words_b.begin() + static_cast<ptrdiff_t>(j), words_b.end());
+
+    return {std::move(difference_ab), std::move(difference_ba), std::move(intersection)};
+}
+
+template <typename InputIt1, typename InputIt2>
+DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceView<InputIt1> a,
+                                                              SplittedSentenceView<InputIt2> b,
+                                                              std::false_type)
+{
     RangeVec<InputIt1> intersection;
     RangeVec<InputIt1> difference_ab;
     RangeVec<InputIt2> difference_ba = b.words();
@@ -37,6 +70,17 @@ DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceVi
     }
 
     return {std::move(difference_ab), std::move(difference_ba), std::move(intersection)};
+}
+
+template <typename InputIt1, typename InputIt2>
+DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceView<InputIt1> a,
+                                                              SplittedSentenceView<InputIt2> b)
+{
+    a.dedupe();
+    b.dedupe();
+
+    return set_decomposition(std::move(a), std::move(b),
+                             has_common_word_order<iter_value_t<InputIt1>, iter_value_t<InputIt2>>());
 }
 
 template <class InputIt1, class InputIt2>

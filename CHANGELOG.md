@@ -22,6 +22,9 @@
 - Raw pointers are no longer accepted as a sequence, since their length is unknown and they were scanned for a zero element of any type. Use `std::string_view`, a container or an iterator pair.
   C arrays are never read past their end anymore, and only arrays of `char`, `wchar_t`, `char16_t` and `char32_t` end at their first zero element
 
+### Performance
+- `token_set_ratio` and `token_ratio` no longer take quadratic time in the number of words for inputs of the same character type
+
 ## [4.2.0] - 2026-12-27
 
 ### Performance
