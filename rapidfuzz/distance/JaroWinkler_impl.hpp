@@ -7,10 +7,13 @@
 namespace rapidfuzz {
 namespace detail {
 
+/* g++ contracts across statements, so the bonus would become an fma, which changes the last bit of the score */
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("fp-contract=off")))
+#endif
 static inline double jaro_winkler_add_prefix(double Sim, size_t prefix, double prefix_weight)
 {
     if (Sim > 0.7) {
-        // avoid fma
         double prefix_sim = static_cast<double>(prefix) * prefix_weight;
         double bonus = prefix_sim * (1.0 - Sim);
         Sim += bonus;

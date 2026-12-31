@@ -244,3 +244,12 @@ TEST_CASE("JaroWinkler at an exact score_cutoff")
         }
     }
 }
+
+TEST_CASE("JaroWinkler prefix bonus is the same with and without fma")
+{
+    /* exactly 177 / 200. Contracting the bonus into a fused multiply-add gives the double below 0.885 */
+    std::string a = str_multiply(std::string("a"), 17);
+    std::string b = str_multiply(std::string("a"), 40);
+    REQUIRE(rapidfuzz::jaro_winkler_similarity(a, b) == 0.885);
+    REQUIRE(rapidfuzz::CachedJaroWinkler<char>(a).similarity(b) == 0.885);
+}

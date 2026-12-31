@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 16:44:09.102949
+//  Generated: 2026-12-31 16:49:10.807678
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -11137,10 +11137,14 @@ CachedJaro(InputIt1 first1, InputIt1 last1) -> CachedJaro<iter_value_t<InputIt1>
 namespace rapidfuzz {
 namespace detail {
 
+/* g++ contracts across statements, so the bonus would become an fma, which changes the last bit of the score
+ */
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("fp-contract=off")))
+#endif
 static inline double jaro_winkler_add_prefix(double Sim, size_t prefix, double prefix_weight)
 {
     if (Sim > 0.7) {
-        // avoid fma
         double prefix_sim = static_cast<double>(prefix) * prefix_weight;
         double bonus = prefix_sim * (1.0 - Sim);
         Sim += bonus;
