@@ -286,7 +286,7 @@ struct CachedPartialRatio {
 
 private:
     std::vector<CharT1> s1;
-    rapidfuzz::detail::CharSet<CharT1> s1_char_set;
+    rapidfuzz::detail::CharSet<iter_value_t<detail::range_iterator_t<const CharT1*>>> s1_char_set;
     CachedRatio<CharT1> cached_ratio;
 };
 

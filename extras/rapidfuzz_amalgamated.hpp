@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 11:27:24.164333
+//  Generated: 2026-12-31 11:40:15.689091
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -17217,7 +17217,7 @@ struct CachedPartialRatio {
 
 private:
     std::vector<CharT1> s1;
-    rapidfuzz::detail::CharSet<CharT1> s1_char_set;
+    rapidfuzz::detail::CharSet<iter_value_t<detail::range_iterator_t<const CharT1*>>> s1_char_set;
     CachedRatio<CharT1> cached_ratio;
 };
 
@@ -19158,7 +19158,7 @@ template <typename InputIt1>
 CachedPartialRatio<CharT1>::CachedPartialRatio(InputIt1 first1, InputIt1 last1)
     : s1(first1, last1), cached_ratio(first1, last1)
 {
-    for (const auto& ch : s1)
+    for (const auto& ch : detail::make_range(s1))
         s1_char_set.insert(ch);
 }
 

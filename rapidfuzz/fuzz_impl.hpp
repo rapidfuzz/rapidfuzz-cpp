@@ -441,7 +441,7 @@ template <typename InputIt1>
 CachedPartialRatio<CharT1>::CachedPartialRatio(InputIt1 first1, InputIt1 last1)
     : s1(first1, last1), cached_ratio(first1, last1)
 {
-    for (const auto& ch : s1)
+    for (const auto& ch : detail::make_range(s1))
         s1_char_set.insert(ch);
 }
 
