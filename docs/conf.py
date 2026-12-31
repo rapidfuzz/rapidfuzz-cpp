@@ -19,7 +19,7 @@ bibtex_bibfiles = ["refs.bib"]
 
 primary_domain = "cpp"
 highlight_language = "cpp"
-exclude_patterns = ["_build", "guides/sequences.rst"]
+exclude_patterns = ["_build"]
 
 html_theme = "furo"
 html_favicon = "img/IconSmall.svg"
