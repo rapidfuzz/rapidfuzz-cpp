@@ -80,7 +80,7 @@ struct MultiShortPatternStorage {
         auto block = (pos * lane_bits) / 64;
 
         for (; first1 != last1; ++first1) {
-            PM.insert(block, *first1, block_pos);
+            PM.insert(block, static_cast<iter_value_t<InputIt1>>(*first1), block_pos);
             block_pos++;
         }
         return pos++;
@@ -153,7 +153,7 @@ struct MultiLongPatternStorage {
         size_t i = 0;
         for (; first1 != last1; ++first1, ++i) {
             size_t word = (i / 64) * get_lanes() + lane;
-            PM[group].insert(word, *first1, static_cast<int>(i % 64));
+            PM[group].insert(word, static_cast<iter_value_t<InputIt1>>(*first1), static_cast<int>(i % 64));
         }
         pos++;
     }

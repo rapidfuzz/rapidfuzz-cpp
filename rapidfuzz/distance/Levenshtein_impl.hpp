@@ -504,7 +504,7 @@ void levenshtein_simd_small_band(size_t* dists, const BlockPatternMatchVector& P
 #    endif
     static constexpr size_t lanes = native_simd<uint64_t>::size;
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<const InputIt2>>();
 
     const size_t n = s2.size();
 
@@ -876,7 +876,7 @@ void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM
     static constexpr size_t lanes = native_simd<uint64_t>::size;
     static constexpr ptrdiff_t word_size = 64;
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
 
     const size_t len2 = s2.size();
     const ptrdiff_t n = static_cast<ptrdiff_t>(len2);
@@ -1049,7 +1049,7 @@ size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, size
                                          const Range<InputIt2>& s2, size_t max)
 {
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<const InputIt2>>();
 
     /* VP is set to 1^m. */
     uint64_t VP = ~UINT64_C(0) << (64 - max - 1);
@@ -1288,7 +1288,7 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1
     -> LevenshteinResult<RecordMatrix, RecordBitRow>
 {
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
 
     LevenshteinResult<RecordMatrix, RecordBitRow> res;
     if (max < abs_diff(len1, s2.size())) {

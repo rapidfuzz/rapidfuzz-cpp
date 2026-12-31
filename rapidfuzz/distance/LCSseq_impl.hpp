@@ -203,7 +203,7 @@ auto lcs_unroll(const PMV& block, const Range<InputIt2>& s2, size_t score_cutoff
     -> LCSseqResult<RecordMatrix>
 {
     static constexpr size_t group_size = PMV::group_size;
-    static constexpr bool extended_ascii_only = PMV::template extended_ascii_only<iter_value_t<InputIt2>>();
+    static constexpr bool extended_ascii_only = PMV::template extended_ascii_only<iter_deref_t<InputIt2>>();
     static constexpr size_t row_count = (N + group_size - 1) / group_size;
 
     uint64_t S[N];
@@ -309,7 +309,7 @@ auto lcs_blockwise(const PMV& PM, size_t len1, const Range<InputIt2>& s2, size_t
         for (size_t word = first_block; word < last_block;) {
             const uint64_t* PM_row = PM.get_row(word, *iter_s2);
             size_t group_end = last_block;
-            RAPIDFUZZ_IF_CONSTEXPR (!PMV::template extended_ascii_only<iter_value_t<InputIt2>>())
+            RAPIDFUZZ_IF_CONSTEXPR (!PMV::template extended_ascii_only<iter_deref_t<InputIt2>>())
                 group_end = std::min(last_block, (word / PMV::group_size + 1) * PMV::group_size);
 
             for (; word < group_end; ++word) {
@@ -739,7 +739,7 @@ std::vector<size_t> lcs_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2
     assert(stop_row < s2.size());
 
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
     const size_t word_size = sizeof(uint64_t) * 8;
     size_t len1 = s1.size();
     size_t words = ceil_div(len1, word_size);

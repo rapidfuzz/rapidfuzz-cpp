@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 15:46:26.782120
+//  Generated: 2026-12-31 15:58:07.533214
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -848,6 +848,11 @@ using char_type = decltype(detail::inner_type(std::declval<T const&>()));
  */
 template <typename T>
 using iter_value_t = typename std::iterator_traits<T>::value_type;
+
+/* type returned by dereferencing an iterator, which can differ from iter_value_t (e.g. proxy iterators).
+ * Range::operator[] reads a const iterator: use iter_deref_t<const Iter> */
+template <typename T>
+using iter_deref_t = typename std::decay<decltype(*std::declval<T&>())>::type;
 
 // taken from
 // https://stackoverflow.com/questions/16893992/check-if-type-can-be-explicitly-converted
@@ -4175,7 +4180,7 @@ struct MultiShortPatternStorage {
         auto block = (pos * lane_bits) / 64;
 
         for (; first1 != last1; ++first1) {
-            PM.insert(block, *first1, block_pos);
+            PM.insert(block, static_cast<iter_value_t<InputIt1>>(*first1), block_pos);
             block_pos++;
         }
         return pos++;
@@ -4248,7 +4253,7 @@ struct MultiLongPatternStorage {
         size_t i = 0;
         for (; first1 != last1; ++first1, ++i) {
             size_t word = (i / 64) * get_lanes() + lane;
-            PM[group].insert(word, *first1, static_cast<int>(i % 64));
+            PM[group].insert(word, static_cast<iter_value_t<InputIt1>>(*first1), static_cast<int>(i % 64));
         }
         pos++;
     }
@@ -6866,7 +6871,7 @@ void damerau_levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVe
     static constexpr size_t lanes = native_simd<uint64_t>::size;
     static constexpr ptrdiff_t word_size = 64;
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
 
     const size_t len2 = s2.size();
     const ptrdiff_t n = static_cast<ptrdiff_t>(len2);
@@ -7061,7 +7066,7 @@ size_t damerau_levenshtein_bitparallel_block(const BlockPatternMatchVector& PM, 
     };
 
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
 
     const size_t len2 = s2.size();
     if (max < abs_diff(len1, len2)) return max + 1;
@@ -8390,7 +8395,7 @@ auto lcs_unroll(const PMV& block, const Range<InputIt2>& s2, size_t score_cutoff
     -> LCSseqResult<RecordMatrix>
 {
     static constexpr size_t group_size = PMV::group_size;
-    static constexpr bool extended_ascii_only = PMV::template extended_ascii_only<iter_value_t<InputIt2>>();
+    static constexpr bool extended_ascii_only = PMV::template extended_ascii_only<iter_deref_t<InputIt2>>();
     static constexpr size_t row_count = (N + group_size - 1) / group_size;
 
     uint64_t S[N];
@@ -8496,7 +8501,7 @@ auto lcs_blockwise(const PMV& PM, size_t len1, const Range<InputIt2>& s2, size_t
         for (size_t word = first_block; word < last_block;) {
             const uint64_t* PM_row = PM.get_row(word, *iter_s2);
             size_t group_end = last_block;
-            RAPIDFUZZ_IF_CONSTEXPR (!PMV::template extended_ascii_only<iter_value_t<InputIt2>>())
+            RAPIDFUZZ_IF_CONSTEXPR (!PMV::template extended_ascii_only<iter_deref_t<InputIt2>>())
                 group_end = std::min(last_block, (word / PMV::group_size + 1) * PMV::group_size);
 
             for (; word < group_end; ++word) {
@@ -8926,7 +8931,7 @@ std::vector<size_t> lcs_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2
     assert(stop_row < s2.size());
 
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
     const size_t word_size = sizeof(uint64_t) * 8;
     size_t len1 = s1.size();
     size_t words = ceil_div(len1, word_size);
@@ -12099,7 +12104,7 @@ void levenshtein_simd_small_band(size_t* dists, const BlockPatternMatchVector& P
 #    endif
     static constexpr size_t lanes = native_simd<uint64_t>::size;
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<const InputIt2>>();
 
     const size_t n = s2.size();
 
@@ -12471,7 +12476,7 @@ void levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM
     static constexpr size_t lanes = native_simd<uint64_t>::size;
     static constexpr ptrdiff_t word_size = 64;
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
 
     const size_t len2 = s2.size();
     const ptrdiff_t n = static_cast<ptrdiff_t>(len2);
@@ -12644,7 +12649,7 @@ size_t levenshtein_hyrroe2003_small_band(const BlockPatternMatchVector& PM, size
                                          const Range<InputIt2>& s2, size_t max)
 {
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<const InputIt2>>();
 
     /* VP is set to 1^m. */
     uint64_t VP = ~UINT64_C(0) << (64 - max - 1);
@@ -12883,7 +12888,7 @@ auto levenshtein_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1
     -> LevenshteinResult<RecordMatrix, RecordBitRow>
 {
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
 
     LevenshteinResult<RecordMatrix, RecordBitRow> res;
     if (max < abs_diff(len1, s2.size())) {
@@ -14712,7 +14717,7 @@ void osa_simd_small_band(size_t* dists, const BlockPatternMatchVector& PM, size_
 #    endif
     static constexpr size_t lanes = native_simd<uint64_t>::size;
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<const InputIt2>>();
 
     const size_t n = s2.size();
 
@@ -14879,7 +14884,7 @@ void osa_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t
     static constexpr size_t lanes = native_simd<uint64_t>::size;
     static constexpr ptrdiff_t word_size = 64;
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
 
     const size_t len2 = s2.size();
     const ptrdiff_t n = static_cast<ptrdiff_t>(len2);
@@ -15047,7 +15052,7 @@ size_t osa_hyrroe2003_small_band(const BlockPatternMatchVector& PM, size_t len1,
                                  size_t max)
 {
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
 
     assert(2 * max + 1 <= 64);
     assert(len1 > max);
@@ -15136,7 +15141,7 @@ auto osa_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1, const 
     -> OSAResult<RecordMatrix, RecordBitRow>
 {
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
 
     OSAResult<RecordMatrix, RecordBitRow> res;
     if (max < abs_diff(len1, s2.size())) {

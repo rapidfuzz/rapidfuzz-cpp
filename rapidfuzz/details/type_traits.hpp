@@ -25,6 +25,11 @@ using char_type = decltype(detail::inner_type(std::declval<T const&>()));
 template <typename T>
 using iter_value_t = typename std::iterator_traits<T>::value_type;
 
+/* type returned by dereferencing an iterator, which can differ from iter_value_t (e.g. proxy iterators).
+ * Range::operator[] reads a const iterator: use iter_deref_t<const Iter> */
+template <typename T>
+using iter_deref_t = typename std::decay<decltype(*std::declval<T&>())>::type;
+
 // taken from
 // https://stackoverflow.com/questions/16893992/check-if-type-can-be-explicitly-converted
 template <typename From, typename To>

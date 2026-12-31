@@ -188,7 +188,7 @@ void damerau_levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVe
     static constexpr size_t lanes = native_simd<uint64_t>::size;
     static constexpr ptrdiff_t word_size = 64;
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
 
     const size_t len2 = s2.size();
     const ptrdiff_t n = static_cast<ptrdiff_t>(len2);
@@ -383,7 +383,7 @@ size_t damerau_levenshtein_bitparallel_block(const BlockPatternMatchVector& PM, 
     };
 
     static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
 
     const size_t len2 = s2.size();
     if (max < abs_diff(len1, len2)) return max + 1;

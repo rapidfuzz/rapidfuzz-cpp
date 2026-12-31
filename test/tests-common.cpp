@@ -821,3 +821,87 @@ TEST_CASE("range elements are returned by value")
         ValueSubscriptIterator{s2.data()}, ValueSubscriptIterator{s2.data() + s2.size()});
     REQUIRE(editops.size() == 2);
 }
+
+/* random access iterator over chars: its value_type is char, but `*iter` returns a proxy object */
+struct CharProxyIter {
+    struct Proxy {
+        const char* ptr;
+
+        operator char() const
+        {
+            return *ptr;
+        }
+    };
+
+    using iterator_category = std::random_access_iterator_tag;
+    using value_type = char;
+    using difference_type = ptrdiff_t;
+    using pointer = void;
+    using reference = Proxy;
+
+    Proxy operator*() const
+    {
+        return {ptr};
+    }
+    Proxy operator[](ptrdiff_t n) const
+    {
+        return {ptr + n};
+    }
+    CharProxyIter& operator+=(ptrdiff_t n)
+    {
+        ptr += n;
+        return *this;
+    }
+    CharProxyIter& operator-=(ptrdiff_t n)
+    {
+        return *this += -n;
+    }
+    CharProxyIter& operator++()
+    {
+        return *this += 1;
+    }
+    CharProxyIter& operator--()
+    {
+        return *this -= 1;
+    }
+    CharProxyIter operator++(int)
+    {
+        return {ptr++};
+    }
+    ptrdiff_t operator-(const CharProxyIter& other) const
+    {
+        return ptr - other.ptr;
+    }
+    bool operator==(const CharProxyIter& other) const
+    {
+        return ptr == other.ptr;
+    }
+    bool operator!=(const CharProxyIter& other) const
+    {
+        return ptr != other.ptr;
+    }
+
+    const char* ptr;
+};
+
+TEST_CASE("proxy iterators do not read past the pattern rows")
+{
+    const std::string s1 = "x\xe4" + std::string(1022, 'x');
+    const std::string s2(1024, '\xe4');
+    CharProxyIter first1 = {s1.data()}, last1 = {s1.data() + s1.size()};
+    CharProxyIter first2 = {s2.data()}, last2 = {s2.data() + s2.size()};
+
+    REQUIRE(rapidfuzz::indel_distance(first1, last1, first2, last2) == 2046);
+    REQUIRE(rapidfuzz::indel_editops(first1, last1, first2, last2) == rapidfuzz::indel_editops(s1, s2));
+    REQUIRE(rapidfuzz::levenshtein_distance(first1, last1, first2, last2) == 1023);
+    REQUIRE(rapidfuzz::osa_distance(first1, last1, first2, last2) == 1023);
+    REQUIRE(rapidfuzz::damerau_levenshtein_distance(first1, last1, first2, last2) == 1023);
+
+#ifdef RAPIDFUZZ_SIMD
+    rapidfuzz::experimental::MultiLevenshteinLong scorer(1);
+    scorer.insert(first1, last1);
+    std::vector<size_t> results(scorer.result_count());
+    scorer.distance(results.data(), results.size(), first2, last2);
+    REQUIRE(results[0] == 1023);
+#endif
+}
