@@ -56,12 +56,10 @@ double jaro_similarity(InputIt1 P_first, InputIt1 P_last, InputIt2 T_first, Inpu
     }
 
     Transpositions /= 2;
-    double Sim = 0;
-    Sim += static_cast<double>(CommonChars) / static_cast<double>(P_len);
-    Sim += static_cast<double>(CommonChars) / static_cast<double>(T_len);
-    Sim += (static_cast<double>(CommonChars) - static_cast<double>(Transpositions)) /
-           static_cast<double>(CommonChars);
-    Sim /= 3.0;
+    double p = static_cast<double>(P_len);
+    double t = static_cast<double>(T_len);
+    double m = static_cast<double>(CommonChars);
+    double Sim = (m * m * (p + t) + (m - static_cast<double>(Transpositions)) * p * t) / (3.0 * m * p * t);
     return (Sim >= score_cutoff) ? Sim : 0;
 }
 

@@ -34,12 +34,10 @@ static inline double jaro_calculate_similarity(size_t P_len, size_t T_len, size_
                                                size_t Transpositions)
 {
     Transpositions /= 2;
-    double Sim = 0;
-    Sim += static_cast<double>(CommonChars) / static_cast<double>(P_len);
-    Sim += static_cast<double>(CommonChars) / static_cast<double>(T_len);
-    Sim += (static_cast<double>(CommonChars) - static_cast<double>(Transpositions)) /
-           static_cast<double>(CommonChars);
-    return Sim / 3.0;
+    double p = static_cast<double>(P_len);
+    double t = static_cast<double>(T_len);
+    double m = static_cast<double>(CommonChars);
+    return (m * m * (p + t) + (m - static_cast<double>(Transpositions)) * p * t) / (3.0 * m * p * t);
 }
 
 /**
@@ -49,10 +47,7 @@ static inline bool jaro_length_filter(size_t P_len, size_t T_len, double score_c
 {
     if (!T_len || !P_len) return false;
 
-    double min_len = static_cast<double>(std::min(P_len, T_len));
-    double Sim = min_len / static_cast<double>(P_len) + min_len / static_cast<double>(T_len) + 1.0;
-    Sim /= 3.0;
-    return Sim >= score_cutoff;
+    return jaro_calculate_similarity(P_len, T_len, std::min(P_len, T_len), 0) >= score_cutoff;
 }
 
 /**
@@ -63,12 +58,7 @@ static inline bool jaro_common_char_filter(size_t P_len, size_t T_len, size_t Co
 {
     if (!CommonChars) return false;
 
-    double Sim = 0;
-    Sim += static_cast<double>(CommonChars) / static_cast<double>(P_len);
-    Sim += static_cast<double>(CommonChars) / static_cast<double>(T_len);
-    Sim += 1.0;
-    Sim /= 3.0;
-    return Sim >= score_cutoff;
+    return jaro_calculate_similarity(P_len, T_len, CommonChars, 0) >= score_cutoff;
 }
 
 static inline size_t count_common_chars(const FlaggedCharsWord& flagged)
