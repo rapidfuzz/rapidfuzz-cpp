@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 15:35:54.343250
+//  Generated: 2026-12-31 15:46:26.782120
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -803,6 +803,7 @@ private:
 } // namespace rapidfuzz
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstddef>
 #include <iterator>
@@ -811,6 +812,7 @@ private:
 #include <ostream>
 #include <stdexcept>
 #include <stdint.h>
+#include <string>
 #include <sys/types.h>
 #include <type_traits>
 #include <utility>
@@ -819,6 +821,9 @@ private:
 #    if __has_include(<version>)
 #        include <version>
 #    endif
+#endif
+#ifdef __cpp_lib_string_view
+#    include <string_view>
 #endif
 
 #include <iterator>
@@ -895,25 +900,32 @@ template <typename T>
 using remove_cvref_t = typename std::remove_cv<typename std::remove_reference<T>::type>::type;
 
 /*
- * Containers with contiguous storage (std::string, std::vector, std::array, std::string_view, ...) are
- * converted to pointers, since algorithms can compare multiple characters at once for pointers.
- *
- * This is detected through function overload SFINAE (instead of class template partial specialization),
- * since clang does not treat access errors (e.g. the protected, deleted std::vector<bool>::data) as
- * substitution failures in the latter.
+ * Standard containers with contiguous storage are converted to pointers, since algorithms can compare
+ * multiple characters at once for pointers. For any other type data() does not guarantee that
+ * [data(), data() + size()) are the elements of [begin(), end()) (strided views, windows), so it is iterated.
  */
 template <typename T>
-auto has_contiguous_data_test(int) -> std::integral_constant<
-    bool,
-    std::is_pointer<decltype(std::declval<T&>().data())>::value &&
-        std::is_same<remove_cvref_t<typename std::remove_pointer<decltype(std::declval<T&>().data())>::type>,
-                     remove_cvref_t<typename T::value_type>>::value>;
+struct is_contiguous_container : std::false_type {};
+
+template <typename CharT, typename Traits, typename Alloc>
+struct is_contiguous_container<std::basic_string<CharT, Traits, Alloc>> : std::true_type {};
+
+#ifdef __cpp_lib_string_view
+template <typename CharT, typename Traits>
+struct is_contiguous_container<std::basic_string_view<CharT, Traits>> : std::true_type {};
+#endif
+
+template <typename T, typename Alloc>
+struct is_contiguous_container<std::vector<T, Alloc>> : std::true_type {};
+
+template <typename Alloc>
+struct is_contiguous_container<std::vector<bool, Alloc>> : std::false_type {};
+
+template <typename T, size_t N>
+struct is_contiguous_container<std::array<T, N>> : std::true_type {};
 
 template <typename T>
-auto has_contiguous_data_test(long) -> std::false_type;
-
-template <typename T>
-struct has_contiguous_data : decltype(has_contiguous_data_test<T>(0)) {};
+struct has_contiguous_data : is_contiguous_container<remove_cvref_t<T>> {};
 
 namespace to_begin_detail {
 using std::begin;
@@ -1365,9 +1377,9 @@ auto make_range(Iter first, Iter last)
 #endif
 
 template <typename T>
-auto make_range(T& x) -> Range<range_iterator_t<decltype(to_begin(x))>>
+auto make_range(T& x) -> decltype(detail::make_range(to_begin(x), to_end(x)))
 {
-    return make_normalized_range(to_begin(x), to_end(x));
+    return detail::make_range(to_begin(x), to_end(x));
 }
 
 template <typename InputIt1, typename InputIt2>
