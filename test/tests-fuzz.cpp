@@ -17,7 +17,7 @@
 
 namespace fuzz = rapidfuzz::fuzz;
 
-using MetricPtr = double (*)(const char*, const char*, double);
+using MetricPtr = double (*)(const std::string&, const std::string&, double);
 struct Metric {
     MetricPtr call;
     const char* name;
@@ -38,7 +38,9 @@ struct Metric {
     FUNC(fuzz::QRatio, true)
 
 #define CREATE_METRIC(func, symmetric)                                                                       \
-    Metric{[](const char* s1, const char* s2, double score_cutoff) { return func(s1, s2, score_cutoff); },   \
+    Metric{[](const std::string& s1, const std::string& s2, double score_cutoff) {                           \
+               return func(s1, s2, score_cutoff);                                                            \
+           },                                                                                                \
            #func, symmetric},
 
 std::vector<Metric> metrics = {LIST_OF_METRICS(CREATE_METRIC)};
@@ -242,8 +244,8 @@ TEST_CASE("RatioTest")
 
     SECTION("testIssue206") /* test for https://github.com/rapidfuzz/RapidFuzz/issues/206 */
     {
-        const char* str1 = "South Korea";
-        const char* str2 = "North Korea";
+        const std::string str1 = "South Korea";
+        const std::string str2 = "North Korea";
 
         for (auto& metric : metrics) {
             double score = metric.call(str1, str2, 0);
@@ -255,8 +257,8 @@ TEST_CASE("RatioTest")
 
     SECTION("testIssue210") /* test for https://github.com/rapidfuzz/RapidFuzz/issues/210 */
     {
-        const char* str1 = "bc";
-        const char* str2 = "bca";
+        const std::string str1 = "bc";
+        const std::string str2 = "bca";
 
         for (auto& metric : metrics) {
             double score = metric.call(str1, str2, 0);
@@ -268,10 +270,12 @@ TEST_CASE("RatioTest")
 
     SECTION("testIssue231") /* test for https://github.com/rapidfuzz/RapidFuzz/issues/231 */
     {
-        const char* str1 = "er merkantilismus f/rderte handel und verkehr mit teils marktkonformen, teils "
-                           "dirigistischen ma_nahmen.";
-        const char* str2 = "ils marktkonformen, teils dirigistischen ma_nahmen. an der schwelle zum 19. "
-                           "jahrhundert entstand ein neu";
+        const std::string str1 =
+            "er merkantilismus f/rderte handel und verkehr mit teils marktkonformen, teils "
+            "dirigistischen ma_nahmen.";
+        const std::string str2 =
+            "ils marktkonformen, teils dirigistischen ma_nahmen. an der schwelle zum 19. "
+            "jahrhundert entstand ein neu";
 
         auto alignment = fuzz::partial_ratio_alignment(str1, str2);
         score_test(66.2337662, alignment.score);
@@ -283,8 +287,8 @@ TEST_CASE("RatioTest")
 
     SECTION("testIssue257") /* test for https://github.com/rapidfuzz/RapidFuzz/issues/257 */
     {
-        const char* str1 = "aaaaaaaaaaaaaaaaaaaaaaaabacaaaaaaaabaaabaaaaaaaababbbbbbbbbbabbcb";
-        const char* str2 = "aaaaaaaaaaaaaaaaaaaaaaaababaaaaaaaabaaabaaaaaaaababbbbbbbbbbabbcb";
+        const std::string str1 = "aaaaaaaaaaaaaaaaaaaaaaaabacaaaaaaaabaaabaaaaaaaababbbbbbbbbbabbcb";
+        const std::string str2 = "aaaaaaaaaaaaaaaaaaaaaaaababaaaaaaaabaaabaaaaaaaababbbbbbbbbbabbcb";
 
         score_test(98.4615385, fuzz::partial_ratio(str1, str2));
         score_test(98.4615385, fuzz::partial_ratio(str2, str1));
@@ -292,7 +296,7 @@ TEST_CASE("RatioTest")
 
     SECTION("testIssue257") /* test for https://github.com/rapidfuzz/RapidFuzz/issues/219 */
     {
-        const char* str1 =
+        const std::string str1 =
             "TTAGCGCTACCGGTCGCCACCATGGTTTTCTAAGGGGAGGCCGTCATCAAAAGAGTTCATGTAGCACGAAGTCCACCTTTGAAGGATCGATGAATG"
             "GCCATGAATTCGAAATCGAGGGGAGGGCGAGAGAGGGCCGGCCTTACGAGGGCACACCCAAACTGCCAAACTGAAAGTGACCAAAGGCGGCCCGTT"
             "ACCATTCTCCTGGGACATACTGTAAGTGCATGGCACCACGCTCTATTTCTTAAAAAAAGTGTAGGGTCTGGCGCCCTCGGGGGCGGCTTAGGAAAA"
@@ -325,7 +329,7 @@ TEST_CASE("RatioTest")
             "CGAAAGAGTAGAGACCATAATTCGTCTAACAACTCAAGGAAAAGAAGGCGGAGTAGAGCCGATTCCGAACCCTTTGCTAGGACTAGATAGCACGTG"
             "AACCTAGACTGTCTCTGAGACTGCGCCATTACGTCTCGATCAGTAACGATTGCATCGCGAGGCTGTGGATGTAAAACCTCTGCTGACCTTGACTGA"
             "CTGAGATACAATGCCTTCAGCAATGCGTGGCAG";
-        const char* str2 =
+        const std::string str2 =
             "GTAAGGGTTTCCTGTTTTTTGCCTATTTTGGGTAAAGGGGGGTTGATGGAGAAACAGGTGTGTGGACTGCTGAGGAGTGAGTTAGAATAAATGGTG"
             "GTATCACTTCTTCAATGCTACAATGGAACAACAGTCGTTACCTGTTTTAAGTTCGTGGCGTCTTATGCTCCGGACAGGGACAGATAGGCGGTTAGA"
             "CAGAGAGTTAAGATCTAGTACACTGGGTTTCCTAAATGTAAAAATTGGCCCGAATCCGGCCTAATATGCGAACTTTGTGCTACCAAGCGAGCGGGA"

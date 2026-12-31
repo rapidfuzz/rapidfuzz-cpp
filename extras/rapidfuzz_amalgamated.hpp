@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 15:58:07.533214
+//  Generated: 2026-12-31 16:13:14.276461
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -959,24 +959,46 @@ using to_begin_detail::to_begin;
 namespace to_end_detail {
 using std::end;
 
+template <typename T>
+void to_end(T* const&) = delete;
+
+/* the character types, which have string literals */
 template <typename CharT>
-CharT* to_end(CharT* s)
+struct is_literal_character
+    : std::integral_constant<bool, std::is_same<CharT, char>::value || std::is_same<CharT, wchar_t>::value ||
+                                       std::is_same<CharT, char16_t>::value ||
+                                       std::is_same<CharT, char32_t>::value
+#ifdef __cpp_char8_t
+                                       || std::is_same<CharT, char8_t>::value
+#endif
+                             > {
+};
+
+/* arrays of the types of string literals end at the first zero, but never behind their last element.
+ * Other arrays are used completely */
+template <typename CharT, size_t N>
+CharT* to_end(CharT (&arr)[N])
 {
-    assume(s != nullptr);
-    while (*s != 0)
+    CharT* s = arr;
+    CharT* last = arr + N;
+    if (!is_literal_character<typename std::remove_cv<CharT>::type>::value) return last;
+
+    while (s != last && *s != 0)
         ++s;
 
     return s;
 }
 
 template <typename T>
-auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<has_contiguous_data<T>::value, decltype(x.data())>
+auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<has_contiguous_data<T>::value && !std::is_array<T>::value,
+                                               decltype(x.data())>
 {
     return x.data() + static_cast<ptrdiff_t>(x.size());
 }
 
 template <typename T>
-auto to_end(T& x) -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value, decltype(end(x))>
+auto to_end(T& x)
+    -> rapidfuzz::rf_enable_if_t<!has_contiguous_data<T>::value && !std::is_array<T>::value, decltype(end(x))>
 {
     return end(x);
 }

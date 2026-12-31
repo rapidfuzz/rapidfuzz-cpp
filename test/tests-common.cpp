@@ -905,3 +905,23 @@ TEST_CASE("proxy iterators do not read past the pattern rows")
     REQUIRE(results[0] == 1023);
 #endif
 }
+
+TEST_CASE("arrays are never read past their end")
+{
+    const uint8_t a[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    const uint8_t b[8] = {1, 2, 3, 4, 5, 6, 7, 9};
+    REQUIRE(rapidfuzz::detail::to_end(a) == a + 8);
+    REQUIRE(rapidfuzz::hamming_distance(a, b) == 1);
+    REQUIRE(rapidfuzz::levenshtein_distance(a, b) == 1);
+
+    /* only arrays of the types of string literals end at the first zero */
+    const uint8_t bytes[4] = {1, 0, 2, 3};
+    REQUIRE(rapidfuzz::detail::to_end(bytes) == bytes + 4);
+    const char name[8] = {'a', 'b', 'c', 0, 'x', 'y', 'z', 'w'};
+    REQUIRE(rapidfuzz::detail::to_end(name) == name + 3);
+    const char full[4] = {'a', 'b', 'c', 'd'};
+    REQUIRE(rapidfuzz::detail::to_end(full) == full + 4);
+    const int ints[4] = {1, 0, 2, 3};
+    REQUIRE(rapidfuzz::detail::to_end(ints) == ints + 4);
+    REQUIRE(rapidfuzz::levenshtein_distance("abc", "abd") == 1);
+}

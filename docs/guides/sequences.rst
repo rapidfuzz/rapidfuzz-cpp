@@ -2,8 +2,10 @@ Sequences and characters
 ========================
 
 All algorithms are generic over the input sequence. They accept any container with ``begin()`` and ``end()``
-(``std::string``, ``std::u32string``, ``std::vector<int>``, ...), a pair of iterators, or a pointer to a
-null terminated string. The algorithms compare the elements the sequence exposes. They do not decode,
+(``std::string``, ``std::u32string``, ``std::vector<int>``, ...), a pair of iterators, or a C array.
+Arrays of ``char``, ``wchar_t``, ``char16_t``, ``char32_t`` (e.g. string literals) end at their first zero
+element, all other arrays are used completely. No array is read past its last element. Raw pointers do not have a known length and are not accepted. Wrap them into a ``std::string_view``
+or pass an iterator pair. The algorithms compare the elements the sequence exposes. They do not decode,
 normalize, or segment Unicode text.
 
 The sequence unit depends on the representation
