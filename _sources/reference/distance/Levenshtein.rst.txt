@@ -116,7 +116,7 @@ performance of ``O([N/64]M)``. It uses the following optimized implementations:
 - ``experimental::MultiLevenshteinShort<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple strings in parallel
   using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).
 
-- ``experimental::MultiLevenshteinLong(count, longest_len)`` (requires ``RAPIDFUZZ_SIMD``) does the same for
+- ``experimental::MultiLevenshteinLong(count)`` (requires ``RAPIDFUZZ_SIMD``) does the same for
   strings of arbitrary length using the blockwise algorithm. The strings are processed in groups of
   ``native_simd<uint64_t>::size`` strings (4 with AVX2, 2 with SSE2 / NEON), so it is fastest when the strings
   are of similar length.

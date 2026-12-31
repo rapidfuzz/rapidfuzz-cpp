@@ -196,12 +196,15 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
 <ul>
-<li class="toctree-l1"><a class="reference internal" href="../../guides/index.html">Guides</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../guides/index.html">Guides</a><input aria-label="Toggle navigation of Guides" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../guides/sequences.html">Sequences and characters</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul class="current">
-<li class="toctree-l1 current has-children"><a class="reference internal" href="../index.html">API Reference</a><input aria-label="Toggle navigation of API Reference" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
-<li class="toctree-l2 current has-children"><a class="reference internal" href="index.html">distance</a><input aria-label="Toggle navigation of distance" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="../index.html">API Reference</a><input aria-label="Toggle navigation of API Reference" checked="" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2 current has-children"><a class="reference internal" href="index.html">distance</a><input aria-label="Toggle navigation of distance" checked="" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l3"><a class="reference internal" href="DamerauLevenshtein.html">Damerau Levenshtein</a></li>
 <li class="toctree-l3"><a class="reference internal" href="Hamming.html">Hamming</a></li>
 <li class="toctree-l3"><a class="reference internal" href="Indel.html">Indel</a></li>
@@ -742,7 +745,7 @@ Only the blocks inside of an Ukkonen band <span class="bibtex-citation" id="id2"
 64 bit word, which is moved along the diagonal, so the time complexity becomes <code class="docutils literal notranslate"><span class="pre">O(M)</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">experimental::MultiOSAShort&lt;MaxLen&gt;</span></code> (requires <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code>) calculates the score of multiple strings in parallel
 using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">experimental::MultiOSALong(count,</span> <span class="pre">longest_len)</span></code> (requires <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code>) does the same for
+<li><p><code class="docutils literal notranslate"><span class="pre">experimental::MultiOSALong(count)</span></code> (requires <code class="docutils literal notranslate"><span class="pre">RAPIDFUZZ_SIMD</span></code>) does the same for
 strings of arbitrary length using the blockwise algorithm. The strings are processed in groups of
 <code class="docutils literal notranslate"><span class="pre">native_simd&lt;uint64_t&gt;::size</span></code> strings (4 with AVX2, 2 with SSE2 / NEON), so it is fastest when the strings
 are of similar length.</p></li>
