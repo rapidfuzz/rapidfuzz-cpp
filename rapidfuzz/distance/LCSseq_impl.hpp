@@ -381,6 +381,9 @@ size_t longest_common_subsequence(const Range<InputIt1>& s1, const Range<InputIt
     if (s1.size() <= 64)
         return longest_common_subsequence(PatternMatchVector(s1), s1.size(), s2, score_cutoff);
 
+    if (s2.size() <= 64)
+        return longest_common_subsequence(PatternMatchVector(s2), s2.size(), s1, score_cutoff);
+
     return longest_common_subsequence(BlockPatternMatchVector(s1), s1.size(), s2, score_cutoff);
 }
 
