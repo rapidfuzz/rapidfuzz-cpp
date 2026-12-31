@@ -171,11 +171,7 @@ private:
     friend detail::MultiDistanceBase<MultiOSAShort<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiOSAShort<MaxLen>, size_t>;
 
-    using VecType = typename std::conditional<
-        MaxLen == 8, uint8_t,
-        typename std::conditional<MaxLen == 16, uint16_t,
-                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
-        type;
+    using VecType = typename detail::MultiShortPatternStorage<MaxLen>::VecType;
 
 public:
     explicit MultiOSAShort(size_t count) : storage(count)

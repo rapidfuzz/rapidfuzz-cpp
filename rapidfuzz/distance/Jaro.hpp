@@ -142,13 +142,7 @@ private:
     template <int>
     friend struct MultiJaroWinklerShort;
 
-    static_assert(MaxLen == 8 || MaxLen == 16 || MaxLen == 32 || MaxLen == 64, "incorrect MaxLen used");
-
-    using VecType = typename std::conditional<
-        MaxLen == 8, uint8_t,
-        typename std::conditional<MaxLen == 16, uint16_t,
-                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
-        type;
+    using VecType = typename detail::MultiShortPatternStorage<MaxLen>::VecType;
 
 public:
     explicit MultiJaroShort(size_t count) : storage(count), str_lens(storage.result_count(), VecType(0))

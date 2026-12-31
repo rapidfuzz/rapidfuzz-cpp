@@ -175,6 +175,8 @@ private:
     template <int>
     friend struct MultiIndelShort;
 
+    using VecType = typename detail::MultiShortPatternStorage<MaxLen>::VecType;
+
 public:
     explicit MultiLCSseqShort(size_t count) : storage(count)
     {
@@ -226,14 +228,7 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::lcs_simd<uint8_t>(scores_, storage.PM, s2, score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::lcs_simd<uint16_t>(scores_, storage.PM, s2, score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::lcs_simd<uint32_t>(scores_, storage.PM, s2, score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, score_cutoff);
+        detail::lcs_simd<VecType>(scores_, storage.PM, s2, score_cutoff);
     }
 
     static size_t length_best_score(size_t len1, size_t len2)

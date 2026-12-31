@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 #ifdef RAPIDFUZZ_SIMD
@@ -24,7 +25,15 @@ namespace detail {
  */
 template <int MaxLen>
 struct MultiShortPatternStorage {
-    static_assert(MaxLen <= 64, "expected MaxLen <= 64");
+    static_assert(MaxLen >= 0 && MaxLen <= 64, "expected 0 <= MaxLen <= 64");
+
+    using VecType = typename std::conditional<
+        MaxLen <= 8, uint8_t,
+        typename std::conditional<MaxLen <= 16, uint16_t,
+                                  typename std::conditional<MaxLen <= 32, uint32_t, uint64_t>::type>::type>::
+        type;
+
+    static constexpr size_t lane_bits = sizeof(VecType) * 8;
 
     static constexpr size_t get_vec_size()
     {
@@ -35,17 +44,14 @@ struct MultiShortPatternStorage {
 #    else
         using namespace simd_sse2;
 #    endif
-        return MaxLen <= 8    ? static_cast<size_t>(native_simd<uint8_t>::size)
-               : MaxLen <= 16 ? static_cast<size_t>(native_simd<uint16_t>::size)
-               : MaxLen <= 32 ? static_cast<size_t>(native_simd<uint32_t>::size)
-                              : static_cast<size_t>(native_simd<uint64_t>::size);
+        return static_cast<size_t>(native_simd<VecType>::size);
     }
 
     static size_t find_block_count(size_t count)
     {
         size_t vec_size = get_vec_size();
         size_t simd_vec_count = ceil_div(count, vec_size);
-        return ceil_div(checked_mul(simd_vec_count, vec_size, MaxLen), 64);
+        return ceil_div(checked_mul(simd_vec_count, vec_size, lane_bits), 64);
     }
 
     explicit MultiShortPatternStorage(size_t count)
@@ -70,8 +76,8 @@ struct MultiShortPatternStorage {
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
         if (len > static_cast<size_t>(MaxLen)) throw std::invalid_argument("string longer than max_len");
 
-        int block_pos = static_cast<int>((pos * MaxLen) % 64);
-        auto block = (pos * MaxLen) / 64;
+        int block_pos = static_cast<int>((pos * lane_bits) % 64);
+        auto block = (pos * lane_bits) / 64;
 
         for (; first1 != last1; ++first1) {
             PM.insert(block, *first1, block_pos);

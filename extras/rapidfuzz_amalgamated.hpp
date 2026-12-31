@@ -4091,6 +4091,7 @@ private:
 
 #include <algorithm>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 #ifdef RAPIDFUZZ_SIMD
@@ -4107,7 +4108,15 @@ namespace detail {
  */
 template <int MaxLen>
 struct MultiShortPatternStorage {
-    static_assert(MaxLen <= 64, "expected MaxLen <= 64");
+    static_assert(MaxLen >= 0 && MaxLen <= 64, "expected 0 <= MaxLen <= 64");
+
+    using VecType = typename std::conditional<
+        MaxLen <= 8, uint8_t,
+        typename std::conditional<MaxLen <= 16, uint16_t,
+                                  typename std::conditional<MaxLen <= 32, uint32_t, uint64_t>::type>::type>::
+        type;
+
+    static constexpr size_t lane_bits = sizeof(VecType) * 8;
 
     static constexpr size_t get_vec_size()
     {
@@ -4118,17 +4127,14 @@ struct MultiShortPatternStorage {
 #    else
         using namespace simd_sse2;
 #    endif
-        return MaxLen <= 8    ? static_cast<size_t>(native_simd<uint8_t>::size)
-               : MaxLen <= 16 ? static_cast<size_t>(native_simd<uint16_t>::size)
-               : MaxLen <= 32 ? static_cast<size_t>(native_simd<uint32_t>::size)
-                              : static_cast<size_t>(native_simd<uint64_t>::size);
+        return static_cast<size_t>(native_simd<VecType>::size);
     }
 
     static size_t find_block_count(size_t count)
     {
         size_t vec_size = get_vec_size();
         size_t simd_vec_count = ceil_div(count, vec_size);
-        return ceil_div(checked_mul(simd_vec_count, vec_size, MaxLen), 64);
+        return ceil_div(checked_mul(simd_vec_count, vec_size, lane_bits), 64);
     }
 
     explicit MultiShortPatternStorage(size_t count)
@@ -4153,8 +4159,8 @@ struct MultiShortPatternStorage {
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
         if (len > static_cast<size_t>(MaxLen)) throw std::invalid_argument("string longer than max_len");
 
-        int block_pos = static_cast<int>((pos * MaxLen) % 64);
-        auto block = (pos * MaxLen) / 64;
+        int block_pos = static_cast<int>((pos * lane_bits) % 64);
+        auto block = (pos * lane_bits) / 64;
 
         for (; first1 != last1; ++first1) {
             PM.insert(block, *first1, block_pos);
@@ -7668,11 +7674,7 @@ private:
                                      std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiDamerauLevenshteinShort<MaxLen>, size_t>;
 
-    using VecType = typename std::conditional<
-        MaxLen == 8, uint8_t,
-        typename std::conditional<MaxLen == 16, uint16_t,
-                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
-        type;
+    using VecType = typename detail::MultiShortPatternStorage<MaxLen>::VecType;
 
 public:
     explicit MultiDamerauLevenshteinShort(size_t count) : storage(count)
@@ -7720,7 +7722,6 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
-        /* VecType is the integer type with MaxLen bits */
         detail::damerau_levenshtein_bitparallel_simd<VecType>(scores_, storage.PM, str_lens.data(),
                                                               str_masks.data(), s2, score_cutoff);
     }
@@ -9297,6 +9298,8 @@ private:
     template <int>
     friend struct MultiIndelShort;
 
+    using VecType = typename detail::MultiShortPatternStorage<MaxLen>::VecType;
+
 public:
     explicit MultiLCSseqShort(size_t count) : storage(count)
     {
@@ -9348,14 +9351,7 @@ private:
             throw std::invalid_argument("scores has to have >= result_count() elements");
 
         auto scores_ = detail::MutableRange<size_t>(scores, score_count);
-        RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-            detail::lcs_simd<uint8_t>(scores_, storage.PM, s2, score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-            detail::lcs_simd<uint16_t>(scores_, storage.PM, s2, score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-            detail::lcs_simd<uint32_t>(scores_, storage.PM, s2, score_cutoff);
-        else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-            detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, score_cutoff);
+        detail::lcs_simd<VecType>(scores_, storage.PM, s2, score_cutoff);
     }
 
     static size_t length_best_score(size_t len1, size_t len2)
@@ -10840,13 +10836,7 @@ private:
     template <int>
     friend struct MultiJaroWinklerShort;
 
-    static_assert(MaxLen == 8 || MaxLen == 16 || MaxLen == 32 || MaxLen == 64, "incorrect MaxLen used");
-
-    using VecType = typename std::conditional<
-        MaxLen == 8, uint8_t,
-        typename std::conditional<MaxLen == 16, uint16_t,
-                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
-        type;
+    using VecType = typename detail::MultiShortPatternStorage<MaxLen>::VecType;
 
 public:
     explicit MultiJaroShort(size_t count) : storage(count), str_lens(storage.result_count(), VecType(0))
@@ -14034,11 +14024,7 @@ private:
                                      std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiLevenshteinShort<MaxLen>, size_t>;
 
-    using VecType = typename std::conditional<
-        MaxLen == 8, uint8_t,
-        typename std::conditional<MaxLen == 16, uint16_t,
-                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
-        type;
+    using VecType = typename detail::MultiShortPatternStorage<MaxLen>::VecType;
 
 public:
     explicit MultiLevenshteinShort(size_t count, LevenshteinWeightTable aWeights = {1, 1, 1})
@@ -14105,14 +14091,7 @@ private:
 
         /* no substitutions are performed -> only the LCS is relevant */
         if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
-            RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-                detail::lcs_simd<uint8_t>(scores_, storage.PM, s2, 0);
-            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-                detail::lcs_simd<uint16_t>(scores_, storage.PM, s2, 0);
-            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-                detail::lcs_simd<uint32_t>(scores_, storage.PM, s2, 0);
-            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-                detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, 0);
+            detail::lcs_simd<VecType>(scores_, storage.PM, s2, 0);
 
             for (size_t i = 0; i < result_count(); ++i)
                 scores[i] = detail::levenshtein_no_replace_dist(static_cast<size_t>(str_lens[i]), s2.size(),
@@ -15920,11 +15899,7 @@ private:
     friend detail::MultiDistanceBase<MultiOSAShort<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiOSAShort<MaxLen>, size_t>;
 
-    using VecType = typename std::conditional<
-        MaxLen == 8, uint8_t,
-        typename std::conditional<MaxLen == 16, uint16_t,
-                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
-        type;
+    using VecType = typename detail::MultiShortPatternStorage<MaxLen>::VecType;
 
 public:
     explicit MultiOSAShort(size_t count) : storage(count)

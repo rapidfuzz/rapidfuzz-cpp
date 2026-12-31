@@ -211,11 +211,7 @@ private:
                                      std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiLevenshteinShort<MaxLen>, size_t>;
 
-    using VecType = typename std::conditional<
-        MaxLen == 8, uint8_t,
-        typename std::conditional<MaxLen == 16, uint16_t,
-                                  typename std::conditional<MaxLen == 32, uint32_t, uint64_t>::type>::type>::
-        type;
+    using VecType = typename detail::MultiShortPatternStorage<MaxLen>::VecType;
 
 public:
     explicit MultiLevenshteinShort(size_t count, LevenshteinWeightTable aWeights = {1, 1, 1})
@@ -282,14 +278,7 @@ private:
 
         /* no substitutions are performed -> only the LCS is relevant */
         if (weights.replace_cost >= weights.insert_cost + weights.delete_cost) {
-            RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 8)
-                detail::lcs_simd<uint8_t>(scores_, storage.PM, s2, 0);
-            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 16)
-                detail::lcs_simd<uint16_t>(scores_, storage.PM, s2, 0);
-            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 32)
-                detail::lcs_simd<uint32_t>(scores_, storage.PM, s2, 0);
-            else RAPIDFUZZ_IF_CONSTEXPR (MaxLen == 64)
-                detail::lcs_simd<uint64_t>(scores_, storage.PM, s2, 0);
+            detail::lcs_simd<VecType>(scores_, storage.PM, s2, 0);
 
             for (size_t i = 0; i < result_count(); ++i)
                 scores[i] = detail::levenshtein_no_replace_dist(static_cast<size_t>(str_lens[i]), s2.size(),
