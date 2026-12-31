@@ -648,6 +648,90 @@ void damerau_levenshtein_trace_pass(DLTracePass& out, const Range<InputIt1>& s1,
     out.FR.assign(FR, FR + len1 + 1);
 }
 
+struct DLTraceSplit {
+    size_t best_i = 0;
+    bool crossing = false;
+    int64_t cu1 = 0, cu2 = 0, cv1 = 0, cv2 = 0;
+};
+
+template <typename InputIt1, typename InputIt2>
+DLTraceSplit damerau_levenshtein_trace_split(Range<InputIt1> s1, Range<InputIt2> s2)
+{
+    const size_t mid = s2.size() / 2;
+    const int64_t m = static_cast<int64_t>(s1.size());
+    const int64_t n = static_cast<int64_t>(s2.size());
+    const int64_t imid = static_cast<int64_t>(mid);
+    DLTraceSplit res;
+
+    DLTracePass fwd;
+    DLTracePass bwd;
+    damerau_levenshtein_trace_pass(fwd, s1, s2.subseq(0, mid));
+    damerau_levenshtein_trace_pass(bwd, s1.reversed(), s2.subseq(mid).reversed());
+
+    /* no crossing transposition: cut s1 at i */
+    int64_t best_cost = std::numeric_limits<int64_t>::max();
+    for (int64_t i = 0; i <= m; ++i) {
+        int64_t cost = fwd.H[static_cast<size_t>(i)] + bwd.H[static_cast<size_t>(m - i)];
+        if (cost < best_cost) {
+            best_cost = cost;
+            res.best_i = static_cast<size_t>(i);
+        }
+    }
+
+    /* crossing transposition of s1[u1], s1[u2] with s2[v1], s2[v2] (v2 < mid <= v1) */
+    int64_t cc_cost = best_cost;
+
+    /* adjacent in s2: v2 = mid - 1, v1 = mid */
+    if (!char_equal(s2[mid - 1], s2[mid])) {
+        int64_t best_prefix = std::numeric_limits<int64_t>::max();
+        int64_t best_u1 = 0;
+        for (int64_t u2 = 1; u2 < m; ++u2) {
+            int64_t u1 = u2 - 1;
+            if (char_equal(s1[static_cast<size_t>(u1)], s2[mid])) {
+                int64_t cand = fwd.Hprev[static_cast<size_t>(u1)] - u1;
+                if (cand < best_prefix) {
+                    best_prefix = cand;
+                    best_u1 = u1;
+                }
+            }
+            if (char_equal(s1[static_cast<size_t>(u2)], s2[mid - 1]) &&
+                best_prefix != std::numeric_limits<int64_t>::max())
+            {
+                int64_t cost = best_prefix + u2 + bwd.Hprev[static_cast<size_t>(m - (u2 + 1))];
+                if (cost < cc_cost) {
+                    cc_cost = cost;
+                    res.crossing = true;
+                    res.cu1 = best_u1;
+                    res.cu2 = u2;
+                    res.cv2 = imid - 1;
+                    res.cv1 = imid;
+                }
+            }
+        }
+    }
+
+    /* adjacent in s1 */
+    for (int64_t u1 = 0; u1 + 1 < m; ++u1) {
+        int64_t u2 = u1 + 1;
+        if (char_equal(s1[static_cast<size_t>(u1)], s1[static_cast<size_t>(u2)])) continue;
+        int64_t v2 = fwd.V[static_cast<size_t>(u2 + 1)];
+        int64_t vr = bwd.V[static_cast<size_t>(m - u1)];
+        if (v2 < 0 || vr < 0) continue;
+        int64_t v1 = n - 1 - vr;
+        int64_t cost = fwd.FR[static_cast<size_t>(u2 + 1)] + bwd.FR[static_cast<size_t>(m - u1)] + (v1 - v2);
+        if (cost < cc_cost) {
+            cc_cost = cost;
+            res.crossing = true;
+            res.cu1 = u1;
+            res.cu2 = u2;
+            res.cv1 = v1;
+            res.cv2 = v2;
+        }
+    }
+
+    return res;
+}
+
 template <typename InputIt1, typename InputIt2>
 void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2> s2, size_t src_pos,
                                size_t dest_pos)
@@ -705,88 +789,20 @@ void damerau_levenshtein_trace(Editops& ops, Range<InputIt1> s1, Range<InputIt2>
     }
 
     const size_t mid = len2 / 2;
-    const int64_t m = static_cast<int64_t>(len1);
-    const int64_t n = static_cast<int64_t>(len2);
-    const int64_t imid = static_cast<int64_t>(mid);
 
-    DLTracePass fwd;
-    DLTracePass bwd;
-    damerau_levenshtein_trace_pass(fwd, s1, s2.subseq(0, mid));
-    damerau_levenshtein_trace_pass(bwd, s1.reversed(), s2.subseq(mid).reversed());
+    const DLTraceSplit split = damerau_levenshtein_trace_split(s1, s2);
 
-    /* no crossing transposition: cut s1 at i */
-    int64_t best_cost = std::numeric_limits<int64_t>::max();
-    int64_t best_i = 0;
-    for (int64_t i = 0; i <= m; ++i) {
-        int64_t cost = fwd.H[static_cast<size_t>(i)] + bwd.H[static_cast<size_t>(m - i)];
-        if (cost < best_cost) {
-            best_cost = cost;
-            best_i = i;
-        }
-    }
-
-    /* crossing transposition of s1[u1], s1[u2] with s2[v1], s2[v2] (v2 < mid <= v1) */
-    int64_t cc_cost = best_cost;
-    int64_t cu1 = 0, cu2 = 0, cv1 = 0, cv2 = 0;
-    bool crossing = false;
-
-    /* adjacent in s2: v2 = mid - 1, v1 = mid */
-    if (!char_equal(s2[mid - 1], s2[mid])) {
-        int64_t best_prefix = std::numeric_limits<int64_t>::max();
-        int64_t best_u1 = 0;
-        for (int64_t u2 = 1; u2 < m; ++u2) {
-            int64_t u1 = u2 - 1;
-            if (char_equal(s1[static_cast<size_t>(u1)], s2[mid])) {
-                int64_t cand = fwd.Hprev[static_cast<size_t>(u1)] - u1;
-                if (cand < best_prefix) {
-                    best_prefix = cand;
-                    best_u1 = u1;
-                }
-            }
-            if (char_equal(s1[static_cast<size_t>(u2)], s2[mid - 1]) &&
-                best_prefix != std::numeric_limits<int64_t>::max())
-            {
-                int64_t cost = best_prefix + u2 + bwd.Hprev[static_cast<size_t>(m - (u2 + 1))];
-                if (cost < cc_cost) {
-                    cc_cost = cost;
-                    crossing = true;
-                    cu1 = best_u1;
-                    cu2 = u2;
-                    cv2 = imid - 1;
-                    cv1 = imid;
-                }
-            }
-        }
-    }
-
-    /* adjacent in s1 */
-    for (int64_t u1 = 0; u1 + 1 < m; ++u1) {
-        int64_t u2 = u1 + 1;
-        if (char_equal(s1[static_cast<size_t>(u1)], s1[static_cast<size_t>(u2)])) continue;
-        int64_t v2 = fwd.V[static_cast<size_t>(u2 + 1)];
-        int64_t vr = bwd.V[static_cast<size_t>(m - u1)];
-        if (v2 < 0 || vr < 0) continue;
-        int64_t v1 = n - 1 - vr;
-        int64_t cost = fwd.FR[static_cast<size_t>(u2 + 1)] + bwd.FR[static_cast<size_t>(m - u1)] + (v1 - v2);
-        if (cost < cc_cost) {
-            cc_cost = cost;
-            crossing = true;
-            cu1 = u1;
-            cu2 = u2;
-            cv1 = v1;
-            cv2 = v2;
-        }
-    }
-
-    if (!crossing) {
-        size_t i = static_cast<size_t>(best_i);
+    if (!split.crossing) {
+        size_t i = split.best_i;
         damerau_levenshtein_trace(ops, s1.subseq(0, i), s2.subseq(0, mid), src_pos, dest_pos);
         damerau_levenshtein_trace(ops, s1.subseq(i), s2.subseq(mid), src_pos + i, dest_pos + mid);
         return;
     }
 
-    size_t u1 = static_cast<size_t>(cu1), u2 = static_cast<size_t>(cu2);
-    size_t v1 = static_cast<size_t>(cv1), v2 = static_cast<size_t>(cv2);
+    size_t u1 = static_cast<size_t>(split.cu1);
+    size_t u2 = static_cast<size_t>(split.cu2);
+    size_t v1 = static_cast<size_t>(split.cv1);
+    size_t v2 = static_cast<size_t>(split.cv2);
     damerau_levenshtein_trace(ops, s1.subseq(0, u1), s2.subseq(0, v2), src_pos, dest_pos);
 
     ops.push_back({EditType::Transpose, src_pos + u1, dest_pos + v2, src_pos + u2, dest_pos + v1});
