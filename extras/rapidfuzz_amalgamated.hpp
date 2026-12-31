@@ -8865,6 +8865,8 @@ std::vector<size_t> lcs_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2
 {
     assert(stop_row < s2.size());
 
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_value_t<InputIt2>>();
     const size_t word_size = sizeof(uint64_t) * 8;
     size_t len1 = s1.size();
     size_t words = ceil_div(len1, word_size);
@@ -8885,8 +8887,12 @@ std::vector<size_t> lcs_row(const Range<InputIt1>& s1, const Range<InputIt2>& s2
     auto iter_s2 = s2.begin();
     for (size_t row = 0; row <= stop_row; ++row) {
         uint64_t carry = 0;
+        const uint64_t* PM_row = nullptr;
         for (size_t word = first_block; word < last_block; ++word) {
-            const uint64_t Matches = PM.get(word, *iter_s2);
+            if (!extended_ascii_only &&
+                (word == first_block || word % BlockPatternMatchVector::group_size == 0))
+                PM_row = PM.get_row(word, *iter_s2);
+            const uint64_t Matches = extended_ascii_only ? PM.get(word, *iter_s2) : *PM_row++;
             uint64_t Stemp = S[word];
             uint64_t u = Stemp & Matches;
             uint64_t x = addc64(Stemp, u, carry, &carry);
