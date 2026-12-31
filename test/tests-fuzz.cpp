@@ -802,7 +802,9 @@ void check_copy_of_cached_scorer()
 
     /* copies of copies, and self assignment */
     Scorer copy2(copy);
-    copy = copy;
+    /* assign through a reference to avoid -Wself-assign-overloaded */
+    const Scorer& self = copy;
+    copy = self;
     Scorer moved(std::move(copy2));
     for (int i = 0; i < 3; ++i) {
         REQUIRE(copy.similarity(queries[i]) == expected[i]);
