@@ -266,7 +266,7 @@ static void BM_Levenshtein_Long_Multi(benchmark::State& state)
 {
     LongStrings<Charset> data(static_cast<size_t>(state.range(0)));
     size_t cutoff = get_cutoff(state);
-    rapidfuzz::experimental::MultiLevenshteinLong scorer(data.seq1.size(), data.max_len);
+    rapidfuzz::experimental::MultiLevenshteinLong scorer(data.seq1.size());
     for (const auto& s : data.seq1)
         scorer.insert(s);
     std::vector<size_t> results(scorer.result_count());
@@ -449,7 +449,7 @@ static void BM_Similar_Multi(benchmark::State& state)
 {
     ShortCutoffData<Charset> data(static_cast<size_t>(state.range(0)), true);
     size_t cutoff = static_cast<size_t>(state.range(1));
-    rapidfuzz::experimental::MultiLevenshteinLong scorer(data.seq1.size(), data.seq1[0].size());
+    rapidfuzz::experimental::MultiLevenshteinLong scorer(data.seq1.size());
     for (const auto& str : data.seq1)
         scorer.insert(str);
     std::vector<size_t> results(scorer.result_count());
