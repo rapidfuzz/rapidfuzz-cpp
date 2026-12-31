@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 10:35:29.649650
+//  Generated: 2026-12-31 11:10:14.318680
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -758,12 +758,12 @@ public:
         return res;
     }
 
-    const value_type& front() const
+    value_type front() const
     {
         return *_first;
     }
 
-    const value_type& back() const
+    value_type back() const
     {
         return *(_last - 1);
     }
@@ -818,10 +818,153 @@ public:
     }
 };
 
+/*
+ * Plain `char` is signed on some platforms (e.g. x86), but is always treated as a value between 0 and 255 by
+ * the pattern match vectors and hashmaps. All other comparisons (affix removal, editops traceback, ...) have
+ * to agree with them, otherwise the algorithms get inconsistent results
+ */
 template <typename Iter>
-auto make_range(Iter first, Iter last) -> Range<canonical_iterator_t<Iter>>
+class UnsignedCharIterator {
+    Iter _it;
+
+public:
+    using iterator_category = typename std::iterator_traits<Iter>::iterator_category;
+    using value_type = unsigned char;
+    using difference_type = typename std::iterator_traits<Iter>::difference_type;
+    using pointer = const unsigned char*;
+    using reference = unsigned char;
+
+    UnsignedCharIterator() = default;
+    explicit UnsignedCharIterator(Iter it) : _it(it)
+    {}
+
+    unsigned char operator*() const
+    {
+        return static_cast<unsigned char>(*_it);
+    }
+    unsigned char operator[](difference_type n) const
+    {
+        return static_cast<unsigned char>(_it[n]);
+    }
+
+    UnsignedCharIterator& operator++()
+    {
+        ++_it;
+        return *this;
+    }
+    UnsignedCharIterator operator++(int)
+    {
+        UnsignedCharIterator tmp = *this;
+        ++_it;
+        return tmp;
+    }
+    UnsignedCharIterator& operator--()
+    {
+        --_it;
+        return *this;
+    }
+    UnsignedCharIterator operator--(int)
+    {
+        UnsignedCharIterator tmp = *this;
+        --_it;
+        return tmp;
+    }
+    UnsignedCharIterator& operator+=(difference_type n)
+    {
+        _it += n;
+        return *this;
+    }
+    UnsignedCharIterator& operator-=(difference_type n)
+    {
+        _it -= n;
+        return *this;
+    }
+    friend UnsignedCharIterator operator+(UnsignedCharIterator a, difference_type n)
+    {
+        return a += n;
+    }
+    friend UnsignedCharIterator operator+(difference_type n, UnsignedCharIterator a)
+    {
+        return a += n;
+    }
+    friend UnsignedCharIterator operator-(UnsignedCharIterator a, difference_type n)
+    {
+        return a -= n;
+    }
+    friend difference_type operator-(const UnsignedCharIterator& a, const UnsignedCharIterator& b)
+    {
+        return a._it - b._it;
+    }
+    friend bool operator==(const UnsignedCharIterator& a, const UnsignedCharIterator& b)
+    {
+        return a._it == b._it;
+    }
+    friend bool operator!=(const UnsignedCharIterator& a, const UnsignedCharIterator& b)
+    {
+        return a._it != b._it;
+    }
+    friend bool operator<(const UnsignedCharIterator& a, const UnsignedCharIterator& b)
+    {
+        return a._it < b._it;
+    }
+    friend bool operator>(const UnsignedCharIterator& a, const UnsignedCharIterator& b)
+    {
+        return a._it > b._it;
+    }
+    friend bool operator<=(const UnsignedCharIterator& a, const UnsignedCharIterator& b)
+    {
+        return a._it <= b._it;
+    }
+    friend bool operator>=(const UnsignedCharIterator& a, const UnsignedCharIterator& b)
+    {
+        return a._it >= b._it;
+    }
+};
+
+template <typename Iter, typename = void>
+struct range_iterator {
+    using type = Iter;
+    static type apply(Iter it)
+    {
+        return it;
+    }
+};
+
+template <>
+struct range_iterator<const char*, void> {
+    using type = const unsigned char*;
+    static type apply(const char* it)
+    {
+        return reinterpret_cast<type>(it);
+    }
+};
+
+template <typename Iter>
+struct range_iterator<
+    Iter, rapidfuzz::rf_enable_if_t<
+              !std::is_pointer<Iter>::value &&
+              std::is_same<remove_cvref_t<typename std::iterator_traits<Iter>::value_type>, char>::value>> {
+    using type = UnsignedCharIterator<Iter>;
+    static type apply(Iter it)
+    {
+        return type(it);
+    }
+};
+
+template <typename Iter>
+using range_iterator_t = typename range_iterator<canonical_iterator_t<Iter>>::type;
+
+template <typename Iter>
+Range<range_iterator_t<Iter>> make_normalized_range(Iter first, Iter last)
 {
-    return Range<canonical_iterator_t<Iter>>(first, last);
+    using Conv = range_iterator<canonical_iterator_t<Iter>>;
+    return Range<range_iterator_t<Iter>>(Conv::apply(first), Conv::apply(last));
+}
+
+template <typename Iter>
+auto make_range(Iter first, Iter last) -> Range<range_iterator_t<Iter>>
+{
+    return make_normalized_range(first, last);
 }
 
 #if defined(__cpp_lib_concepts) && defined(__cpp_concepts)
@@ -831,15 +974,14 @@ template <std::contiguous_iterator Iter>
 auto make_range(Iter first, Iter last)
 {
     auto first_ptr = std::to_address(first);
-    using Ptr = canonical_iterator_t<decltype(first_ptr)>;
-    return Range<Ptr>(first_ptr, first_ptr + (last - first));
+    return make_normalized_range(first_ptr, first_ptr + (last - first));
 }
 #endif
 
 template <typename T>
-auto make_range(T& x) -> Range<canonical_iterator_t<decltype(to_begin(x))>>
+auto make_range(T& x) -> Range<range_iterator_t<decltype(to_begin(x))>>
 {
-    return {to_begin(x), to_end(x)};
+    return make_normalized_range(to_begin(x), to_end(x));
 }
 
 template <typename InputIt1, typename InputIt2>

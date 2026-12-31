@@ -368,10 +368,10 @@ TEST_CASE("make_range converts contiguous containers to (const) pointers")
     std::list<char> lst = {'a', 'b'};
 
     static_assert(std::is_pointer<decltype(make_range(str).begin())>::value, "string");
-    static_assert(std::is_same<decltype(make_range(cstr)), Range<const char*>>::value, "const string");
+    static_assert(std::is_same<decltype(make_range(cstr)), Range<const unsigned char*>>::value, "const string");
     static_assert(std::is_same<decltype(make_range(vec)), Range<const uint16_t*>>::value, "vector");
     static_assert(std::is_same<decltype(make_range(cvec)), Range<const uint32_t*>>::value, "const vector");
-    static_assert(std::is_same<decltype(make_range(arr)), Range<const char*>>::value, "array");
+    static_assert(std::is_same<decltype(make_range(arr)), Range<const unsigned char*>>::value, "array");
     /* raw pointers are always const, so T* and const T* share one instantiation of the algorithms */
     static_assert(
         std::is_same<decltype(make_range(vec.data(), vec.data() + 3)), Range<const uint16_t*>>::value,
@@ -390,13 +390,25 @@ TEST_CASE("make_range converts contiguous containers to (const) pointers")
     /* no contiguous storage */
     static_assert(std::is_same<decltype(make_range(vbool)), Range<std::vector<bool>::iterator>>::value,
                   "vector<bool>");
-    static_assert(std::is_same<decltype(make_range(deq)), Range<std::deque<char>::iterator>>::value, "deque");
-    static_assert(std::is_same<decltype(make_range(lst)), Range<std::list<char>::iterator>>::value, "list");
+    /* plain char is always viewed as unsigned char, since it is treated as a value in [0, 255] */
+    static_assert(std::is_same<decltype(make_range(deq)),
+                               Range<rapidfuzz::detail::UnsignedCharIterator<std::deque<char>::iterator>>>::value,
+                  "deque");
+    static_assert(std::is_same<decltype(make_range(lst)),
+                               Range<rapidfuzz::detail::UnsignedCharIterator<std::list<char>::iterator>>>::value,
+                  "list");
 
     auto range = make_range(str);
     REQUIRE(range.size() == 3);
-    REQUIRE(range.begin() == str.data());
-    REQUIRE(range.end() == str.data() + 3);
+    REQUIRE(reinterpret_cast<const char*>(range.begin()) == str.data());
+    REQUIRE(reinterpret_cast<const char*>(range.end()) == str.data() + 3);
+
+    /* bytes >= 0x80 are not negative */
+    std::string high = "\xe9";
+    REQUIRE(make_range(high)[0] == 0xe9);
+    REQUIRE(make_range(high).front() == 0xe9);
+    std::list<char> high_list = {'\xe9'};
+    REQUIRE(*make_range(high_list).begin() == 0xe9);
 
     /* empty containers */
     std::vector<char> empty;
@@ -408,11 +420,12 @@ TEST_CASE("make_range converts contiguous containers to (const) pointers")
     /* C++20 can convert iterators of contiguous containers */
     static_assert(std::is_same<decltype(make_range(vec.begin(), vec.end())), Range<const uint16_t*>>::value,
                   "vector iterators");
-    static_assert(std::is_same<decltype(make_range(cstr.begin(), cstr.end())), Range<const char*>>::value,
+    static_assert(std::is_same<decltype(make_range(cstr.begin(), cstr.end())),
+                               Range<const unsigned char*>>::value,
                   "string iterators");
-    static_assert(
-        std::is_same<decltype(make_range(deq.begin(), deq.end())), Range<std::deque<char>::iterator>>::value,
-        "deque iterators");
+    static_assert(std::is_same<decltype(make_range(deq.begin(), deq.end())),
+                               Range<rapidfuzz::detail::UnsignedCharIterator<std::deque<char>::iterator>>>::value,
+                  "deque iterators");
     REQUIRE(make_range(vec.begin(), vec.end()).begin() == vec.data());
     REQUIRE(make_range(vec.end(), vec.end()).empty());
 #endif

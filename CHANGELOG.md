@@ -4,7 +4,9 @@
 
 ### Fixed
 - Fix character truncation in Levenshtein small band kernel
-  This could lead to out of bound writes in levenshtein_editops
+  This could lead to incorrect results and out of bound writes in levenshtein_editops
+- Fix inconsistent handling of char inside the algorithms.
+  This could lead to incorrect results and out of bound writes in levenshtein_editops
 
 ## [4.2.0] - 2026-12-27
 
