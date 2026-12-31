@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 15:17:47.312224
+//  Generated: 2026-12-31 15:35:54.343250
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -6020,7 +6020,7 @@ protected:
         auto maximum = T::maximum(s1, s2, args...);
         if (score_cutoff > maximum) return 0;
 
-        score_hint = std::min(score_cutoff, score_hint);
+        score_hint = std::min(maximum, score_hint);
         ResType cutoff_distance = maximum - score_cutoff;
         ResType hint_distance = maximum - score_hint;
         ResType dist = T::_distance(s1, s2, std::forward<Args>(args)..., cutoff_distance, hint_distance);
@@ -6258,7 +6258,7 @@ protected:
         ResType maximum = derived.maximum(s2);
         if (score_cutoff > maximum) return 0;
 
-        score_hint = std::min(score_cutoff, score_hint);
+        score_hint = std::min(maximum, score_hint);
         ResType cutoff_distance = maximum - score_cutoff;
         ResType hint_distance = maximum - score_hint;
         ResType dist = derived._distance(s2, cutoff_distance, hint_distance);
@@ -11781,6 +11781,8 @@ size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const R
     for (size_t i = 0; i <= std::min(len1, band_up); ++i)
         cache[i] = i * del;
 
+    auto iter_s1_first = s1.begin();
+    size_t first_col = 1;
     size_t row = 0;
     for (const auto& ch2 : s2) {
         ++row;
@@ -11802,8 +11804,10 @@ size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const R
         }
 
         if (i > hi) continue;
-        auto it1 = s1.begin();
-        std::advance(it1, static_cast<ptrdiff_t>(i - 1));
+        std::advance(iter_s1_first, static_cast<ptrdiff_t>(i - first_col));
+        first_col = i;
+
+        auto it1 = iter_s1_first;
         for (; i <= hi; ++i, ++it1) {
             size_t up = cache[i];
             size_t cur = diag;
@@ -14947,7 +14951,7 @@ void osa_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t
     for (ptrdiff_t col = 1; col <= n; ++col, ++iter_s2) {
         /* band in bit indices (row - 1) */
         ptrdiff_t first_bit = col - band_hi - 1;
-        ptrdiff_t last_bit = col - band_lo - 1;
+        ptrdiff_t last_bit = col - band_lo;
         size_t new_first = first_bit > 0 ? static_cast<size_t>(first_bit / word_size) : 0;
         size_t last_block = std::min(words - 1, static_cast<size_t>(last_bit / word_size));
 

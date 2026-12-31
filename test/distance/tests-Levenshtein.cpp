@@ -748,6 +748,31 @@ TEST_CASE("Levenshtein cached with score_hint smaller than the length difference
     }
 }
 
+TEST_CASE("Levenshtein similarity with score_hint")
+{
+    for (size_t weight : {size_t(1), size_t(2)}) {
+        rapidfuzz::LevenshteinWeightTable weights = {weight, weight, weight};
+        for (size_t len2 : {size_t(1), size_t(128), size_t(298), size_t(300), size_t(500)}) {
+            std::string s1 = "1" + str_multiply(std::string("abcd"), 75) + "1";
+            std::string s2 = "2" + str_multiply(std::string("abcd"), len2 / 4 + 1).substr(0, len2) + "2";
+            size_t maximum = weight * std::max(s1.size(), s2.size());
+            size_t sim = maximum - rapidfuzz::levenshtein_distance(s1, s2, weights);
+
+            rapidfuzz::CachedLevenshtein<char> scorer(s1, weights);
+            for (size_t score_cutoff : {size_t(0), sim / 2, sim, sim + 1}) {
+                size_t expected = (sim >= score_cutoff) ? sim : 0;
+                for (size_t score_hint :
+                     {size_t(0), sim / 2, sim, maximum, maximum + 1, std::numeric_limits<size_t>::max()})
+                {
+                    REQUIRE(rapidfuzz::levenshtein_similarity(s1, s2, weights, score_cutoff, score_hint) ==
+                            expected);
+                    REQUIRE(scorer.similarity(s2, score_cutoff, score_hint) == expected);
+                }
+            }
+        }
+    }
+}
+
 /* pointers to the same type use the diagonal transition algorithm for strings with few differences */
 template <typename CharT>
 static void check_levenshtein_pointers()
