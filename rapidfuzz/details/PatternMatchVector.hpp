@@ -218,7 +218,7 @@ struct BlockPatternMatchVector {
     }
 
     template <typename CharT>
-    void insert(size_t block, CharT ch, int pos) noexcept
+    void insert(size_t block, CharT ch, int pos)
     {
         uint64_t mask = UINT64_C(1) << pos;
         insert_mask(block, ch, mask);
@@ -231,7 +231,7 @@ struct BlockPatternMatchVector {
      * @param last
      */
     template <typename InputIt>
-    void insert(const Range<InputIt>& s) noexcept
+    void insert(const Range<InputIt>& s)
     {
         uint64_t mask = 1;
         size_t i = 0;
@@ -243,7 +243,7 @@ struct BlockPatternMatchVector {
     }
 
     template <typename CharT>
-    void insert_mask(size_t block, CharT key, uint64_t mask) noexcept
+    void insert_mask(size_t block, CharT key, uint64_t mask)
     {
         assert(block < size());
         if (key >= 0 && key <= 255)
@@ -254,7 +254,7 @@ struct BlockPatternMatchVector {
         }
     }
 
-    void insert_mask(size_t block, char key, uint64_t mask) noexcept
+    void insert_mask(size_t block, char key, uint64_t mask)
     {
         insert_mask(block, static_cast<uint8_t>(key), mask);
     }

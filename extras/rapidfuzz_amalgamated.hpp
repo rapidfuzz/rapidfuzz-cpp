@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 13:17:52.455783
+//  Generated: 2026-12-31 13:59:21.180670
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -100,7 +100,7 @@ public:
         return m_map[lookup(key)].value;
     }
 
-    value_type& operator[](key_type key) noexcept
+    value_type& operator[](key_type key)
     {
         if (m_map == nullptr) allocate();
 
@@ -1635,7 +1635,7 @@ struct BlockPatternMatchVector {
     }
 
     template <typename CharT>
-    void insert(size_t block, CharT ch, int pos) noexcept
+    void insert(size_t block, CharT ch, int pos)
     {
         uint64_t mask = UINT64_C(1) << pos;
         insert_mask(block, ch, mask);
@@ -1648,7 +1648,7 @@ struct BlockPatternMatchVector {
      * @param last
      */
     template <typename InputIt>
-    void insert(const Range<InputIt>& s) noexcept
+    void insert(const Range<InputIt>& s)
     {
         uint64_t mask = 1;
         size_t i = 0;
@@ -1660,7 +1660,7 @@ struct BlockPatternMatchVector {
     }
 
     template <typename CharT>
-    void insert_mask(size_t block, CharT key, uint64_t mask) noexcept
+    void insert_mask(size_t block, CharT key, uint64_t mask)
     {
         assert(block < size());
         if (key >= 0 && key <= 255)
@@ -1671,7 +1671,7 @@ struct BlockPatternMatchVector {
         }
     }
 
-    void insert_mask(size_t block, char key, uint64_t mask) noexcept
+    void insert_mask(size_t block, char key, uint64_t mask)
     {
         insert_mask(block, static_cast<uint8_t>(key), mask);
     }
@@ -9767,6 +9767,7 @@ CachedIndel(InputIt1 first1, InputIt1 last1) -> CachedIndel<iter_value_t<InputIt
 
 #include <cstddef>
 #include <cstdint>
+#include <new>
 #include <vector>
 
 namespace rapidfuzz {
@@ -10363,7 +10364,7 @@ static inline auto jaro_similarity_prepare_bound_long_s2(const VecType* s1_lengt
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
 static inline void
 jaro_similarity_simd_long_s2(MutableRange<double> scores, const detail::BlockPatternMatchVector& block,
-                             const VecType* s1_lengths, Range<InputIt> s2, double score_cutoff) noexcept
+                             const VecType* s1_lengths, Range<InputIt> s2, double score_cutoff)
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
@@ -10381,7 +10382,9 @@ jaro_similarity_simd_long_s2(MutableRange<double> scores, const detail::BlockPat
 
     struct AlignedAlloc {
         AlignedAlloc(size_t size) : memory(rf_aligned_alloc(native_simd<VecType>::alignment, size))
-        {}
+        {
+            if (!memory) throw std::bad_alloc();
+        }
 
         ~AlignedAlloc()
         {

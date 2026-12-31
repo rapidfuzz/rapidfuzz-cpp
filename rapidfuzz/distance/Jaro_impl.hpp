@@ -7,6 +7,7 @@
 #include "rapidfuzz/details/intrinsics.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <new>
 #include <vector>
 
 namespace rapidfuzz {
@@ -603,7 +604,7 @@ static inline auto jaro_similarity_prepare_bound_long_s2(const VecType* s1_lengt
 template <typename VecType, typename InputIt, int _lto_hack = RAPIDFUZZ_LTO_HACK>
 static inline void
 jaro_similarity_simd_long_s2(MutableRange<double> scores, const detail::BlockPatternMatchVector& block,
-                             const VecType* s1_lengths, Range<InputIt> s2, double score_cutoff) noexcept
+                             const VecType* s1_lengths, Range<InputIt> s2, double score_cutoff)
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
@@ -621,7 +622,9 @@ jaro_similarity_simd_long_s2(MutableRange<double> scores, const detail::BlockPat
 
     struct AlignedAlloc {
         AlignedAlloc(size_t size) : memory(rf_aligned_alloc(native_simd<VecType>::alignment, size))
-        {}
+        {
+            if (!memory) throw std::bad_alloc();
+        }
 
         ~AlignedAlloc()
         {

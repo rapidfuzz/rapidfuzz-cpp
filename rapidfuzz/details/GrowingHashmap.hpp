@@ -88,7 +88,7 @@ public:
         return m_map[lookup(key)].value;
     }
 
-    value_type& operator[](key_type key) noexcept
+    value_type& operator[](key_type key)
     {
         if (m_map == nullptr) allocate();
 
