@@ -19208,7 +19208,7 @@ static inline bool use_seaweed(size_t len1, size_t len2)
     size_t max_ratio = (len1 <= Traits::register_rows()) ? 200 : len1 * Traits::lanes() / 16;
     return len1 >= min_len1 && len2 <= len1 * max_ratio;
 #else
-    return len1 >= 192 && len2 <= len1 * len1 / 128;
+    return len1 >= 192 && len2 / len1 <= len1 / 128;
 #endif
 }
 
