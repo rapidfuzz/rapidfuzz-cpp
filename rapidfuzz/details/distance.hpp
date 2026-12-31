@@ -124,7 +124,7 @@ protected:
         auto maximum = T::maximum(s1, s2, args...);
         if (score_cutoff > maximum) return 0;
 
-        score_hint = std::min(score_cutoff, score_hint);
+        score_hint = std::min(maximum, score_hint);
         ResType cutoff_distance = maximum - score_cutoff;
         ResType hint_distance = maximum - score_hint;
         ResType dist = T::_distance(s1, s2, std::forward<Args>(args)..., cutoff_distance, hint_distance);
@@ -362,7 +362,7 @@ protected:
         ResType maximum = derived.maximum(s2);
         if (score_cutoff > maximum) return 0;
 
-        score_hint = std::min(score_cutoff, score_hint);
+        score_hint = std::min(maximum, score_hint);
         ResType cutoff_distance = maximum - score_cutoff;
         ResType hint_distance = maximum - score_hint;
         ResType dist = derived._distance(s2, cutoff_distance, hint_distance);
