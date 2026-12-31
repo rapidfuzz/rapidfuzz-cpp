@@ -427,7 +427,8 @@ public:
         const size_t window_size = len2 - len1 + 1;
         const size_t suffix_size = len1 - 1;
 
-        m_storage.resize(s1_rev_size + s2_size + h_size + v_size + prefix_size + window_size + suffix_size);
+        m_storage.resize(
+            checked_add(s1_rev_size, s2_size, h_size, v_size, prefix_size, window_size, suffix_size));
         T* next = m_storage.data();
         auto take = [&next](size_t size) {
             T* p = next;

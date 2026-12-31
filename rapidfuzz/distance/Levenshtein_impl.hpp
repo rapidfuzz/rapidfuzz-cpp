@@ -2040,7 +2040,7 @@ void levenshtein_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<In
     max = std::min(max, std::max(s1.size(), s2.size()));
     size_t full_band = std::min(s1.size(), 2 * max + 1);
 
-    size_t matrix_size = 2 * full_band * s2.size() / 8;
+    size_t matrix_size = saturating_mul(2, full_band, s2.size()) / 8;
     if (s1.size() < 65 || s2.size() < 10) {
         /* a band does not help for tiny inputs, so a guess is not required */
         levenshtein_align(editops, s1, s2, std::max(s1.size(), s2.size()), src_pos, dest_pos, editop_pos);
@@ -2144,7 +2144,7 @@ Editops generalized_levenshtein_editops(Range<InputIt1> s1, Range<InputIt2> s2,
     const size_t cols = len2 + 1;
 
     /* D(i, j) = cost of turning s1[:i] into s2[:j] */
-    std::vector<size_t> D((len1 + 1) * cols);
+    std::vector<size_t> D(checked_mul(checked_add(len1, 1), cols));
     for (size_t j = 0; j <= len2; ++j)
         D[j] = j * ins;
 

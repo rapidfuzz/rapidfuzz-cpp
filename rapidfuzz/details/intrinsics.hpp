@@ -8,6 +8,7 @@
 #include <cassert>
 #include <cstddef>
 #include <limits>
+#include <stdexcept>
 #include <stdint.h>
 #include <type_traits>
 
@@ -84,6 +85,42 @@ inline uint64_t addc64(uint64_t a, uint64_t b, uint64_t carryin, uint64_t* carry
     *carryout |= a < b;
     return a;
 #endif
+}
+
+static inline size_t checked_add(size_t a, size_t b)
+{
+    if (a > std::numeric_limits<size_t>::max() - b) throw std::overflow_error("size_t overflow");
+    return a + b;
+}
+
+static inline size_t checked_mul(size_t a, size_t b)
+{
+    if (b != 0 && a > std::numeric_limits<size_t>::max() / b) throw std::overflow_error("size_t overflow");
+    return a * b;
+}
+
+template <typename... Rest>
+size_t checked_add(size_t a, size_t b, size_t c, Rest... rest)
+{
+    return checked_add(checked_add(a, b), c, static_cast<size_t>(rest)...);
+}
+
+template <typename... Rest>
+size_t checked_mul(size_t a, size_t b, size_t c, Rest... rest)
+{
+    return checked_mul(checked_mul(a, b), c, static_cast<size_t>(rest)...);
+}
+
+static inline size_t saturating_mul(size_t a, size_t b)
+{
+    if (b != 0 && a > std::numeric_limits<size_t>::max() / b) return std::numeric_limits<size_t>::max();
+    return a * b;
+}
+
+template <typename... Rest>
+size_t saturating_mul(size_t a, size_t b, size_t c, Rest... rest)
+{
+    return saturating_mul(saturating_mul(a, b), c, static_cast<size_t>(rest)...);
 }
 
 template <typename T, typename U>

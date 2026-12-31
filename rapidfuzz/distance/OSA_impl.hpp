@@ -476,11 +476,12 @@ void osa_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t
         }
     }
 
-    std::vector<uint64_t> VP(words * lanes, ~UINT64_C(0));
-    std::vector<uint64_t> VN(words * lanes, 0);
+    const size_t state_size = checked_mul(words, lanes);
+    std::vector<uint64_t> VP(state_size, ~UINT64_C(0));
+    std::vector<uint64_t> VN(state_size, 0);
     /* D0 and PM of the previous row of every block. They are required for transpositions */
-    std::vector<uint64_t> D0s(words * lanes, 0);
-    std::vector<uint64_t> PMs(words * lanes, 0);
+    std::vector<uint64_t> D0s(state_size, 0);
+    std::vector<uint64_t> PMs(state_size, 0);
 
     /* T is the score D[64 * first_block][column] of the row above the first block of the band */
     std::array<uint64_t, lanes> T;
@@ -1201,7 +1202,7 @@ void osa_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<InputIt2> 
     max = std::min(max, std::max(s1.size(), s2.size()));
     size_t full_band = std::min(s1.size(), 2 * max + 1);
 
-    size_t matrix_size = 2 * full_band * s2.size() / 8;
+    size_t matrix_size = saturating_mul(2, full_band, s2.size()) / 8;
     if (s1.size() < 65 || s2.size() < 10) {
         /* a band does not help for tiny inputs, so a guess is not required */
         osa_align(editops, s1, s2, std::max(s1.size(), s2.size()), src_pos, dest_pos, editop_pos);

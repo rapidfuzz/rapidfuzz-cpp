@@ -76,7 +76,7 @@ struct MultiSmallBandStorage {
           pos(0),
           longest_len(max_len),
           blocks(ceil_div(max_len, static_cast<size_t>(W)) + 3),
-          PM(ceil_div(count, batch_size) * blocks * words_per_vec * 64),
+          PM(checked_mul(ceil_div(count, batch_size), blocks, words_per_vec, 64)),
           str_lens(result_count(), 0),
           lens(result_count(), 0),
           regular(result_count(), 0),

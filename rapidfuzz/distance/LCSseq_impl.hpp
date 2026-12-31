@@ -871,7 +871,7 @@ void lcs_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<InputIt2> 
     size_t cutoff = lcs_cutoff_from_max_dist(s1.size(), s2.size(), max);
     size_t band_width = (s1.size() - cutoff) + 1 + (s2.size() - cutoff);
     size_t band_words = std::min(ceil_div(s1.size(), 64), band_width / 64 + 2);
-    size_t matrix_size = band_words * 8 * s2.size();
+    size_t matrix_size = saturating_mul(band_words * 8, s2.size());
     if (matrix_size < 1024 * 1024 || s1.size() < 65 || s2.size() < 10) {
         lcs_align(editops, s1, s2, max, src_pos, dest_pos, editop_pos);
     }

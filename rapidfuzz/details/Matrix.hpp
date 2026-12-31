@@ -8,6 +8,8 @@
 #include <stdio.h>
 #include <vector>
 
+#include "rapidfuzz/details/intrinsics.hpp"
+
 namespace rapidfuzz {
 namespace detail {
 
@@ -48,8 +50,9 @@ struct BitMatrix {
 
     BitMatrix(size_t rows, size_t cols, T val) : m_rows(rows), m_cols(cols), m_matrix(nullptr)
     {
-        if (m_rows && m_cols) m_matrix = new T[m_rows * m_cols];
-        std::fill_n(m_matrix, m_rows * m_cols, val);
+        const size_t size = checked_mul(m_rows, m_cols);
+        if (size) m_matrix = new T[size];
+        std::fill_n(m_matrix, size, val);
     }
 
     BitMatrix(const BitMatrix& other) : m_rows(other.m_rows), m_cols(other.m_cols), m_matrix(nullptr)

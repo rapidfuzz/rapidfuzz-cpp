@@ -45,11 +45,11 @@ struct MultiShortPatternStorage {
     {
         size_t vec_size = get_vec_size();
         size_t simd_vec_count = ceil_div(count, vec_size);
-        return ceil_div(simd_vec_count * vec_size * MaxLen, 64);
+        return ceil_div(checked_mul(simd_vec_count, vec_size, MaxLen), 64);
     }
 
     explicit MultiShortPatternStorage(size_t count)
-        : input_count(count), pos(0), PM(find_block_count(count) * 64)
+        : input_count(count), pos(0), PM(checked_mul(find_block_count(count), 64))
     {}
 
     /* number of results, which are written (multiple of the vector size) */
@@ -114,7 +114,7 @@ struct MultiLongPatternStorage {
         : input_count(count),
           pos(0),
           block_stride(std::max<size_t>(1, ceil_div(longest_len, 64))),
-          PM(ceil_div(count, get_lanes()) * block_stride * get_lanes() * 64),
+          PM(checked_mul(ceil_div(count, get_lanes()), block_stride, get_lanes(), 64)),
           group_blocks(ceil_div(count, get_lanes()), 0)
     {
         str_lens.resize(result_count());

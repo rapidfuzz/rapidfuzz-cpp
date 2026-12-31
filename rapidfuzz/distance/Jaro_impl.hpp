@@ -636,7 +636,7 @@ jaro_similarity_simd_long_s2(MutableRange<double> scores, const detail::BlockPat
     size_t result_index = 0;
 
     size_t s2_block_count = detail::ceil_div(s2.size(), sizeof(VecType) * 8);
-    AlignedAlloc memory(2 * s2_block_count * sizeof(native_simd<VecType>));
+    AlignedAlloc memory(checked_mul(2, s2_block_count, sizeof(native_simd<VecType>)));
 
     native_simd<VecType>* T_flag = static_cast<native_simd<VecType>*>(memory.memory);
     // reuse the same memory since counter is only required in the first half of the algorithm while

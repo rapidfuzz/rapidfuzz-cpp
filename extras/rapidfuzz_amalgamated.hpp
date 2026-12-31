@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 11:40:15.689091
+//  Generated: 2026-12-31 12:34:24.684759
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -227,6 +227,387 @@ private:
 #include <stdio.h>
 #include <vector>
 
+#if ((defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) || __cplusplus >= 201703L)
+#    define RAPIDFUZZ_DEDUCTION_GUIDES
+#endif
+
+/* older versions of msvc have bugs in their if constexpr support
+ * see https://github.com/rapidfuzz/rapidfuzz-cpp/issues/122
+ * since we don't know the exact version this was fixed in, use the earliest we could test
+ */
+#if defined(_MSC_VER) && _MSC_VER < 1920
+#    define RAPIDFUZZ_IF_CONSTEXPR_AVAILABLE 0
+#    define RAPIDFUZZ_IF_CONSTEXPR if
+#elif ((defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) || __cplusplus >= 201703L)
+#    define RAPIDFUZZ_DEDUCTION_GUIDES
+#    define RAPIDFUZZ_IF_CONSTEXPR_AVAILABLE 1
+#    define RAPIDFUZZ_IF_CONSTEXPR if constexpr
+#else
+#    define RAPIDFUZZ_IF_CONSTEXPR_AVAILABLE 0
+#    define RAPIDFUZZ_IF_CONSTEXPR if
+#endif
+
+#if defined(_MSC_VER) && !defined(__clang__) && _MSC_VER < 1910
+#    define RAPIDFUZZ_CONSTEXPR_CXX14 inline
+#elif ((defined(_MSVC_LANG) && _MSVC_LANG >= 201402L) || __cplusplus >= 201402L)
+#    define RAPIDFUZZ_CONSTEXPR_CXX14 constexpr
+#else
+#    define RAPIDFUZZ_CONSTEXPR_CXX14 inline
+#endif
+
+/* MSVC does not inline unroll in hot loops: it calls a function for every character and keeps the
+ * interleaved vectors in memory. RAPIDFUZZ_FORCE_INLINE forces the helpers inline and
+ * RAPIDFUZZ_FORCE_INLINE_CALLS the calls to the lambdas passed to them (accepted in C++14 and C++17 since
+ * MSVC 19.37). GCC and Clang are left alone, since forcing it there makes some loops slower.
+ * Only for functions that are already inline; place it after inline or constexpr */
+#if defined(_MSC_VER) && !defined(__clang__)
+#    define RAPIDFUZZ_FORCE_INLINE __forceinline
+#else
+#    define RAPIDFUZZ_FORCE_INLINE
+#endif
+
+#if defined(_MSC_VER) && !defined(__clang__) && _MSC_VER >= 1937
+#    define RAPIDFUZZ_FORCE_INLINE_CALLS [[msvc::forceinline_calls]]
+#else
+#    define RAPIDFUZZ_FORCE_INLINE_CALLS
+#endif
+
+/* Keeps rarely used code out of line, so the compiler does not add code for it in front of the common case.
+ * Place it in front of the return type */
+#if defined(_MSC_VER) && !defined(__clang__)
+#    define RAPIDFUZZ_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__) || defined(__clang__)
+#    define RAPIDFUZZ_NOINLINE __attribute__((noinline))
+#else
+#    define RAPIDFUZZ_NOINLINE
+#endif
+
+/* little endian is assumed, since the compilers that do not define __BYTE_ORDER__ (e.g. MSVC) only target
+ * little endian */
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#    define RAPIDFUZZ_BIG_ENDIAN
+#endif
+
+#include <bitset>
+#include <cassert>
+#include <cstddef>
+#include <limits>
+#include <stdexcept>
+#include <stdint.h>
+#include <type_traits>
+
+#if defined(_MSC_VER) && !defined(__clang__)
+#    include <intrin.h>
+#endif
+
+#if defined(__has_builtin)
+#    if __has_builtin(__builtin_addcll)
+#        define RAPIDFUZZ_HAS_BUILTIN_ADDCLL 1
+#    endif
+#endif
+
+#if !defined(RAPIDFUZZ_HAS_BUILTIN_ADDCLL) && (defined(__x86_64__) || defined(_M_X64))
+#    if !defined(_MSC_VER) || defined(__clang__)
+#        include <immintrin.h>
+#    endif
+#    define RAPIDFUZZ_HAS_ADDCARRY_U64 1
+#endif
+
+namespace rapidfuzz {
+namespace detail {
+
+template <typename T>
+T bit_mask_lsb(size_t n)
+{
+    T mask = static_cast<T>(-1);
+    if (n < sizeof(T) * 8) {
+        mask += static_cast<T>(static_cast<T>(1) << n);
+    }
+    return mask;
+}
+
+template <typename T>
+bool bittest(T a, int bit)
+{
+    return (a >> bit) & 1;
+}
+
+/*
+ * shift right without undefined behavior for shifts > bit width
+ */
+template <typename U>
+constexpr uint64_t shr64(uint64_t a, U shift)
+{
+    return (shift < 64) ? a >> shift : 0;
+}
+
+/*
+ * shift left without undefined behavior for shifts > bit width
+ */
+template <typename U>
+constexpr uint64_t shl64(uint64_t a, U shift)
+{
+    return (shift < 64) ? a << shift : 0;
+}
+
+inline uint64_t addc64(uint64_t a, uint64_t b, uint64_t carryin, uint64_t* carryout)
+{
+#if defined(RAPIDFUZZ_HAS_BUILTIN_ADDCLL)
+    unsigned long long carry;
+    unsigned long long res = __builtin_addcll(a, b, carryin, &carry);
+    *carryout = carry;
+    return res;
+#elif defined(RAPIDFUZZ_HAS_ADDCARRY_U64)
+    unsigned long long res;
+    *carryout = _addcarry_u64(static_cast<unsigned char>(carryin), a, b, &res);
+    return res;
+#else
+    // this isn't detected as add carry chain by many compilers
+    a += carryin;
+    *carryout = a < carryin;
+    a += b;
+    *carryout |= a < b;
+    return a;
+#endif
+}
+
+static inline size_t checked_add(size_t a, size_t b)
+{
+    if (a > std::numeric_limits<size_t>::max() - b) throw std::overflow_error("size_t overflow");
+    return a + b;
+}
+
+static inline size_t checked_mul(size_t a, size_t b)
+{
+    if (b != 0 && a > std::numeric_limits<size_t>::max() / b) throw std::overflow_error("size_t overflow");
+    return a * b;
+}
+
+template <typename... Rest>
+size_t checked_add(size_t a, size_t b, size_t c, Rest... rest)
+{
+    return checked_add(checked_add(a, b), c, static_cast<size_t>(rest)...);
+}
+
+template <typename... Rest>
+size_t checked_mul(size_t a, size_t b, size_t c, Rest... rest)
+{
+    return checked_mul(checked_mul(a, b), c, static_cast<size_t>(rest)...);
+}
+
+static inline size_t saturating_mul(size_t a, size_t b)
+{
+    if (b != 0 && a > std::numeric_limits<size_t>::max() / b) return std::numeric_limits<size_t>::max();
+    return a * b;
+}
+
+template <typename... Rest>
+size_t saturating_mul(size_t a, size_t b, size_t c, Rest... rest)
+{
+    return saturating_mul(saturating_mul(a, b), c, static_cast<size_t>(rest)...);
+}
+
+template <typename T, typename U>
+constexpr T ceil_div(T a, U divisor)
+{
+    return a / static_cast<T>(divisor) + static_cast<T>(a % static_cast<T>(divisor) != 0);
+}
+
+static inline size_t popcount(uint64_t x)
+{
+    return std::bitset<64>(x).count();
+}
+
+static inline size_t popcount(uint32_t x)
+{
+    return std::bitset<32>(x).count();
+}
+
+static inline size_t popcount(uint16_t x)
+{
+    return std::bitset<16>(x).count();
+}
+
+static inline size_t popcount(uint8_t x)
+{
+    static constexpr uint8_t bit_count[256] = {
+        0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5,
+        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
+        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
+        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
+        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
+        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
+        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
+        3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7, 4, 5, 5, 6, 5, 6, 6, 7, 5, 6, 6, 7, 6, 7, 7, 8};
+    return bit_count[x];
+}
+
+template <typename T>
+RAPIDFUZZ_CONSTEXPR_CXX14 T rotl(T x, unsigned int n)
+{
+    unsigned int num_bits = std::numeric_limits<T>::digits;
+    assert(n < num_bits);
+    unsigned int count_mask = num_bits - 1;
+
+#if _MSC_VER && !defined(__clang__)
+#    pragma warning(push)
+/* unary minus operator applied to unsigned type, result still unsigned */
+#    pragma warning(disable : 4146)
+#endif
+    return (x << n) | (x >> (-n & count_mask));
+#if _MSC_VER && !defined(__clang__)
+#    pragma warning(pop)
+#endif
+}
+
+/**
+ * Extract the lowest set bit from a. If no bits are set in a returns 0.
+ */
+template <typename T>
+constexpr T blsi(T a)
+{
+#if _MSC_VER && !defined(__clang__)
+#    pragma warning(push)
+/* unary minus operator applied to unsigned type, result still unsigned */
+#    pragma warning(disable : 4146)
+#endif
+    return a & -a;
+#if _MSC_VER && !defined(__clang__)
+#    pragma warning(pop)
+#endif
+}
+
+/**
+ * Clear the lowest set bit in a.
+ */
+template <typename T>
+constexpr T blsr(T x)
+{
+    return x & (x - 1);
+}
+
+/**
+ * Sets all the lower bits of the result to 1 up to and including lowest set bit (=1) in a.
+ * If a is zero, blsmsk sets all bits to 1.
+ */
+template <typename T>
+constexpr T blsmsk(T a)
+{
+    return a ^ (a - 1);
+}
+
+#if defined(_MSC_VER) && !defined(__clang__)
+static inline unsigned int countr_zero(uint32_t x)
+{
+    unsigned long trailing_zero = 0;
+    _BitScanForward(&trailing_zero, x);
+    return trailing_zero;
+}
+
+#    if defined(_M_ARM) || defined(_M_X64)
+static inline unsigned int countr_zero(uint64_t x)
+{
+    unsigned long trailing_zero = 0;
+    _BitScanForward64(&trailing_zero, x);
+    return trailing_zero;
+}
+#    else
+static inline unsigned int countr_zero(uint64_t x)
+{
+    uint32_t msh = (uint32_t)(x >> 32);
+    uint32_t lsh = (uint32_t)(x & 0xFFFFFFFF);
+    if (lsh != 0) return countr_zero(lsh);
+    return 32 + countr_zero(msh);
+}
+#    endif
+
+#else /*  gcc / clang */
+static inline unsigned int countr_zero(uint32_t x)
+{
+    return static_cast<unsigned int>(__builtin_ctz(x));
+}
+
+static inline unsigned int countr_zero(uint64_t x)
+{
+    return static_cast<unsigned int>(__builtin_ctzll(x));
+}
+#endif
+
+static inline unsigned int countr_zero(uint16_t x)
+{
+    return countr_zero(static_cast<uint32_t>(x));
+}
+
+static inline unsigned int countr_zero(uint8_t x)
+{
+    return countr_zero(static_cast<uint32_t>(x));
+}
+
+#if defined(_MSC_VER) && !defined(__clang__)
+static inline unsigned int countl_zero(uint32_t x)
+{
+    unsigned long index = 0;
+    _BitScanReverse(&index, x);
+    return 31 - index;
+}
+
+#    if defined(_M_ARM) || defined(_M_X64)
+static inline unsigned int countl_zero(uint64_t x)
+{
+    unsigned long index = 0;
+    _BitScanReverse64(&index, x);
+    return 63 - index;
+}
+#    else
+static inline unsigned int countl_zero(uint64_t x)
+{
+    uint32_t msh = (uint32_t)(x >> 32);
+    uint32_t lsh = (uint32_t)(x & 0xFFFFFFFF);
+    if (msh != 0) return countl_zero(msh);
+    return 32 + countl_zero(lsh);
+}
+#    endif
+#else /*  gcc / clang */
+static inline unsigned int countl_zero(uint32_t x)
+{
+    return static_cast<unsigned int>(__builtin_clz(x));
+}
+
+static inline unsigned int countl_zero(uint64_t x)
+{
+    return static_cast<unsigned int>(__builtin_clzll(x));
+}
+#endif
+
+template <typename T, T N, T Pos = 0, bool IsEmpty = (N == 0)>
+struct UnrollImpl;
+
+template <typename T, T N, T Pos>
+struct UnrollImpl<T, N, Pos, false> {
+    template <typename F>
+    static RAPIDFUZZ_FORCE_INLINE void call(F&& f)
+    {
+        RAPIDFUZZ_FORCE_INLINE_CALLS f(Pos);
+        UnrollImpl<T, N - 1, Pos + 1>::call(std::forward<F>(f));
+    }
+};
+
+template <typename T, T N, T Pos>
+struct UnrollImpl<T, N, Pos, true> {
+    template <typename F>
+    static void call(F&&)
+    {}
+};
+
+template <typename T, T N, class F>
+RAPIDFUZZ_CONSTEXPR_CXX14 RAPIDFUZZ_FORCE_INLINE void unroll(F&& f)
+{
+    UnrollImpl<T, N>::call(f);
+}
+
+} // namespace detail
+} // namespace rapidfuzz
+
 namespace rapidfuzz {
 namespace detail {
 
@@ -267,8 +648,9 @@ struct BitMatrix {
 
     BitMatrix(size_t rows, size_t cols, T val) : m_rows(rows), m_cols(cols), m_matrix(nullptr)
     {
-        if (m_rows && m_cols) m_matrix = new T[m_rows * m_cols];
-        std::fill_n(m_matrix, m_rows * m_cols, val);
+        const size_t size = checked_mul(m_rows, m_cols);
+        if (size) m_matrix = new T[size];
+        std::fill_n(m_matrix, size, val);
     }
 
     BitMatrix(const BitMatrix& other) : m_rows(other.m_rows), m_cols(other.m_cols), m_matrix(nullptr)
@@ -438,67 +820,6 @@ private:
 #    endif
 #endif
 
-#if ((defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) || __cplusplus >= 201703L)
-#    define RAPIDFUZZ_DEDUCTION_GUIDES
-#endif
-
-/* older versions of msvc have bugs in their if constexpr support
- * see https://github.com/rapidfuzz/rapidfuzz-cpp/issues/122
- * since we don't know the exact version this was fixed in, use the earliest we could test
- */
-#if defined(_MSC_VER) && _MSC_VER < 1920
-#    define RAPIDFUZZ_IF_CONSTEXPR_AVAILABLE 0
-#    define RAPIDFUZZ_IF_CONSTEXPR if
-#elif ((defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) || __cplusplus >= 201703L)
-#    define RAPIDFUZZ_DEDUCTION_GUIDES
-#    define RAPIDFUZZ_IF_CONSTEXPR_AVAILABLE 1
-#    define RAPIDFUZZ_IF_CONSTEXPR if constexpr
-#else
-#    define RAPIDFUZZ_IF_CONSTEXPR_AVAILABLE 0
-#    define RAPIDFUZZ_IF_CONSTEXPR if
-#endif
-
-#if defined(_MSC_VER) && !defined(__clang__) && _MSC_VER < 1910
-#    define RAPIDFUZZ_CONSTEXPR_CXX14 inline
-#elif ((defined(_MSVC_LANG) && _MSVC_LANG >= 201402L) || __cplusplus >= 201402L)
-#    define RAPIDFUZZ_CONSTEXPR_CXX14 constexpr
-#else
-#    define RAPIDFUZZ_CONSTEXPR_CXX14 inline
-#endif
-
-/* MSVC does not inline unroll in hot loops: it calls a function for every character and keeps the
- * interleaved vectors in memory. RAPIDFUZZ_FORCE_INLINE forces the helpers inline and
- * RAPIDFUZZ_FORCE_INLINE_CALLS the calls to the lambdas passed to them (accepted in C++14 and C++17 since
- * MSVC 19.37). GCC and Clang are left alone, since forcing it there makes some loops slower.
- * Only for functions that are already inline; place it after inline or constexpr */
-#if defined(_MSC_VER) && !defined(__clang__)
-#    define RAPIDFUZZ_FORCE_INLINE __forceinline
-#else
-#    define RAPIDFUZZ_FORCE_INLINE
-#endif
-
-#if defined(_MSC_VER) && !defined(__clang__) && _MSC_VER >= 1937
-#    define RAPIDFUZZ_FORCE_INLINE_CALLS [[msvc::forceinline_calls]]
-#else
-#    define RAPIDFUZZ_FORCE_INLINE_CALLS
-#endif
-
-/* Keeps rarely used code out of line, so the compiler does not add code for it in front of the common case.
- * Place it in front of the return type */
-#if defined(_MSC_VER) && !defined(__clang__)
-#    define RAPIDFUZZ_NOINLINE __declspec(noinline)
-#elif defined(__GNUC__) || defined(__clang__)
-#    define RAPIDFUZZ_NOINLINE __attribute__((noinline))
-#else
-#    define RAPIDFUZZ_NOINLINE
-#endif
-
-/* little endian is assumed, since the compilers that do not define __BYTE_ORDER__ (e.g. MSVC) only target
- * little endian */
-#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
-#    define RAPIDFUZZ_BIG_ENDIAN
-#endif
-
 #include <iterator>
 #include <utility>
 
@@ -666,6 +987,30 @@ struct canonical_iterator<T*> {
 template <typename Iter>
 using canonical_iterator_t = typename canonical_iterator<Iter>::type;
 
+/*
+ * std::advance and std::prev do nothing for negative distances when the iterator category is
+ * input_iterator_tag. C++20 views (e.g. views::transform with a function returning by value) are tagged this
+ * way, but can still be decremented.
+ */
+template <typename Iter>
+void retreat(Iter& it, ptrdiff_t n, std::random_access_iterator_tag)
+{
+    it -= n;
+}
+
+template <typename Iter>
+void retreat(Iter& it, ptrdiff_t n, std::input_iterator_tag)
+{
+    for (; n > 0; --n)
+        --it;
+}
+
+template <typename Iter>
+void retreat(Iter& it, ptrdiff_t n)
+{
+    retreat(it, n, typename std::iterator_traits<Iter>::iterator_category());
+}
+
 template <typename Iter>
 class Range {
     static_assert(std::is_same<Iter, canonical_iterator_t<Iter>>::value,
@@ -743,7 +1088,7 @@ public:
 
     void remove_suffix(size_t n)
     {
-        std::advance(_last, -static_cast<ptrdiff_t>(n));
+        retreat(_last, static_cast<ptrdiff_t>(n));
         _size -= n;
     }
 
@@ -765,7 +1110,9 @@ public:
 
     value_type back() const
     {
-        return *(_last - 1);
+        Iter it = _last;
+        retreat(it, 1);
+        return *it;
     }
 
     Range<reverse_iterator> reversed() const
@@ -1064,289 +1411,6 @@ inline bool operator>=(const Range<InputIt1>& a, const Range<InputIt2>& b)
 
 template <typename InputIt>
 using RangeVec = std::vector<Range<InputIt>>;
-
-} // namespace detail
-} // namespace rapidfuzz
-
-#include <bitset>
-#include <cassert>
-#include <cstddef>
-#include <limits>
-#include <stdint.h>
-#include <type_traits>
-
-#if defined(_MSC_VER) && !defined(__clang__)
-#    include <intrin.h>
-#endif
-
-#if defined(__has_builtin)
-#    if __has_builtin(__builtin_addcll)
-#        define RAPIDFUZZ_HAS_BUILTIN_ADDCLL 1
-#    endif
-#endif
-
-#if !defined(RAPIDFUZZ_HAS_BUILTIN_ADDCLL) && (defined(__x86_64__) || defined(_M_X64))
-#    if !defined(_MSC_VER) || defined(__clang__)
-#        include <immintrin.h>
-#    endif
-#    define RAPIDFUZZ_HAS_ADDCARRY_U64 1
-#endif
-
-namespace rapidfuzz {
-namespace detail {
-
-template <typename T>
-T bit_mask_lsb(size_t n)
-{
-    T mask = static_cast<T>(-1);
-    if (n < sizeof(T) * 8) {
-        mask += static_cast<T>(static_cast<T>(1) << n);
-    }
-    return mask;
-}
-
-template <typename T>
-bool bittest(T a, int bit)
-{
-    return (a >> bit) & 1;
-}
-
-/*
- * shift right without undefined behavior for shifts > bit width
- */
-template <typename U>
-constexpr uint64_t shr64(uint64_t a, U shift)
-{
-    return (shift < 64) ? a >> shift : 0;
-}
-
-/*
- * shift left without undefined behavior for shifts > bit width
- */
-template <typename U>
-constexpr uint64_t shl64(uint64_t a, U shift)
-{
-    return (shift < 64) ? a << shift : 0;
-}
-
-inline uint64_t addc64(uint64_t a, uint64_t b, uint64_t carryin, uint64_t* carryout)
-{
-#if defined(RAPIDFUZZ_HAS_BUILTIN_ADDCLL)
-    unsigned long long carry;
-    unsigned long long res = __builtin_addcll(a, b, carryin, &carry);
-    *carryout = carry;
-    return res;
-#elif defined(RAPIDFUZZ_HAS_ADDCARRY_U64)
-    unsigned long long res;
-    *carryout = _addcarry_u64(static_cast<unsigned char>(carryin), a, b, &res);
-    return res;
-#else
-    // this isn't detected as add carry chain by many compilers
-    a += carryin;
-    *carryout = a < carryin;
-    a += b;
-    *carryout |= a < b;
-    return a;
-#endif
-}
-
-template <typename T, typename U>
-constexpr T ceil_div(T a, U divisor)
-{
-    return a / static_cast<T>(divisor) + static_cast<T>(a % static_cast<T>(divisor) != 0);
-}
-
-static inline size_t popcount(uint64_t x)
-{
-    return std::bitset<64>(x).count();
-}
-
-static inline size_t popcount(uint32_t x)
-{
-    return std::bitset<32>(x).count();
-}
-
-static inline size_t popcount(uint16_t x)
-{
-    return std::bitset<16>(x).count();
-}
-
-static inline size_t popcount(uint8_t x)
-{
-    static constexpr uint8_t bit_count[256] = {
-        0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5,
-        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
-        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
-        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
-        1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
-        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
-        2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
-        3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7, 4, 5, 5, 6, 5, 6, 6, 7, 5, 6, 6, 7, 6, 7, 7, 8};
-    return bit_count[x];
-}
-
-template <typename T>
-RAPIDFUZZ_CONSTEXPR_CXX14 T rotl(T x, unsigned int n)
-{
-    unsigned int num_bits = std::numeric_limits<T>::digits;
-    assert(n < num_bits);
-    unsigned int count_mask = num_bits - 1;
-
-#if _MSC_VER && !defined(__clang__)
-#    pragma warning(push)
-/* unary minus operator applied to unsigned type, result still unsigned */
-#    pragma warning(disable : 4146)
-#endif
-    return (x << n) | (x >> (-n & count_mask));
-#if _MSC_VER && !defined(__clang__)
-#    pragma warning(pop)
-#endif
-}
-
-/**
- * Extract the lowest set bit from a. If no bits are set in a returns 0.
- */
-template <typename T>
-constexpr T blsi(T a)
-{
-#if _MSC_VER && !defined(__clang__)
-#    pragma warning(push)
-/* unary minus operator applied to unsigned type, result still unsigned */
-#    pragma warning(disable : 4146)
-#endif
-    return a & -a;
-#if _MSC_VER && !defined(__clang__)
-#    pragma warning(pop)
-#endif
-}
-
-/**
- * Clear the lowest set bit in a.
- */
-template <typename T>
-constexpr T blsr(T x)
-{
-    return x & (x - 1);
-}
-
-/**
- * Sets all the lower bits of the result to 1 up to and including lowest set bit (=1) in a.
- * If a is zero, blsmsk sets all bits to 1.
- */
-template <typename T>
-constexpr T blsmsk(T a)
-{
-    return a ^ (a - 1);
-}
-
-#if defined(_MSC_VER) && !defined(__clang__)
-static inline unsigned int countr_zero(uint32_t x)
-{
-    unsigned long trailing_zero = 0;
-    _BitScanForward(&trailing_zero, x);
-    return trailing_zero;
-}
-
-#    if defined(_M_ARM) || defined(_M_X64)
-static inline unsigned int countr_zero(uint64_t x)
-{
-    unsigned long trailing_zero = 0;
-    _BitScanForward64(&trailing_zero, x);
-    return trailing_zero;
-}
-#    else
-static inline unsigned int countr_zero(uint64_t x)
-{
-    uint32_t msh = (uint32_t)(x >> 32);
-    uint32_t lsh = (uint32_t)(x & 0xFFFFFFFF);
-    if (lsh != 0) return countr_zero(lsh);
-    return 32 + countr_zero(msh);
-}
-#    endif
-
-#else /*  gcc / clang */
-static inline unsigned int countr_zero(uint32_t x)
-{
-    return static_cast<unsigned int>(__builtin_ctz(x));
-}
-
-static inline unsigned int countr_zero(uint64_t x)
-{
-    return static_cast<unsigned int>(__builtin_ctzll(x));
-}
-#endif
-
-static inline unsigned int countr_zero(uint16_t x)
-{
-    return countr_zero(static_cast<uint32_t>(x));
-}
-
-static inline unsigned int countr_zero(uint8_t x)
-{
-    return countr_zero(static_cast<uint32_t>(x));
-}
-
-#if defined(_MSC_VER) && !defined(__clang__)
-static inline unsigned int countl_zero(uint32_t x)
-{
-    unsigned long index = 0;
-    _BitScanReverse(&index, x);
-    return 31 - index;
-}
-
-#    if defined(_M_ARM) || defined(_M_X64)
-static inline unsigned int countl_zero(uint64_t x)
-{
-    unsigned long index = 0;
-    _BitScanReverse64(&index, x);
-    return 63 - index;
-}
-#    else
-static inline unsigned int countl_zero(uint64_t x)
-{
-    uint32_t msh = (uint32_t)(x >> 32);
-    uint32_t lsh = (uint32_t)(x & 0xFFFFFFFF);
-    if (msh != 0) return countl_zero(msh);
-    return 32 + countl_zero(lsh);
-}
-#    endif
-#else /*  gcc / clang */
-static inline unsigned int countl_zero(uint32_t x)
-{
-    return static_cast<unsigned int>(__builtin_clz(x));
-}
-
-static inline unsigned int countl_zero(uint64_t x)
-{
-    return static_cast<unsigned int>(__builtin_clzll(x));
-}
-#endif
-
-template <typename T, T N, T Pos = 0, bool IsEmpty = (N == 0)>
-struct UnrollImpl;
-
-template <typename T, T N, T Pos>
-struct UnrollImpl<T, N, Pos, false> {
-    template <typename F>
-    static RAPIDFUZZ_FORCE_INLINE void call(F&& f)
-    {
-        RAPIDFUZZ_FORCE_INLINE_CALLS f(Pos);
-        UnrollImpl<T, N - 1, Pos + 1>::call(std::forward<F>(f));
-    }
-};
-
-template <typename T, T N, T Pos>
-struct UnrollImpl<T, N, Pos, true> {
-    template <typename F>
-    static void call(F&&)
-    {}
-};
-
-template <typename T, T N, class F>
-RAPIDFUZZ_CONSTEXPR_CXX14 RAPIDFUZZ_FORCE_INLINE void unroll(F&& f)
-{
-    UnrollImpl<T, N>::call(f);
-}
 
 } // namespace detail
 } // namespace rapidfuzz
@@ -4027,11 +4091,11 @@ struct MultiShortPatternStorage {
     {
         size_t vec_size = get_vec_size();
         size_t simd_vec_count = ceil_div(count, vec_size);
-        return ceil_div(simd_vec_count * vec_size * MaxLen, 64);
+        return ceil_div(checked_mul(simd_vec_count, vec_size, MaxLen), 64);
     }
 
     explicit MultiShortPatternStorage(size_t count)
-        : input_count(count), pos(0), PM(find_block_count(count) * 64)
+        : input_count(count), pos(0), PM(checked_mul(find_block_count(count), 64))
     {}
 
     /* number of results, which are written (multiple of the vector size) */
@@ -4096,7 +4160,7 @@ struct MultiLongPatternStorage {
         : input_count(count),
           pos(0),
           block_stride(std::max<size_t>(1, ceil_div(longest_len, 64))),
-          PM(ceil_div(count, get_lanes()) * block_stride * get_lanes() * 64),
+          PM(checked_mul(ceil_div(count, get_lanes()), block_stride, get_lanes(), 64)),
           group_blocks(ceil_div(count, get_lanes()), 0)
     {
         str_lens.resize(result_count());
@@ -5126,6 +5190,17 @@ auto SplittedSentenceView<InputIt>::join() const -> std::vector<CharT>
         joined.insert(joined.end(), sentence_iter->begin(), sentence_iter->end());
     }
     return joined;
+}
+
+template <typename CharT>
+SplittedSentenceView<const CharT*> rebase_tokens(const SplittedSentenceView<const CharT*>& tokens,
+                                                 const CharT* old_base, const CharT* new_base)
+{
+    RangeVec<const CharT*> words;
+    words.reserve(tokens.word_count());
+    for (const auto& word : tokens.words())
+        words.emplace_back(new_base + (word.begin() - old_base), new_base + (word.end() - old_base));
+    return SplittedSentenceView<const CharT*>(std::move(words));
 }
 
 } // namespace detail
@@ -6742,11 +6817,12 @@ void damerau_levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVe
     if (!any_active) return;
 
     /* blocks which are not part of the band yet are still in their initial state */
-    std::vector<uint64_t> VP(words * lanes, ~UINT64_C(0));
-    std::vector<uint64_t> VN(words * lanes, 0);
-    std::vector<uint64_t> PMs(words * lanes, 0);
-    std::vector<uint64_t> TXs(words * lanes, 0);
-    std::vector<uint64_t> TXIs(words * lanes, 0);
+    const size_t state_size = checked_mul(words, lanes);
+    std::vector<uint64_t> VP(state_size, ~UINT64_C(0));
+    std::vector<uint64_t> VN(state_size, 0);
+    std::vector<uint64_t> PMs(state_size, 0);
+    std::vector<uint64_t> TXs(state_size, 0);
+    std::vector<uint64_t> TXIs(state_size, 0);
 
     /* T is the score D[64 * first_block][column] of the row above the first block of the band */
     std::array<uint64_t, lanes> T;
@@ -7103,9 +7179,9 @@ void damerau_levenshtein_trace_pass(DLTracePass& out, const Range<InputIt1>& s1,
     const int64_t len1 = static_cast<int64_t>(s1.size());
     const int64_t len2 = static_cast<int64_t>(s2.size());
     const int64_t maxVal = len1 + len2 + 2;
-    const size_t size = s1.size() + 2;
+    const size_t size = checked_add(s1.size(), 2);
 
-    std::vector<int64_t> buffer(3 * size, maxVal);
+    std::vector<int64_t> buffer(checked_mul(3, size), maxVal);
     int64_t* R2 = buffer.data() + 1;
     int64_t* R1 = R2 + size;
     int64_t* R = R1 + size;
@@ -8886,7 +8962,7 @@ void lcs_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<InputIt2> 
     size_t cutoff = lcs_cutoff_from_max_dist(s1.size(), s2.size(), max);
     size_t band_width = (s1.size() - cutoff) + 1 + (s2.size() - cutoff);
     size_t band_words = std::min(ceil_div(s1.size(), 64), band_width / 64 + 2);
-    size_t matrix_size = band_words * 8 * s2.size();
+    size_t matrix_size = saturating_mul(band_words * 8, s2.size());
     if (matrix_size < 1024 * 1024 || s1.size() < 65 || s2.size() < 10) {
         lcs_align(editops, s1, s2, max, src_pos, dest_pos, editop_pos);
     }
@@ -10281,7 +10357,7 @@ jaro_similarity_simd_long_s2(MutableRange<double> scores, const detail::BlockPat
     size_t result_index = 0;
 
     size_t s2_block_count = detail::ceil_div(s2.size(), sizeof(VecType) * 8);
-    AlignedAlloc memory(2 * s2_block_count * sizeof(native_simd<VecType>));
+    AlignedAlloc memory(checked_mul(2, s2_block_count, sizeof(native_simd<VecType>)));
 
     native_simd<VecType>* T_flag = static_cast<native_simd<VecType>*>(memory.memory);
     // reuse the same memory since counter is only required in the first half of the algorithm while
@@ -11306,7 +11382,7 @@ struct MultiSmallBandStorage {
           pos(0),
           longest_len(max_len),
           blocks(ceil_div(max_len, static_cast<size_t>(W)) + 3),
-          PM(ceil_div(count, batch_size) * blocks * words_per_vec * 64),
+          PM(checked_mul(ceil_div(count, batch_size), blocks, words_per_vec, 64)),
           str_lens(result_count(), 0),
           lens(result_count(), 0),
           regular(result_count(), 0),
@@ -11688,7 +11764,7 @@ size_t levenshtein_mbleven2018(const Range<InputIt1>& s1, const Range<InputIt2>&
     assert(len1 > 0);
     assert(len2 > 0);
     assert(!char_equal(*s1.begin(), *s2.begin()));
-    assert(!char_equal(*std::prev(s1.end()), *std::prev(s2.end())));
+    assert(!char_equal(s1.back(), s2.back()));
 
     if (len1 < len2) return levenshtein_mbleven2018(s2, s1, max);
 
@@ -13463,7 +13539,7 @@ void levenshtein_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<In
     max = std::min(max, std::max(s1.size(), s2.size()));
     size_t full_band = std::min(s1.size(), 2 * max + 1);
 
-    size_t matrix_size = 2 * full_band * s2.size() / 8;
+    size_t matrix_size = saturating_mul(2, full_band, s2.size()) / 8;
     if (s1.size() < 65 || s2.size() < 10) {
         /* a band does not help for tiny inputs, so a guess is not required */
         levenshtein_align(editops, s1, s2, std::max(s1.size(), s2.size()), src_pos, dest_pos, editop_pos);
@@ -13567,7 +13643,7 @@ Editops generalized_levenshtein_editops(Range<InputIt1> s1, Range<InputIt2> s2,
     const size_t cols = len2 + 1;
 
     /* D(i, j) = cost of turning s1[:i] into s2[:j] */
-    std::vector<size_t> D((len1 + 1) * cols);
+    std::vector<size_t> D(checked_mul(checked_add(len1, 1), cols));
     for (size_t j = 0; j <= len2; ++j)
         D[j] = j * ins;
 
@@ -14738,11 +14814,12 @@ void osa_simd_blockwise(size_t* dists, const BlockPatternMatchVector& PM, size_t
         }
     }
 
-    std::vector<uint64_t> VP(words * lanes, ~UINT64_C(0));
-    std::vector<uint64_t> VN(words * lanes, 0);
+    const size_t state_size = checked_mul(words, lanes);
+    std::vector<uint64_t> VP(state_size, ~UINT64_C(0));
+    std::vector<uint64_t> VN(state_size, 0);
     /* D0 and PM of the previous row of every block. They are required for transpositions */
-    std::vector<uint64_t> D0s(words * lanes, 0);
-    std::vector<uint64_t> PMs(words * lanes, 0);
+    std::vector<uint64_t> D0s(state_size, 0);
+    std::vector<uint64_t> PMs(state_size, 0);
 
     /* T is the score D[64 * first_block][column] of the row above the first block of the band */
     std::array<uint64_t, lanes> T;
@@ -15464,7 +15541,7 @@ void osa_align_hirschberg(Editops& editops, Range<InputIt1> s1, Range<InputIt2> 
     max = std::min(max, std::max(s1.size(), s2.size()));
     size_t full_band = std::min(s1.size(), 2 * max + 1);
 
-    size_t matrix_size = 2 * full_band * s2.size() / 8;
+    size_t matrix_size = saturating_mul(2, full_band, s2.size()) / 8;
     if (s1.size() < 65 || s2.size() < 10) {
         /* a band does not help for tiny inputs, so a guess is not required */
         osa_align(editops, s1, s2, std::max(s1.size(), s2.size()), src_pos, dest_pos, editop_pos);
@@ -17558,6 +17635,17 @@ struct CachedTokenSetRatio {
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
+    CachedTokenSetRatio(const CachedTokenSetRatio& other)
+        : s1(other.s1), tokens_s1(detail::rebase_tokens(other.tokens_s1, other.s1.data(), s1.data()))
+    {}
+    CachedTokenSetRatio(CachedTokenSetRatio&&) = default;
+    CachedTokenSetRatio& operator=(const CachedTokenSetRatio& other)
+    {
+        if (this != &other) *this = CachedTokenSetRatio(other);
+        return *this;
+    }
+    CachedTokenSetRatio& operator=(CachedTokenSetRatio&&) = default;
+
 private:
     std::vector<CharT1> s1;
     detail::SplittedSentenceView<const CharT1*> tokens_s1;
@@ -17647,6 +17735,17 @@ struct CachedPartialTokenSetRatio {
      */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
+
+    CachedPartialTokenSetRatio(const CachedPartialTokenSetRatio& other)
+        : s1(other.s1), tokens_s1(detail::rebase_tokens(other.tokens_s1, other.s1.data(), s1.data()))
+    {}
+    CachedPartialTokenSetRatio(CachedPartialTokenSetRatio&&) = default;
+    CachedPartialTokenSetRatio& operator=(const CachedPartialTokenSetRatio& other)
+    {
+        if (this != &other) *this = CachedPartialTokenSetRatio(other);
+        return *this;
+    }
+    CachedPartialTokenSetRatio& operator=(CachedPartialTokenSetRatio&&) = default;
 
 private:
     std::vector<CharT1> s1;
@@ -17740,6 +17839,20 @@ struct CachedTokenRatio {
      */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
+
+    CachedTokenRatio(const CachedTokenRatio& other)
+        : s1(other.s1),
+          s1_tokens(detail::rebase_tokens(other.s1_tokens, other.s1.data(), s1.data())),
+          s1_sorted(other.s1_sorted),
+          cached_ratio_s1_sorted(other.cached_ratio_s1_sorted)
+    {}
+    CachedTokenRatio(CachedTokenRatio&&) = default;
+    CachedTokenRatio& operator=(const CachedTokenRatio& other)
+    {
+        if (this != &other) *this = CachedTokenRatio(other);
+        return *this;
+    }
+    CachedTokenRatio& operator=(CachedTokenRatio&&) = default;
 
 private:
     std::vector<CharT1> s1;
@@ -17836,6 +17949,19 @@ struct CachedPartialTokenRatio {
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
+    CachedPartialTokenRatio(const CachedPartialTokenRatio& other)
+        : s1(other.s1),
+          tokens_s1(detail::rebase_tokens(other.tokens_s1, other.s1.data(), s1.data())),
+          s1_sorted(other.s1_sorted)
+    {}
+    CachedPartialTokenRatio(CachedPartialTokenRatio&&) = default;
+    CachedPartialTokenRatio& operator=(const CachedPartialTokenRatio& other)
+    {
+        if (this != &other) *this = CachedPartialTokenRatio(other);
+        return *this;
+    }
+    CachedPartialTokenRatio& operator=(CachedPartialTokenRatio&&) = default;
+
 private:
     std::vector<CharT1> s1;
     detail::SplittedSentenceView<const CharT1*> tokens_s1;
@@ -17921,6 +18047,21 @@ struct CachedWRatio {
      */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
+
+    CachedWRatio(const CachedWRatio& other)
+        : s1(other.s1),
+          cached_partial_ratio(other.cached_partial_ratio),
+          tokens_s1(detail::rebase_tokens(other.tokens_s1, other.s1.data(), s1.data())),
+          s1_sorted(other.s1_sorted),
+          blockmap_s1_sorted(other.blockmap_s1_sorted)
+    {}
+    CachedWRatio(CachedWRatio&&) = default;
+    CachedWRatio& operator=(const CachedWRatio& other)
+    {
+        if (this != &other) *this = CachedWRatio(other);
+        return *this;
+    }
+    CachedWRatio& operator=(CachedWRatio&&) = default;
 
 private:
     // todo somehow implement this using other ratios with creating PatternMatchVector
@@ -18518,7 +18659,8 @@ public:
         const size_t window_size = len2 - len1 + 1;
         const size_t suffix_size = len1 - 1;
 
-        m_storage.resize(s1_rev_size + s2_size + h_size + v_size + prefix_size + window_size + suffix_size);
+        m_storage.resize(
+            checked_add(s1_rev_size, s2_size, h_size, v_size, prefix_size, window_size, suffix_size));
         T* next = m_storage.data();
         auto take = [&next](size_t size) {
             T* p = next;

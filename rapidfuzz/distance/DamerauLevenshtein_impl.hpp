@@ -226,11 +226,12 @@ void damerau_levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVe
     if (!any_active) return;
 
     /* blocks which are not part of the band yet are still in their initial state */
-    std::vector<uint64_t> VP(words * lanes, ~UINT64_C(0));
-    std::vector<uint64_t> VN(words * lanes, 0);
-    std::vector<uint64_t> PMs(words * lanes, 0);
-    std::vector<uint64_t> TXs(words * lanes, 0);
-    std::vector<uint64_t> TXIs(words * lanes, 0);
+    const size_t state_size = checked_mul(words, lanes);
+    std::vector<uint64_t> VP(state_size, ~UINT64_C(0));
+    std::vector<uint64_t> VN(state_size, 0);
+    std::vector<uint64_t> PMs(state_size, 0);
+    std::vector<uint64_t> TXs(state_size, 0);
+    std::vector<uint64_t> TXIs(state_size, 0);
 
     /* T is the score D[64 * first_block][column] of the row above the first block of the band */
     std::array<uint64_t, lanes> T;
@@ -589,9 +590,9 @@ void damerau_levenshtein_trace_pass(DLTracePass& out, const Range<InputIt1>& s1,
     const int64_t len1 = static_cast<int64_t>(s1.size());
     const int64_t len2 = static_cast<int64_t>(s2.size());
     const int64_t maxVal = len1 + len2 + 2;
-    const size_t size = s1.size() + 2;
+    const size_t size = checked_add(s1.size(), 2);
 
-    std::vector<int64_t> buffer(3 * size, maxVal);
+    std::vector<int64_t> buffer(checked_mul(3, size), maxVal);
     int64_t* R2 = buffer.data() + 1;
     int64_t* R1 = R2 + size;
     int64_t* R = R1 + size;
