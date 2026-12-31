@@ -85,7 +85,8 @@ size_t smith_waterman_similarity(const Range<InputIt1>& s1, const Range<InputIt2
         if (static_cast<size_t>(best) == maximum) return maximum;
         if (!smith_waterman_can_reach_target(rows_left, s1.size(), static_cast<size_t>(weights.match),
                                              static_cast<size_t>(row_best), static_cast<size_t>(best),
-                                             score_cutoff)) {
+                                             score_cutoff))
+        {
             break;
         }
     }
@@ -155,8 +156,10 @@ ScoreAlignment<size_t> smith_waterman_alignment(const Range<InputIt1>& s1, const
             }
         }
         ++s2_pos;
-        if (!smith_waterman_can_reach_target(s2.size() - s2_pos, s1.size(), static_cast<size_t>(weights.match),
-                                             static_cast<size_t>(row_best), res.score, score_cutoff)) {
+        if (!smith_waterman_can_reach_target(s2.size() - s2_pos, s1.size(),
+                                             static_cast<size_t>(weights.match),
+                                             static_cast<size_t>(row_best), res.score, score_cutoff))
+        {
             break;
         }
     }

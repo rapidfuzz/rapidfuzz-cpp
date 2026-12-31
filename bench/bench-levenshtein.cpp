@@ -330,7 +330,8 @@ BENCHMARK_TEMPLATE(BM_Levenshtein_Long_Multi, Char)->Apply(levenshtein_multi_sho
 
 /* MultiLevenshteinShort vs CachedLevenshtein with very small score cutoffs.
  * Similar == true: all strings are copies of one base string with 0-3 substitutions, so a large part of the
- * pairs is within the cutoff. Otherwise independent random strings are used, which are almost all rejected. */
+ * pairs is within the cutoff. Otherwise independent random strings are used, which are almost all rejected.
+ */
 template <typename Charset>
 struct ShortCutoffData {
     std::vector<Str<Charset>> seq1;

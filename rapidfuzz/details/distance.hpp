@@ -587,7 +587,9 @@ protected:
                                 double score_cutoff) const
     {
         _converted_scores(
-            scores, score_count, s2, cutoff_norm_dist_to_dist<ResType>(longest_maximum(s2), cutoff_norm_sim_to_norm_dist(score_cutoff)),
+            scores, score_count, s2,
+            cutoff_norm_dist_to_dist<ResType>(longest_maximum(s2),
+                                              cutoff_norm_sim_to_norm_dist(score_cutoff)),
             [](ResType native, ResType maximum) {
                 return 1.0 - norm_distance(T::to_distance(native, maximum), maximum);
             },

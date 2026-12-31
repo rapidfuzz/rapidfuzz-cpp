@@ -168,7 +168,8 @@ RAPIDFUZZ_NOINLINE size_t common_suffix_length_long(const CharT* a_end, const Ch
         if (diff != 0) return i + trailing_equal_chars<CharT>(diff);
     }
 
-    while (i < limit && char_equal(a_end[-static_cast<ptrdiff_t>(i) - 1], b_end[-static_cast<ptrdiff_t>(i) - 1]))
+    while (i < limit &&
+           char_equal(a_end[-static_cast<ptrdiff_t>(i) - 1], b_end[-static_cast<ptrdiff_t>(i) - 1]))
         ++i;
     return i;
 }
@@ -190,7 +191,8 @@ inline size_t common_suffix_length(const CharT* a_end, const CharT* b_end, size_
     }
 
     size_t i = 0;
-    while (i < limit && char_equal(a_end[-static_cast<ptrdiff_t>(i) - 1], b_end[-static_cast<ptrdiff_t>(i) - 1]))
+    while (i < limit &&
+           char_equal(a_end[-static_cast<ptrdiff_t>(i) - 1], b_end[-static_cast<ptrdiff_t>(i) - 1]))
         ++i;
     return i;
 }

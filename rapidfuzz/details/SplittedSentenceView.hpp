@@ -86,7 +86,6 @@ auto SplittedSentenceView<InputIt>::join() const -> std::vector<CharT>
     return joined;
 }
 
-
 template <typename CharT>
 SplittedSentenceView<const CharT*> rebase_tokens(const SplittedSentenceView<const CharT*>& tokens,
                                                  const CharT* old_base, const CharT* new_base)

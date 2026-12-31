@@ -6,7 +6,6 @@
 
 #include <cmath>
 #include <cstdint>
-#include <cstdint>
 #include <list>
 #include <rapidfuzz/distance.hpp>
 #include <rapidfuzz/fuzz.hpp>
@@ -80,7 +79,8 @@ TEST_CASE("char and char32_t: distances are independent of score_cutoff")
 {
     SECTION("levenshtein")
     {
-        std::string s1 = "\xe9\xe8" "a ";
+        std::string s1 = "\xe9\xe8"
+                         "a ";
         std::u32string s2 = U"\u00e9";
         REQUIRE(rapidfuzz::levenshtein_distance(s1, s2) == 3);
         REQUIRE(rapidfuzz::levenshtein_distance(s1, s2, {1, 1, 1}, 3) == 3);
@@ -88,7 +88,8 @@ TEST_CASE("char and char32_t: distances are independent of score_cutoff")
     SECTION("indel")
     {
         std::string s1 = "\xe8";
-        std::u32string s2 = U"\u00e9\u00e9\u00e8" "b";
+        std::u32string s2 = U"\u00e9\u00e9\u00e8"
+                            "b";
         REQUIRE(rapidfuzz::indel_distance(s1, s2) == 3);
         REQUIRE(rapidfuzz::indel_distance(s1, s2, 3) == 3);
     }
@@ -106,34 +107,43 @@ TEST_CASE("char and char32_t: fuzz scorers are independent of score_cutoff")
     using namespace rapidfuzz;
     SECTION("ratio")
     {
-        std::string s1 = "\xe9" "a";
-        std::u32string s2 = U"\u00e9" "ba";
+        std::string s1 = "\xe9"
+                         "a";
+        std::u32string s2 = U"\u00e9"
+                            "ba";
         REQUIRE(near(fuzz::ratio(s1, s2), 80.0));
         REQUIRE(near(fuzz::ratio(s1, s2, 50), 80.0));
     }
     SECTION("QRatio")
     {
-        std::string s1 = "\xe9" "b";
-        std::u32string s2 = U"b\u00e9" "b";
+        std::string s1 = "\xe9"
+                         "b";
+        std::u32string s2 = U"b\u00e9"
+                            "b";
         REQUIRE(near(fuzz::QRatio(s1, s2, 50), 80.0));
     }
     SECTION("partial_ratio")
     {
-        std::string s1 = "  \xe8" "b";
-        std::u32string s2 = U"a\u00e8" "b\u00e9";
+        std::string s1 = "  \xe8"
+                         "b";
+        std::u32string s2 = U"a\u00e8"
+                            "b\u00e9";
         REQUIRE(near(fuzz::partial_ratio(s1, s2, 50), fuzz::partial_ratio(s1, s2)));
         REQUIRE(fuzz::partial_ratio(s1, s2, 50) > 50);
     }
     SECTION("token_sort_ratio")
     {
         std::string s1 = "\xe8\xe8";
-        std::u32string s2 = U"\u00e8\u00e8" "a";
+        std::u32string s2 = U"\u00e8\u00e8"
+                            "a";
         REQUIRE(near(fuzz::token_sort_ratio(s1, s2, 50), 80.0));
     }
     SECTION("token_set_ratio")
     {
-        std::string s1 = "\xe9" "a";
-        std::u32string s2 = U"\u00e8\u00e9" "a";
+        std::string s1 = "\xe9"
+                         "a";
+        std::u32string s2 = U"\u00e8\u00e9"
+                            "a";
         REQUIRE(near(fuzz::token_set_ratio(s1, s2, 50), 80.0));
     }
     SECTION("token_ratio")
@@ -144,8 +154,10 @@ TEST_CASE("char and char32_t: fuzz scorers are independent of score_cutoff")
     }
     SECTION("partial_token_ratio")
     {
-        std::string s1 = "\xe8" "b a";
-        std::u32string s2 = U"a\u00e8" "b\u00e9";
+        std::string s1 = "\xe8"
+                         "b a";
+        std::u32string s2 = U"a\u00e8"
+                            "b\u00e9";
         REQUIRE(near(fuzz::partial_token_ratio(s1, s2, 50), fuzz::partial_token_ratio(s1, s2)));
         REQUIRE(fuzz::partial_token_ratio(s1, s2, 50) > 50);
     }

@@ -515,9 +515,9 @@ TEST_CASE("CachedDamerauLevenshtein")
             std::string s1 = gen(len1);
             std::string s2;
             switch (engine() % 6) {
-            case 0: s2 = gen(1 + engine() % 10); break;                      /* much shorter */
-            case 1: s2 = gen(len1 * 4 + engine() % 50); break;               /* much longer */
-            case 2: s2 = gen(len1); break;                                   /* unrelated */
+            case 0: s2 = gen(1 + engine() % 10); break;        /* much shorter */
+            case 1: s2 = gen(len1 * 4 + engine() % 50); break; /* much longer */
+            case 2: s2 = gen(len1); break;                     /* unrelated */
             case 3: /* long common prefix and suffix, edit in the middle */
                 s2 = s1;
                 if (s2.size() > 4) std::swap(s2[s2.size() / 2], s2[s2.size() / 2 + 1]);

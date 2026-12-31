@@ -247,9 +247,8 @@ void osa_hyrroe2003_simd(MutableRange<size_t> scores, const detail::BlockPattern
  * Requires max <= 31 and len1 > max for all active lanes.
  */
 template <typename InputIt2>
-void osa_simd_small_band(size_t* dists, const BlockPatternMatchVector& PM, size_t word_offset,
-                                 size_t words, const size_t* lens1, const bool* active,
-                                 const Range<InputIt2>& s2, size_t max)
+void osa_simd_small_band(size_t* dists, const BlockPatternMatchVector& PM, size_t word_offset, size_t words,
+                         const size_t* lens1, const bool* active, const Range<InputIt2>& s2, size_t max)
 {
 #    ifdef RAPIDFUZZ_AVX2
     using namespace simd_avx2;
@@ -981,7 +980,8 @@ void osa_recover_alignment(Editops& editops, const Range<InputIt1>& s1, const Ra
         }
         /* Transposition */
         else if (row > 1 && col > 1 && char_equal(s1[col - 1], s2[row - 2]) &&
-                 char_equal(s1[col - 2], s2[row - 1])) {
+                 char_equal(s1[col - 2], s2[row - 1]))
+        {
             assert(dist > 0);
             dist--;
             col -= 2;

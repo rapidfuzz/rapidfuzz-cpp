@@ -302,8 +302,8 @@ private:
         }
 
         size_t new_score_cutoff = detail::ceil_div(score_cutoff, weights.insert_cost);
-        detail::levenshtein_hyrroe2003_simd<VecType>(scores_, storage.PM, str_lens.data(),
-                                                     str_masks.data(), s2, new_score_cutoff);
+        detail::levenshtein_hyrroe2003_simd<VecType>(scores_, storage.PM, str_lens.data(), str_masks.data(),
+                                                     s2, new_score_cutoff);
 
         if (weights.insert_cost != 1) {
             for (size_t i = 0; i < result_count(); ++i) {
@@ -448,8 +448,9 @@ private:
                                      std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiLevenshteinSmallBand<MaxCutoff>, size_t>;
 
-    using Lane = typename std::conditional<MaxCutoff == 3, uint8_t,
-                                           typename std::conditional<MaxCutoff == 7, uint16_t, uint32_t>::type>::type;
+    using Lane =
+        typename std::conditional<MaxCutoff == 3, uint8_t,
+                                  typename std::conditional<MaxCutoff == 7, uint16_t, uint32_t>::type>::type;
     using Storage = detail::MultiSmallBandStorage<Lane>;
 
 public:

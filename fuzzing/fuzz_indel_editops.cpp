@@ -13,8 +13,7 @@ void validate_editops(const std::vector<uint8_t>& s1, const std::vector<uint8_t>
     rapidfuzz::Editops ops = rapidfuzz::indel_editops(s1, s2, score_hint);
     if (ops.size() != score) throw std::logic_error("indel_editops returned wrong number of edits");
 
-    if (s2 != ops.apply<std::vector<uint8_t>>(s1, s2))
-        throw std::logic_error("indel_editops failed");
+    if (s2 != ops.apply<std::vector<uint8_t>>(s1, s2)) throw std::logic_error("indel_editops failed");
 }
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)

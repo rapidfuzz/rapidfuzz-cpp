@@ -48,11 +48,12 @@ struct SmallBandBatch {
 };
 
 /**
- * @brief bitvectors of strings for the small band algorithm with lanes of type T, which supports score cutoffs
- * up to (W - 2) / 2 (3 for uint8_t, 7 for uint16_t, 15 for uint32_t), since the band has to fit into a lane.
+ * @brief bitvectors of strings for the small band algorithm with lanes of type T, which supports score
+ * cutoffs up to (W - 2) / 2 (3 for uint8_t, 7 for uint16_t, 15 for uint32_t), since the band has to fit into
+ * a lane.
  *
- * Uses the layout of MultiShortPatternStorage with MaxLen = W, with one register per W characters of a string.
- * The first register of every string is empty.
+ * Uses the layout of MultiShortPatternStorage with MaxLen = W, with one register per W characters of a
+ * string. The first register of every string is empty.
  *
  * Strings are processed in batches of batch_size strings.
  */

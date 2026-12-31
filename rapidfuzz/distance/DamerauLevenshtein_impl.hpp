@@ -164,8 +164,8 @@ void damerau_levenshtein_bitparallel_simd(MutableRange<size_t> scores, const Blo
 
 /*
  * Blockwise Damerau-Levenshtein distance (see damerau_levenshtein_bitparallel_block) of a group of
- * native_simd<uint64_t>::size strings (one per lane) against s2. See MultiLongPatternStorage for the layout of
- * the bit vectors.
+ * native_simd<uint64_t>::size strings (one per lane) against s2. See MultiLongPatternStorage for the layout
+ * of the bit vectors.
  *
  * The band only depends on the diagonals, so all lanes process the same blocks in every column. It is the
  * union of the bands of all lanes. Instead of tracking the score of the last row of every lane, the distance
@@ -243,9 +243,7 @@ void damerau_levenshtein_simd_blockwise(size_t* dists, const BlockPatternMatchVe
 
     /* carry of a + b = sum (bitwise, no unsigned 64 bit compare required) */
     auto carry_of = [](const native_simd<uint64_t>& a, const native_simd<uint64_t>& b,
-                       const native_simd<uint64_t>& sum) {
-        return ((a & b) | andnot(a | b, sum)) >> 63;
-    };
+                       const native_simd<uint64_t>& sum) { return ((a & b) | andnot(a | b, sum)) >> 63; };
 
     auto iter_s2 = s2.begin();
     for (ptrdiff_t col = 1; col <= n; ++col, ++iter_s2) {

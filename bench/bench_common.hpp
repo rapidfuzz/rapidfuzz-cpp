@@ -125,7 +125,6 @@ struct LongStrings {
     }
 };
 
-
 inline size_t get_cutoff(const benchmark::State& state)
 {
     size_t cutoff = static_cast<size_t>(state.range(1));
@@ -138,4 +137,3 @@ inline void set_counters(benchmark::State& state, size_t num)
     state.counters["InvRate"] = benchmark::Counter(static_cast<double>(num),
                                                    benchmark::Counter::kIsRate | benchmark::Counter::kInvert);
 }
-
