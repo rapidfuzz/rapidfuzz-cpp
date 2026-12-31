@@ -191,6 +191,8 @@ size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const R
     for (size_t i = 0; i <= std::min(len1, band_up); ++i)
         cache[i] = i * del;
 
+    auto iter_s1_first = s1.begin();
+    size_t first_col = 1;
     size_t row = 0;
     for (const auto& ch2 : s2) {
         ++row;
@@ -212,8 +214,10 @@ size_t generalized_levenshtein_wagner_fischer(const Range<InputIt1>& s1, const R
         }
 
         if (i > hi) continue;
-        auto it1 = s1.begin();
-        std::advance(it1, static_cast<ptrdiff_t>(i - 1));
+        std::advance(iter_s1_first, static_cast<ptrdiff_t>(i - first_col));
+        first_col = i;
+
+        auto it1 = iter_s1_first;
         for (; i <= hi; ++i, ++it1) {
             size_t up = cache[i];
             size_t cur = diag;
