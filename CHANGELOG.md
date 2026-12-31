@@ -1,5 +1,11 @@
 ## Changelog
 
+## [4.2.1]
+
+### Fixed
+- Fix character truncation in Levenshtein small band kernel
+  This could lead to out of bound writes in levenshtein_editops
+
 ## [4.2.0] - 2026-12-27
 
 ### Performance

@@ -11,6 +11,7 @@
 #include <rapidfuzz/details/types.hpp>
 #include <rapidfuzz/distance/Levenshtein.hpp>
 #include <string>
+#include <vector>
 
 #include "examples/ocr.hpp"
 #include "examples/pythonLevenshteinIssue9.hpp"
@@ -347,6 +348,45 @@ TEST_CASE("Levenshtein_editops[fuzzing_regressions]")
         std::string s2 = str_multiply(std::string("ccccca"), 8 * 64);
         rapidfuzz::Editops ops = rapidfuzz::levenshtein_editops(s1, s2);
         REQUIRE(s2 == ops.apply<std::basic_string<char>>(s1, s2));
+    }
+}
+
+TEST_CASE("Levenshtein[mixed character widths do not alias]")
+{
+    /* A character of a wider s2 must never match a character of a narrower s1, which only equals its low
+     * bits (e.g. U+24E46 vs U+4E46). The small band kernel used to truncate s2 to the type of s1, which
+     * made the distance too small and made levenshtein_editops write out of bounds. */
+    std::vector<uint16_t> s1(2100, 0x4E46);
+    std::vector<uint32_t> s1_wide(s1.begin(), s1.end());
+    std::vector<uint32_t> s2(2100, 0x24E46);
+
+    SECTION("distance with score_cutoff")
+    {
+        for (size_t cutoff : {4, 10, 31, 64})
+            REQUIRE(rapidfuzz::levenshtein_distance(s1, s2, {1, 1, 1}, cutoff) == cutoff + 1);
+    }
+
+    SECTION("editops")
+    {
+        rapidfuzz::Editops ops = rapidfuzz::levenshtein_editops(s1, s2);
+        REQUIRE(ops.size() == rapidfuzz::levenshtein_distance(s1_wide, s2));
+        REQUIRE(s2 == ops.apply<std::vector<uint32_t>>(s1, s2));
+    }
+
+    SECTION("editops with few edits")
+    {
+        /* mostly equal strings with sparse aliasing characters, so the banded kernel is used */
+        std::vector<uint16_t> a;
+        std::vector<uint32_t> a_wide, b;
+        for (size_t i = 0; i < 2100; ++i) {
+            uint32_t c = 0x4E00 + (i * 7) % 13;
+            a.push_back(static_cast<uint16_t>(c));
+            a_wide.push_back(c);
+            b.push_back(i % 50 == 0 ? c | 0x20000 : c);
+        }
+        rapidfuzz::Editops ops = rapidfuzz::levenshtein_editops(a, b);
+        REQUIRE(ops.size() == rapidfuzz::levenshtein_distance(a_wide, b));
+        REQUIRE(b == ops.apply<std::vector<uint32_t>>(a, b));
     }
 }
 

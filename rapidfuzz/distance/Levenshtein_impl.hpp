@@ -1159,7 +1159,7 @@ auto levenshtein_hyrroe2003_small_band(const Range<InputIt1>& s1, const Range<In
 
     /* score can decrease along the horizontal, but not along the diagonal */
     size_t break_score = 2 * max + s2.size() - (s1.size());
-    HybridGrowingHashmap<typename Range<InputIt1>::value_type, std::pair<ptrdiff_t, uint64_t>> PM;
+    HybridGrowingHashmap<uint64_t, std::pair<ptrdiff_t, uint64_t>> PM;
 
     auto iter_s1 = s1.begin();
     for (ptrdiff_t j = -static_cast<ptrdiff_t>(max); j < 0; ++iter_s1, ++j) {
