@@ -142,6 +142,30 @@ struct canonical_iterator<T*> {
 template <typename Iter>
 using canonical_iterator_t = typename canonical_iterator<Iter>::type;
 
+/*
+ * std::advance and std::prev do nothing for negative distances when the iterator category is
+ * input_iterator_tag. C++20 views (e.g. views::transform with a function returning by value) are tagged this
+ * way, but can still be decremented.
+ */
+template <typename Iter>
+void retreat(Iter& it, ptrdiff_t n, std::random_access_iterator_tag)
+{
+    it -= n;
+}
+
+template <typename Iter>
+void retreat(Iter& it, ptrdiff_t n, std::input_iterator_tag)
+{
+    for (; n > 0; --n)
+        --it;
+}
+
+template <typename Iter>
+void retreat(Iter& it, ptrdiff_t n)
+{
+    retreat(it, n, typename std::iterator_traits<Iter>::iterator_category());
+}
+
 template <typename Iter>
 class Range {
     static_assert(std::is_same<Iter, canonical_iterator_t<Iter>>::value,
@@ -219,7 +243,7 @@ public:
 
     void remove_suffix(size_t n)
     {
-        std::advance(_last, -static_cast<ptrdiff_t>(n));
+        retreat(_last, static_cast<ptrdiff_t>(n));
         _size -= n;
     }
 
@@ -241,7 +265,9 @@ public:
 
     value_type back() const
     {
-        return *(_last - 1);
+        Iter it = _last;
+        retreat(it, 1);
+        return *it;
     }
 
     Range<reverse_iterator> reversed() const

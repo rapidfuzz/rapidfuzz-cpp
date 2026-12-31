@@ -10,6 +10,7 @@
 - Fix handling when mixing int32_t and uint32_t iterators
 - Fix copy construction of CachedTokenSetRatio, CachedPartialTokenSetRatio,
   CachedTokenRatio, CachedPartialTokenRatio, CachedWRatio
+- fix handling for C++20 views tagged as input iterators
 
 ## [4.2.0] - 2026-12-27
 

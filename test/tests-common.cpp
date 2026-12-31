@@ -11,6 +11,9 @@
 #include <cstdint>
 #include <deque>
 #include <list>
+#if __has_include(<ranges>)
+#    include <ranges>
+#endif
 #include <random>
 #include <rapidfuzz/details/GrowingHashmap.hpp>
 #include <rapidfuzz/details/common.hpp>
@@ -446,3 +449,54 @@ TEST_CASE("copying hashmaps")
     map = copy;
     REQUIRE(map.get(static_cast<uint32_t>(1000)) == 2);
 }
+
+#if defined(__cpp_lib_ranges) && __cplusplus >= 202002L
+/*
+ * The iterators of views::transform with a function returning by value can be decremented, but are tagged as
+ * input iterators. std::advance and std::prev do not go backwards for them, which left the end of a Range
+ * unchanged by remove_suffix, while its size shrank.
+ */
+TEST_CASE("ranges over transform views can remove a suffix")
+{
+    const std::string text = "kowboys";
+    auto view = text | std::views::transform([](char c) { return c; });
+    static_assert(std::is_same<std::iterator_traits<decltype(view.begin())>::iterator_category,
+                               std::input_iterator_tag>::value,
+                  "the view has to be tagged as input iterator");
+
+    auto range = rapidfuzz::detail::make_range(view.begin(), view.end());
+    range.remove_suffix(3);
+    REQUIRE(range.size() == 4);
+    REQUIRE(std::distance(range.begin(), range.end()) == 4);
+    REQUIRE(range.back() == 'b');
+}
+
+TEST_CASE("distances of transform views match the distances of the strings")
+{
+    auto lower = [](char c) { return static_cast<char>(c | 0x20); };
+    const std::string s1 = "KOWBOYS";
+    const std::string s2 = "DALLASCOWBOYS";
+    auto v1 = s1 | std::views::transform(lower);
+    auto v2 = s2 | std::views::transform(lower);
+
+    REQUIRE(rapidfuzz::levenshtein_distance(v1, v2) == 7);
+    REQUIRE(rapidfuzz::osa_distance(v1, v2) == 7);
+    REQUIRE(rapidfuzz::indel_distance(v1, v2) == 8);
+    REQUIRE(rapidfuzz::lcs_seq_distance(v1, v2) == 7);
+    REQUIRE(rapidfuzz::levenshtein_distance(v1.begin(), v1.end(), v2.begin(), v2.end()) == 7);
+}
+
+TEST_CASE("distances of filtered transform views match the distances of the strings")
+{
+    auto alnum = [](char c) { return c != '-' && c != ' '; };
+    auto lower = [](char c) { return static_cast<char>(c | 0x20); };
+    const std::string s1 = "KOW-BOYS";
+    const std::string s2 = "DALLAS COW-BOYS";
+    auto v1 = s1 | std::views::filter(alnum) | std::views::transform(lower);
+    auto v2 = s2 | std::views::filter(alnum) | std::views::transform(lower);
+
+    REQUIRE(rapidfuzz::levenshtein_distance(v1.begin(), v1.end(), v2.begin(), v2.end()) == 7);
+    REQUIRE(rapidfuzz::osa_distance(v1.begin(), v1.end(), v2.begin(), v2.end()) == 7);
+    REQUIRE(rapidfuzz::indel_distance(v1.begin(), v1.end(), v2.begin(), v2.end()) == 8);
+}
+#endif
