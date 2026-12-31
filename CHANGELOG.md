@@ -17,6 +17,7 @@
 ### Changed
 - `experimental::MultiLevenshteinLong`, `experimental::MultiOSALong` and `experimental::MultiDamerauLevenshteinLong`
   no longer need to know the length of the longest on construction
+- improve validation for invalid Opcodes/Editops
 
 ## [4.2.0] - 2026-12-27
 

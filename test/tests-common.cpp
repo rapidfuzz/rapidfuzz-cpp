@@ -5,11 +5,13 @@
 #else
 #    include <catch2/catch_approx.hpp>
 #    include <catch2/catch_test_macros.hpp>
+#    include <catch2/matchers/catch_matchers.hpp>
 #endif
 
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <limits>
 #include <iterator>
 #include <list>
 #if __has_include(<ranges>)
@@ -144,6 +146,191 @@ TEST_CASE("converting the remaining editops to opcodes keeps the whole suffix")
     auto mid = ops.apply<std::string>(s1, s2);
     auto rest = ops.remove_subsequence(ops);
     REQUIRE(rapidfuzz::Opcodes(rest).apply<std::string>(mid, s2) == s2);
+}
+
+TEST_CASE("moved-from editops / opcodes are empty")
+{
+    const auto editops = rapidfuzz::levenshtein_editops(std::string("cat"), std::string("coat"));
+    const rapidfuzz::Opcodes opcodes = editops;
+
+    {
+        rapidfuzz::Editops src = editops;
+        rapidfuzz::Editops dest = std::move(src);
+        REQUIRE(dest == editops);
+        REQUIRE(src == rapidfuzz::Editops());
+
+        src = std::move(dest);
+        REQUIRE(src == editops);
+        REQUIRE(dest == rapidfuzz::Editops());
+    }
+
+    {
+        rapidfuzz::Opcodes src = opcodes;
+        rapidfuzz::Opcodes dest = std::move(src);
+        REQUIRE(dest == opcodes);
+        REQUIRE(src == rapidfuzz::Opcodes());
+
+        src = std::move(dest);
+        REQUIRE(src == opcodes);
+        REQUIRE(dest == rapidfuzz::Opcodes());
+    }
+}
+
+TEST_CASE("slicing with a step past the end only selects the first element")
+{
+    const int step = std::numeric_limits<int>::max();
+
+    auto ops = rapidfuzz::levenshtein_editops(std::string("aaaa"), std::string("bbbb"));
+    auto ops_slice = ops.slice(1, 4, step);
+    REQUIRE(ops_slice.size() == 1);
+    REQUIRE(ops_slice[0] == ops[1]);
+
+    rapidfuzz::Opcodes opcodes(rapidfuzz::levenshtein_editops(std::string("abab"), std::string("acac")));
+    auto opcodes_slice = opcodes.slice(1, 4, step);
+    REQUIRE(opcodes_slice.size() == 1);
+    REQUIRE(opcodes_slice[0] == opcodes[1]);
+}
+
+TEST_CASE("converting editops that move backwards to opcodes throws")
+{
+    using rapidfuzz::EditType;
+    auto to_opcodes = [](size_t src_len, size_t dest_len, std::initializer_list<rapidfuzz::EditOp> list) {
+        rapidfuzz::Editops ops;
+        ops.set_src_len(src_len);
+        ops.set_dest_len(dest_len);
+        ops.insert(ops.end(), list);
+        return rapidfuzz::Opcodes(ops);
+    };
+
+    REQUIRE_THROWS_AS(to_opcodes(6, 6, {{EditType::Replace, 3, 3}, {EditType::Replace, 0, 0}}),
+                      std::invalid_argument);
+    REQUIRE_THROWS_AS(to_opcodes(6, 6, {{EditType::Replace, 3, 3}, {EditType::Replace, 0, 5}}),
+                      std::invalid_argument);
+    REQUIRE_THROWS_AS(to_opcodes(6, 6, {{EditType::Replace, 3, 3}, {EditType::Replace, 5, 0}}),
+                      std::invalid_argument);
+    REQUIRE_THROWS_AS(
+        to_opcodes(6, 6, {{EditType::Transpose, 2, 2, 3, 3}, {EditType::Transpose, 0, 0, 1, 1}}),
+        std::invalid_argument);
+
+    /* the strings end before the last editop does */
+    REQUIRE_THROWS_AS(to_opcodes(2, 6, {{EditType::Replace, 3, 3}}), std::invalid_argument);
+    REQUIRE_THROWS_AS(to_opcodes(6, 2, {{EditType::Replace, 3, 3}}), std::invalid_argument);
+
+    /* positions at SIZE_MAX, where the end of the opcode overflows to 0 */
+    REQUIRE_THROWS_AS(to_opcodes(6, 6, {{EditType::Delete, SIZE_MAX, 0}, {EditType::Delete, 0, 0}}),
+                      std::invalid_argument);
+    REQUIRE_THROWS_AS(to_opcodes(6, 6, {{EditType::Insert, 0, SIZE_MAX}}), std::invalid_argument);
+    REQUIRE_THROWS_AS(to_opcodes(6, 6, {{EditType::Transpose, SIZE_MAX - 1, 0, SIZE_MAX, 1}}),
+                      std::invalid_argument);
+}
+
+TEST_CASE("converting opcodes to editops respects both ranges")
+{
+    using rapidfuzz::EditType;
+
+    SECTION("replace with ranges of different length")
+    {
+        std::string s1 = "cat";
+        std::string s2 = "court";
+
+        rapidfuzz::Opcodes opcodes;
+        opcodes.set_src_len(3);
+        opcodes.set_dest_len(5);
+        opcodes.emplace_back(EditType::None, 0, 1, 0, 1);
+        opcodes.emplace_back(EditType::Replace, 1, 2, 1, 4);
+        opcodes.emplace_back(EditType::None, 2, 3, 4, 5);
+
+        rapidfuzz::Editops expected;
+        expected.set_src_len(3);
+        expected.set_dest_len(5);
+        expected.emplace_back(EditType::Replace, 1, 1);
+        expected.emplace_back(EditType::Insert, 2, 2);
+        expected.emplace_back(EditType::Insert, 2, 3);
+
+        REQUIRE(rapidfuzz::Editops(opcodes) == expected);
+        REQUIRE(rapidfuzz::Editops(opcodes).apply<std::string>(s1, s2) == s2);
+        REQUIRE(rapidfuzz::Editops(opcodes.inverse()) == expected.inverse());
+        REQUIRE(rapidfuzz::Editops(opcodes.inverse()).apply<std::string>(s2, s1) == s1);
+    }
+
+    SECTION("invalid ranges")
+    {
+        std::vector<rapidfuzz::Opcode> invalid = {
+            /* an insert that has a source range, a delete that has a destination range */
+            {EditType::Insert, 1, 2, 1, 3},
+            {EditType::Delete, 1, 3, 1, 2},
+            /* ranges that end before they begin */
+            {EditType::Replace, 0, 3, 2, 1},
+            {EditType::Replace, 2, 1, 0, 3},
+            {EditType::Insert, 1, 1, 3, 1},
+            {EditType::Delete, 3, 1, 1, 1},
+            {EditType::Transpose, 3, 1, 0, 2},
+        };
+
+        for (const auto& op : invalid)
+            REQUIRE_THROWS_AS(rapidfuzz::Editops(rapidfuzz::Opcodes(1, op)), std::invalid_argument);
+    }
+}
+
+TEST_CASE("remove_subsequence rejects remaining editops that do not fit the source string")
+{
+    using rapidfuzz::EditType;
+    rapidfuzz::Editops ops;
+    ops.set_src_len(4);
+    ops.set_dest_len(6);
+
+    SECTION("src_pos in front of the string")
+    {
+        ops.emplace_back(EditType::Delete, 0, 0);
+        ops.emplace_back(EditType::Delete, 0, 1);
+        ops.emplace_back(EditType::Replace, 1, 1);
+        REQUIRE_THROWS_AS(ops.remove_subsequence(ops.slice(0, 2)), std::invalid_argument);
+    }
+
+    SECTION("src_pos behind the string")
+    {
+        ops.emplace_back(EditType::Replace, 3, 0);
+        ops.emplace_back(EditType::Delete, 3, 1);
+        REQUIRE_THROWS_AS(ops.remove_subsequence(ops.slice(1, 2)), std::invalid_argument);
+    }
+
+    SECTION("src_pos overflows")
+    {
+        ops.emplace_back(EditType::Insert, 0, 0);
+        ops.emplace_back(EditType::Replace, SIZE_MAX, 1);
+        REQUIRE_THROWS_AS(ops.remove_subsequence(ops.slice(0, 1)), std::invalid_argument);
+    }
+
+    SECTION("src_pos2 in front of the string")
+    {
+        ops.emplace_back(EditType::Transpose, 0, 2, 1, 3);
+        ops.emplace_back(EditType::Delete, 0, 4);
+        ops.emplace_back(EditType::Delete, 0, 5);
+        REQUIRE_THROWS_AS(ops.remove_subsequence(ops.slice(1, 3)), std::invalid_argument);
+    }
+
+    SECTION("src_pos2 behind the string")
+    {
+        ops.emplace_back(EditType::Transpose, 0, 0, 3, 1);
+        ops.emplace_back(EditType::Delete, 3, 2);
+        REQUIRE_THROWS_AS(ops.remove_subsequence(ops.slice(1, 2)), std::invalid_argument);
+    }
+
+    SECTION("src_len")
+    {
+        for (size_t i = 0; i < 5; ++i)
+            ops.emplace_back(EditType::Delete, 0, i);
+        REQUIRE_THROWS_AS(ops.remove_subsequence(ops), std::invalid_argument);
+    }
+
+    SECTION("an Insert can be at the end of the string")
+    {
+        ops.emplace_back(EditType::Delete, 3, 3);
+        ops.emplace_back(EditType::Insert, 4, 3);
+        auto rest = ops.remove_subsequence(ops.slice(0, 1));
+        REQUIRE(rest.get_src_len() == 3);
+        REQUIRE(rest[0] == rapidfuzz::EditOp(EditType::Insert, 3, 3));
+    }
 }
 
 namespace {
@@ -312,6 +499,19 @@ TEST_CASE("transpose editops")
         incomplete.set_dest_len(2);
         incomplete.emplace_back(EditType::Transpose, 0, 0, 3, 1);
         REQUIRE_THROWS_AS(rapidfuzz::Opcodes(incomplete), std::invalid_argument);
+
+        rapidfuzz::Editops huge(3, rapidfuzz::EditOp(EditType::Insert, 0, 0));
+        huge[1].dest_pos = 1;
+        huge[2] = rapidfuzz::EditOp(EditType::Transpose, 0, 2, SIZE_MAX, 3);
+        REQUIRE_THROWS_AS(rapidfuzz::Opcodes(huge), std::invalid_argument);
+
+        rapidfuzz::Editops wide;
+        for (size_t i = 0; i < 3; ++i)
+            wide.emplace_back(EditType::Insert, 0, i);
+        wide.emplace_back(EditType::Transpose, 0, 3, SIZE_MAX, 4);
+        REQUIRE_THROWS_WITH(rapidfuzz::Opcodes(wide), "transpose operation without its deletes / inserts");
+        REQUIRE_THROWS_WITH(rapidfuzz::Opcodes(wide.inverse()),
+                            "transpose operation without its deletes / inserts");
     }
 
     SECTION("random alignments with transpositions")

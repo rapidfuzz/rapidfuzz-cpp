@@ -131,8 +131,8 @@ auto vector_slice(const Vec& vec, int start, int stop, int step) -> Vec
     int count = (stop - 1 - start) / step + 1;
     new_vec.reserve(static_cast<size_t>(count));
 
-    for (int i = start; i < stop; i += step)
-        new_vec.push_back(vec[static_cast<size_t>(i)]);
+    for (int i = 0; i < count; ++i)
+        new_vec.push_back(vec[static_cast<size_t>(start + i * step)]);
 
     return new_vec;
 }
@@ -194,7 +194,7 @@ public:
     /** @brief Converts Opcodes into the corresponding edit operations */
     Editops(const Opcodes& other);
 
-    Editops(Editops&& other) noexcept
+    Editops(Editops&& other) noexcept : src_len(0), dest_len(0)
     {
         swap(other);
     }
@@ -330,7 +330,8 @@ public:
 
     /**
      * @brief Returns the edit operations that remain after removing `subsequence`
-     * @throws std::invalid_argument if `subsequence` is not a subsequence of the edit operations
+     * @throws std::invalid_argument if `subsequence` is not a subsequence of the edit operations, or if the
+     * operations that are left do not fit into the source string once `subsequence` was applied
      */
     Editops remove_subsequence(const Editops& subsequence) const
     {
@@ -347,14 +348,20 @@ public:
         auto op_end = end();
         size_t result_pos = 0;
 
+        /* a hand-built list can delete one character several times, so a corrected position can wrap */
+        auto shift = [](size_t pos, ptrdiff_t by) -> size_t {
+            size_t shifted = pos + static_cast<size_t>(by);
+            if ((by < 0) != (shifted < pos)) throw std::invalid_argument("List of edit operations invalid");
+            return shifted;
+        };
+
         /* A Transpose that is kept has to be corrected for the removed operations up to its second
          * position. The ones before it are part of offset, but the Delete / Insert operations between the
          * transposed characters follow it in the sequence, so they have to be looked up. sub_index is the
          * first operation of the subsequence, which was not removed yet. */
         auto add_kept = [&](const EditOp& op, size_t sub_index) {
             result[result_pos] = op;
-            result[result_pos].src_pos =
-                static_cast<size_t>(static_cast<ptrdiff_t>(result[result_pos].src_pos) + offset);
+            result[result_pos].src_pos = shift(op.src_pos, offset);
 
             if (op.type == EditType::Transpose) {
                 ptrdiff_t offset2 = offset;
@@ -366,8 +373,7 @@ public:
                     else if (subsequence[k].type == EditType::Delete && subsequence[k].src_pos < op.src_pos2)
                         offset2--;
                 }
-                result[result_pos].src_pos2 =
-                    static_cast<size_t>(static_cast<ptrdiff_t>(op.src_pos2) + offset2);
+                result[result_pos].src_pos2 = shift(op.src_pos2, offset2);
             }
             result_pos++;
         };
@@ -396,7 +402,14 @@ public:
             add_kept(*op_iter, sub_index);
 
         /* The remaining operations start from the string after applying the subsequence. */
-        result.set_src_len(static_cast<size_t>(static_cast<ptrdiff_t>(src_len) + offset));
+        result.set_src_len(shift(src_len, offset));
+
+        for (const auto& op : result) {
+            size_t pos = (op.type == EditType::Transpose) ? std::max(op.src_pos, op.src_pos2) : op.src_pos;
+            if (pos > result.src_len || (pos == result.src_len && op.type != EditType::Insert))
+                throw std::invalid_argument("List of edit operations invalid");
+        }
+
         return result;
     }
 
@@ -450,7 +463,7 @@ public:
 
     Opcodes(const Editops& other);
 
-    Opcodes(Opcodes&& other) noexcept
+    Opcodes(Opcodes&& other) noexcept : src_len(0), dest_len(0)
     {
         swap(other);
     }
@@ -605,20 +618,37 @@ inline Editops::Editops(const Opcodes& other)
     src_len = other.get_src_len();
     dest_len = other.get_dest_len();
     for (const auto& op : other) {
+        if (op.type != EditType::None && (op.src_begin > op.src_end || op.dest_begin > op.dest_end))
+            throw std::invalid_argument("invalid opcode range");
+
         switch (op.type) {
         case EditType::None: break;
 
         case EditType::Replace:
-            for (size_t j = 0; j < op.src_end - op.src_begin; j++)
+        {
+            size_t src_count = op.src_end - op.src_begin;
+            size_t dest_count = op.dest_end - op.dest_begin;
+            size_t common = std::min(src_count, dest_count);
+            for (size_t j = 0; j < common; j++)
                 push_back({EditType::Replace, op.src_begin + j, op.dest_begin + j});
+            /* whatever the longer range has beyond the shared length is deleted / inserted */
+            for (size_t j = common; j < src_count; j++)
+                push_back({EditType::Delete, op.src_begin + j, op.dest_end});
+            for (size_t j = common; j < dest_count; j++)
+                push_back({EditType::Insert, op.src_end, op.dest_begin + j});
             break;
+        }
 
         case EditType::Insert:
+            if (op.src_begin != op.src_end) throw std::invalid_argument("invalid insert opcode");
+
             for (size_t j = 0; j < op.dest_end - op.dest_begin; j++)
                 push_back({EditType::Insert, op.src_begin, op.dest_begin + j});
             break;
 
         case EditType::Delete:
+            if (op.dest_begin != op.dest_end) throw std::invalid_argument("invalid delete opcode");
+
             for (size_t j = 0; j < op.src_end - op.src_begin; j++)
                 push_back({EditType::Delete, op.src_begin + j, op.dest_begin});
             break;
@@ -648,9 +678,17 @@ inline Opcodes::Opcodes(const Editops& other)
     dest_len = other.get_dest_len();
     size_t src_pos = 0;
     size_t dest_pos = 0;
+
+    /* opcodes are contiguous and editops only move forward, so no opcode may end before it begins */
+    auto add_opcode = [&](const Opcode& op) {
+        if (op.src_begin > op.src_end || op.dest_begin > op.dest_end)
+            throw std::invalid_argument("List of edit operations invalid");
+        push_back(op);
+    };
+
     for (size_t i = 0; i < other.size();) {
-        if (src_pos < other[i].src_pos || dest_pos < other[i].dest_pos) {
-            push_back({EditType::None, src_pos, other[i].src_pos, dest_pos, other[i].dest_pos});
+        if (src_pos != other[i].src_pos || dest_pos != other[i].dest_pos) {
+            add_opcode({EditType::None, src_pos, other[i].src_pos, dest_pos, other[i].dest_pos});
             src_pos = other[i].src_pos;
             dest_pos = other[i].dest_pos;
         }
@@ -666,7 +704,7 @@ inline Opcodes::Opcodes(const Editops& other)
 
             /* opcodes describe the transposed range as one block, so all characters between the
              * transposed ones have to be deleted / inserted by the following operations */
-            if (i + deletes + inserts >= other.size())
+            if (deletes + inserts >= other.size() - i)
                 throw std::invalid_argument("transpose operation without its deletes / inserts");
 
             for (size_t j = 1; j <= deletes; ++j) {
@@ -682,16 +720,12 @@ inline Opcodes::Opcodes(const Editops& other)
                     throw std::invalid_argument("transpose operation without its inserts");
             }
 
-            push_back({EditType::Transpose, op.src_pos, op.src_pos2 + 1, op.dest_pos, op.dest_pos2 + 1});
+            add_opcode({EditType::Transpose, op.src_pos, op.src_pos2 + 1, op.dest_pos, op.dest_pos2 + 1});
             src_pos = op.src_pos2 + 1;
             dest_pos = op.dest_pos2 + 1;
             i += 1 + deletes + inserts;
             continue;
         }
-
-        /* editops always move forward. Otherwise the operation does not start at the current position */
-        if (src_pos != other[i].src_pos || dest_pos != other[i].dest_pos)
-            throw std::invalid_argument("List of edit operations invalid");
 
         size_t src_begin = src_pos;
         size_t dest_begin = dest_pos;
@@ -715,11 +749,11 @@ inline Opcodes::Opcodes(const Editops& other)
         } while (i < other.size() && other[i].type == type && src_pos == other[i].src_pos &&
                  dest_pos == other[i].dest_pos);
 
-        push_back({type, src_begin, src_pos, dest_begin, dest_pos});
+        add_opcode({type, src_begin, src_pos, dest_begin, dest_pos});
     }
 
     if (src_pos < other.get_src_len() || dest_pos < other.get_dest_len()) {
-        push_back({EditType::None, src_pos, other.get_src_len(), dest_pos, other.get_dest_len()});
+        add_opcode({EditType::None, src_pos, other.get_src_len(), dest_pos, other.get_dest_len()});
     }
 }
 
