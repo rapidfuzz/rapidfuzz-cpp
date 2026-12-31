@@ -107,6 +107,12 @@ cutoff_norm_dist_to_dist(T maximum, double norm_dist_cutoff)
     return static_cast<T>(std::max(0.0, std::min(static_cast<double>(maximum), dist)));
 }
 
+template <typename T>
+static inline double sim_to_norm_sim(T sim, T maximum)
+{
+    return (maximum != 0) ? static_cast<double>(sim) / static_cast<double>(maximum) : 1.0;
+}
+
 /* lower bound of a score -> lower bound of the score before it is multiplied by scale */
 static inline double cutoff_unscale(double score_cutoff, double scale)
 {

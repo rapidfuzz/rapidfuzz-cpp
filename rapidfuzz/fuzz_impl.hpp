@@ -30,8 +30,11 @@ double ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, d
 template <typename Sentence1, typename Sentence2>
 double ratio(const Sentence1& s1, const Sentence2& s2, const double score_cutoff)
 {
-    double sim = indel_normalized_similarity(s1, s2, detail::cutoff_percent_to_norm_sim(score_cutoff));
-    return fuzz_detail::ratio_from_norm_sim(sim, score_cutoff);
+    auto r1 = detail::make_range(s1);
+    auto r2 = detail::make_range(s2);
+    size_t lensum = r1.size() + r2.size();
+    size_t dist = indel_distance(r1, r2, detail::cutoff_percent_to_dist(lensum, score_cutoff));
+    return fuzz_detail::norm_distance(dist, lensum, score_cutoff);
 }
 
 template <typename CharT1>
@@ -46,9 +49,11 @@ template <typename CharT1>
 template <typename Sentence2>
 double CachedRatio<CharT1>::similarity(const Sentence2& s2, double score_cutoff, double score_hint) const
 {
-    double sim = cached_indel.normalized_similarity(s2, detail::cutoff_percent_to_norm_sim(score_cutoff),
-                                                    detail::cutoff_percent_to_norm_sim(score_hint));
-    return fuzz_detail::ratio_from_norm_sim(sim, score_cutoff);
+    auto r2 = detail::make_range(s2);
+    size_t lensum = s1_len + r2.size();
+    size_t dist = cached_indel.distance(r2, detail::cutoff_percent_to_dist(lensum, score_cutoff),
+                                        detail::cutoff_percent_to_dist(lensum, score_hint));
+    return fuzz_detail::norm_distance(dist, lensum, score_cutoff);
 }
 
 /**********************************************
@@ -56,14 +61,6 @@ double CachedRatio<CharT1>::similarity(const Sentence2& s2, double score_cutoff,
  *********************************************/
 
 namespace fuzz_detail {
-
-static RAPIDFUZZ_CONSTEXPR_CXX14 double norm_distance(size_t dist, size_t lensum, double score_cutoff = 0)
-{
-    double score =
-        (lensum > 0) ? (100.0 - 100.0 * static_cast<double>(dist) / static_cast<double>(lensum)) : 100.0;
-
-    return (score >= score_cutoff) ? score : 0;
-}
 
 static inline size_t score_cutoff_to_distance(double score_cutoff, size_t lensum)
 {
@@ -231,8 +228,7 @@ ScoreAlignment<double> partial_ratio_search(size_t len1, size_t len2, Provider& 
     }
 
     if (best_len != 0) {
-        double score = (1.0 - static_cast<double>(best_dist) / static_cast<double>(best_len)) * 100;
-        if (score >= score_cutoff) res.score = score;
+        res.score = fuzz_detail::norm_distance(best_dist, best_len, score_cutoff);
     }
 
     return res;
@@ -837,10 +833,12 @@ double token_ratio(const std::vector<CharT1>& s1_sorted,
     double result = 0;
     auto s2_sorted = tokens_b.join();
     if (s1_sorted.size() < 65) {
-        double norm_sim = detail::indel_normalized_similarity(
-            blockmap_s1_sorted, detail::make_range(s1_sorted), detail::make_range(s2_sorted),
-            detail::cutoff_percent_to_norm_sim(score_cutoff));
-        result = fuzz_detail::ratio_from_norm_sim(norm_sim, score_cutoff);
+        auto r1 = detail::make_range(s1_sorted);
+        auto r2 = detail::make_range(s2_sorted);
+        size_t lensum = r1.size() + r2.size();
+        size_t dist = detail::indel_distance(blockmap_s1_sorted, r1, r2,
+                                             detail::cutoff_percent_to_dist(lensum, score_cutoff));
+        result = fuzz_detail::norm_distance(dist, lensum, score_cutoff);
     }
     else {
         result = fuzz::ratio(s1_sorted, s2_sorted, score_cutoff);

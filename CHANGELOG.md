@@ -14,6 +14,7 @@
 - Fix hash flooding in the pattern match vectors, which allowed characters above 255 to make the bit-parallel scorers up to ~100x slower
 - Fix integer overflow on 32-bit platforms without SIMD, which made `partial_ratio` fall back to the slow window search for needles with 65536 or more characters
 - Fix off by one in `experimental::MultiOSALong` for transpositions across 64 bit blocks, which could return wrong scores at `score_cutoff`
+- Fix normalized similarities and `fuzz` ratios dropping a score exactly equal to `score_cutoff` due to floating point rounding. They are now computed with a single rounding from the integer distance
 
 ### Changed
 - `experimental::MultiLevenshteinLong`, `experimental::MultiOSALong` and `experimental::MultiDamerauLevenshteinLong`

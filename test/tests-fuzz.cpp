@@ -818,3 +818,30 @@ TEST_CASE("copies of cached token scorers stay valid after the original is destr
     check_copy_of_cached_scorer<fuzz::CachedPartialTokenRatio<char>>();
     check_copy_of_cached_scorer<fuzz::CachedWRatio<char>>();
 }
+
+TEST_CASE("scores at exactly score_cutoff are kept")
+{
+    for (size_t len1 = 1; len1 <= 40; ++len1) {
+        for (size_t len2 = 1; len2 <= 40; ++len2) {
+            for (size_t common = 1; common <= std::min(len1, len2); ++common) {
+                std::string a(len1, 'x');
+                std::string b(len2, 'y');
+                for (size_t i = 0; i < common; ++i)
+                    a[i] = b[i] = 'c';
+
+                const double exact = 200.0 * static_cast<double>(common) / static_cast<double>(len1 + len2);
+                REQUIRE(fuzz::ratio(a, b) == exact);
+                REQUIRE(fuzz::ratio(a, b, exact) == exact);
+                REQUIRE(fuzz::CachedRatio<char>(a).similarity(b, exact) == exact);
+                REQUIRE(fuzz::QRatio(a, b, exact) == exact);
+                REQUIRE(fuzz::token_sort_ratio(a, b, exact) == exact);
+                REQUIRE(fuzz::partial_ratio(a, b, exact) >= exact);
+
+                const double norm_sim = rapidfuzz::indel_normalized_similarity(a, b);
+                REQUIRE(norm_sim == 2.0 * static_cast<double>(common) / static_cast<double>(len1 + len2));
+                REQUIRE(rapidfuzz::indel_normalized_similarity(a, b, norm_sim) == norm_sim);
+                REQUIRE(rapidfuzz::CachedIndel<char>(a).normalized_similarity(b, norm_sim) == norm_sim);
+            }
+        }
+    }
+}

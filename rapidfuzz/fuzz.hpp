@@ -11,10 +11,12 @@ namespace rapidfuzz {
 namespace fuzz {
 
 namespace fuzz_detail {
-inline double ratio_from_norm_sim(double norm_sim, double score_cutoff)
+static RAPIDFUZZ_CONSTEXPR_CXX14 double norm_distance(size_t dist, size_t lensum, double score_cutoff = 0)
 {
-    double score = norm_sim * 100.0;
-    return (score >= score_cutoff) ? score : 0.0;
+    double score =
+        (lensum > 0) ? 100.0 * static_cast<double>(lensum - dist) / static_cast<double>(lensum) : 100.0;
+
+    return (score >= score_cutoff) ? score : 0;
 }
 } /* namespace fuzz_detail */
 
@@ -63,7 +65,7 @@ namespace experimental {
 template <int MaxLen>
 struct MultiRatioShort {
 public:
-    explicit MultiRatioShort(size_t count) : input_count(count), scorer(count)
+    explicit MultiRatioShort(size_t count) : scorer(count)
     {}
 
     MultiRatioShort(const MultiRatioShort&) = default;
@@ -109,15 +111,19 @@ public:
     template <typename Sentence2>
     void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
     {
-        scorer.normalized_similarity(scores, score_count, s2,
-                                     detail::cutoff_percent_to_norm_sim(score_cutoff));
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        for (size_t i = 0; i < input_count; ++i)
-            scores[i] = fuzz_detail::ratio_from_norm_sim(scores[i], score_cutoff);
+        std::vector<size_t> dists(result_count());
+        size_t len2 = static_cast<size_t>(std::distance(detail::to_begin(s2), detail::to_end(s2)));
+        scorer.distance(dists.data(), dists.size(), s2,
+                        detail::cutoff_percent_to_dist(scorer.max_len + len2, score_cutoff));
+
+        for (size_t i = 0; i < scorer.get_input_count(); ++i)
+            scores[i] = fuzz_detail::norm_distance(dists[i], scorer.str_lens[i] + len2, score_cutoff);
     }
 
 private:
-    size_t input_count;
     rapidfuzz::experimental::MultiIndelShort<MaxLen> scorer;
 };
 } /* namespace experimental */
@@ -135,7 +141,8 @@ struct CachedRatio {
      * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
      */
     template <typename InputIt1>
-    CachedRatio(InputIt1 first1, InputIt1 last1) : cached_indel(first1, last1)
+    CachedRatio(InputIt1 first1, InputIt1 last1)
+        : s1_len(static_cast<size_t>(std::distance(first1, last1))), cached_indel(first1, last1)
     {}
 
     /**
@@ -144,7 +151,7 @@ struct CachedRatio {
      * @param s1 sequence that is compared with the sequences passed to `similarity`
      */
     template <typename Sentence1>
-    explicit CachedRatio(const Sentence1& s1) : cached_indel(s1)
+    explicit CachedRatio(const Sentence1& s1) : CachedRatio(detail::to_begin(s1), detail::to_end(s1))
     {}
 
     /**
@@ -169,6 +176,7 @@ struct CachedRatio {
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
     // private:
+    size_t s1_len;
     CachedIndel<CharT1> cached_indel;
 };
 

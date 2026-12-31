@@ -161,6 +161,13 @@ Editops indel_editops(const Sentence1& s1, const Sentence2& s2,
 }
 
 #ifdef RAPIDFUZZ_SIMD
+namespace fuzz {
+namespace experimental {
+template <int MaxLen>
+struct MultiRatioShort;
+} /* namespace experimental */
+} /* namespace fuzz */
+
 namespace experimental {
 template <int MaxLen>
 struct MultiIndelShort : public detail::MultiDistanceBase<MultiIndelShort<MaxLen>, size_t, 0,
@@ -168,6 +175,7 @@ struct MultiIndelShort : public detail::MultiDistanceBase<MultiIndelShort<MaxLen
 private:
     friend detail::MultiDistanceBase<MultiIndelShort<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiIndelShort<MaxLen>, size_t>;
+    friend struct fuzz::experimental::MultiRatioShort<MaxLen>;
 
 public:
     explicit MultiIndelShort(size_t count) : scorer(count)

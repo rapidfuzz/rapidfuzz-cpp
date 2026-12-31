@@ -281,6 +281,16 @@ private:
             s2, score_cutoff, score_hint);
     }
 
+    template <typename InputIt2>
+    double _normalized_similarity(const detail::Range<InputIt2>& s2, double score_cutoff,
+                                  double score_hint) const
+    {
+        if (maximum(s2) == 0 && s1.empty() != s2.empty()) return 0.0;
+
+        return detail::CachedNormalizedMetricBase<CachedSmithWaterman<CharT1>>::_normalized_similarity(
+            s2, score_cutoff, score_hint);
+    }
+
     std::vector<CharT1> s1;
     SmithWatermanWeightTable weights;
 };

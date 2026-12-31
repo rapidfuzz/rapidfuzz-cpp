@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 16:49:10.807678
+//  Generated: 2026-12-31 17:43:16.505902
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -5491,6 +5491,12 @@ cutoff_norm_dist_to_dist(T maximum, double norm_dist_cutoff)
     return static_cast<T>(std::max(0.0, std::min(static_cast<double>(maximum), dist)));
 }
 
+template <typename T>
+static inline double sim_to_norm_sim(T sim, T maximum)
+{
+    return (maximum != 0) ? static_cast<double>(sim) / static_cast<double>(maximum) : 1.0;
+}
+
 /* lower bound of a score -> lower bound of the score before it is multiplied by scale */
 static inline double cutoff_unscale(double score_cutoff, double scale)
 {
@@ -6022,16 +6028,16 @@ struct NormalizedMetricBase {
     static double normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                         Args... args, double score_cutoff, double score_hint)
     {
-        return _normalized_similarity(make_range(first1, last1), make_range(first2, last2),
-                                      std::forward<Args>(args)..., score_cutoff, score_hint);
+        return T::_normalized_similarity(make_range(first1, last1), make_range(first2, last2),
+                                         std::forward<Args>(args)..., score_cutoff, score_hint);
     }
 
     template <typename Sentence1, typename Sentence2>
     static double normalized_similarity(const Sentence1& s1, const Sentence2& s2, Args... args,
                                         double score_cutoff, double score_hint)
     {
-        return _normalized_similarity(make_range(s1), make_range(s2), std::forward<Args>(args)...,
-                                      score_cutoff, score_hint);
+        return T::_normalized_similarity(make_range(s1), make_range(s2), std::forward<Args>(args)...,
+                                         score_cutoff, score_hint);
     }
 
 protected:
@@ -6040,10 +6046,12 @@ protected:
                                        double score_cutoff, double score_hint)
     {
         auto maximum = T::maximum(s1, s2, args...);
+        if (maximum == 0) return 0.0;
+
         auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, score_cutoff);
         auto hint_distance = cutoff_norm_dist_to_dist(maximum, score_hint);
         auto dist = T::_distance(s1, s2, std::forward<Args>(args)..., cutoff_distance, hint_distance);
-        double norm_dist = (maximum != 0) ? static_cast<double>(dist) / static_cast<double>(maximum) : 0.0;
+        double norm_dist = static_cast<double>(dist) / static_cast<double>(maximum);
         return (norm_dist <= score_cutoff) ? norm_dist : 1.0;
     }
 
@@ -6053,9 +6061,15 @@ protected:
     {
         double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
         double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
-        double norm_dist =
-            T::_normalized_distance(s1, s2, std::forward<Args>(args)..., cutoff_score, hint_score);
-        double norm_sim = 1.0 - norm_dist;
+        auto maximum = T::maximum(s1, s2, args...);
+        if (maximum == 0) return (1.0 >= score_cutoff) ? 1.0 : 0.0;
+
+        auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, cutoff_score);
+        auto hint_distance = cutoff_norm_dist_to_dist(maximum, hint_score);
+        auto sim =
+            T::_similarity(s1, s2, std::forward<Args>(args)..., cutoff_dist_to_sim(maximum, cutoff_distance),
+                           cutoff_dist_to_sim(maximum, hint_distance));
+        double norm_sim = sim_to_norm_sim(sim, maximum);
         return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
     }
 
@@ -6229,7 +6243,8 @@ struct CachedNormalizedMetricBase {
     double normalized_similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                                  double score_hint = 0.0) const
     {
-        return _normalized_similarity(make_range(first2, last2), score_cutoff, score_hint);
+        const T& derived = static_cast<const T&>(*this);
+        return derived._normalized_similarity(make_range(first2, last2), score_cutoff, score_hint);
     }
 
     /**
@@ -6246,7 +6261,8 @@ struct CachedNormalizedMetricBase {
     double normalized_similarity(const Sentence2& s2, double score_cutoff = 0.0,
                                  double score_hint = 0.0) const
     {
-        return _normalized_similarity(make_range(s2), score_cutoff, score_hint);
+        const T& derived = static_cast<const T&>(*this);
+        return derived._normalized_similarity(make_range(s2), score_cutoff, score_hint);
     }
 
 protected:
@@ -6255,10 +6271,12 @@ protected:
     {
         const T& derived = static_cast<const T&>(*this);
         auto maximum = derived.maximum(s2);
+        if (maximum == 0) return 0.0;
+
         auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, score_cutoff);
         auto hint_distance = cutoff_norm_dist_to_dist(maximum, score_hint);
         double dist = static_cast<double>(derived._distance(s2, cutoff_distance, hint_distance));
-        double norm_dist = (maximum != 0) ? dist / static_cast<double>(maximum) : 0.0;
+        double norm_dist = dist / static_cast<double>(maximum);
         return (norm_dist <= score_cutoff) ? norm_dist : 1.0;
     }
 
@@ -6268,8 +6286,14 @@ protected:
         double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
         double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
         const T& derived = static_cast<const T&>(*this);
-        double norm_dist = derived._normalized_distance(s2, cutoff_score, hint_score);
-        double norm_sim = 1.0 - norm_dist;
+        auto maximum = derived.maximum(s2);
+        if (maximum == 0) return (1.0 >= score_cutoff) ? 1.0 : 0.0;
+
+        auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, cutoff_score);
+        auto hint_distance = cutoff_norm_dist_to_dist(maximum, hint_score);
+        auto sim = derived._similarity(s2, cutoff_dist_to_sim(maximum, cutoff_distance),
+                                       cutoff_dist_to_sim(maximum, hint_distance));
+        double norm_sim = sim_to_norm_sim(sim, maximum);
         return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
     }
 
@@ -6575,7 +6599,7 @@ protected:
             cutoff_norm_dist_to_dist<ResType>(longest_maximum(s2),
                                               cutoff_norm_sim_to_norm_dist(score_cutoff)),
             [](ResType native, ResType maximum) {
-                return 1.0 - norm_distance(T::to_distance(native, maximum), maximum);
+                return sim_to_norm_sim(T::to_similarity(native, maximum), maximum);
             },
             [score_cutoff](double norm_sim) { return norm_sim >= score_cutoff; }, 0.0);
     }
@@ -6631,6 +6655,11 @@ protected:
     static ResType to_distance(ResType dist, ResType)
     {
         return dist;
+    }
+
+    static ResType to_similarity(ResType dist, ResType maximum)
+    {
+        return maximum - dist;
     }
 
     template <typename InputIt2>
@@ -6711,6 +6740,11 @@ protected:
     static ResType to_distance(ResType sim, ResType maximum)
     {
         return maximum - sim;
+    }
+
+    static ResType to_similarity(ResType sim, ResType)
+    {
+        return sim;
     }
 
     template <typename InputIt2>
@@ -9580,27 +9614,6 @@ size_t indel_distance(const BlockPatternMatchVector& block, const Range<InputIt1
     return (dist <= score_cutoff) ? dist : score_cutoff + 1;
 }
 
-template <typename InputIt1, typename InputIt2>
-double indel_normalized_distance(const BlockPatternMatchVector& block, const Range<InputIt1>& s1,
-                                 const Range<InputIt2>& s2, double score_cutoff)
-{
-    size_t maximum = s1.size() + s2.size();
-    size_t cutoff_distance = cutoff_norm_dist_to_dist<size_t>(maximum, score_cutoff);
-    size_t dist = indel_distance(block, s1, s2, cutoff_distance);
-    double norm_dist = (maximum) ? static_cast<double>(dist) / static_cast<double>(maximum) : 0.0;
-    return (norm_dist <= score_cutoff) ? norm_dist : 1.0;
-}
-
-template <typename InputIt1, typename InputIt2>
-double indel_normalized_similarity(const BlockPatternMatchVector& block, const Range<InputIt1>& s1,
-                                   const Range<InputIt2>& s2, double score_cutoff)
-{
-    double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
-    double norm_dist = indel_normalized_distance(block, s1, s2, cutoff_score);
-    double norm_sim = 1.0 - norm_dist;
-    return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
-}
-
 class Indel : public DistanceBase<Indel, size_t, 0, std::numeric_limits<int64_t>::max()> {
     friend DistanceBase<Indel, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend NormalizedMetricBase<Indel>;
@@ -9783,6 +9796,13 @@ Editops indel_editops(const Sentence1& s1, const Sentence2& s2,
 }
 
 #ifdef RAPIDFUZZ_SIMD
+namespace fuzz {
+namespace experimental {
+template <int MaxLen>
+struct MultiRatioShort;
+} /* namespace experimental */
+} /* namespace fuzz */
+
 namespace experimental {
 template <int MaxLen>
 struct MultiIndelShort : public detail::MultiDistanceBase<MultiIndelShort<MaxLen>, size_t, 0,
@@ -9790,6 +9810,7 @@ struct MultiIndelShort : public detail::MultiDistanceBase<MultiIndelShort<MaxLen
 private:
     friend detail::MultiDistanceBase<MultiIndelShort<MaxLen>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiIndelShort<MaxLen>, size_t>;
+    friend struct fuzz::experimental::MultiRatioShort<MaxLen>;
 
 public:
     explicit MultiIndelShort(size_t count) : scorer(count)
@@ -16970,6 +16991,18 @@ class SmithWaterman : public SimilarityBase<SmithWaterman, size_t, 0, std::numer
         return NormalizedMetricBase<SmithWaterman, SmithWatermanWeightTable>::_normalized_distance(
             s1, s2, weights, score_cutoff, score_hint);
     }
+
+    template <typename InputIt1, typename InputIt2>
+    static double _normalized_similarity(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                         SmithWatermanWeightTable weights, double score_cutoff,
+                                         double score_hint)
+    {
+        if (smith_waterman_maximum(s1.size(), s2.size(), weights) == 0 && s1.empty() != s2.empty())
+            return 0.0;
+
+        return NormalizedMetricBase<SmithWaterman, SmithWatermanWeightTable>::_normalized_similarity(
+            s1, s2, weights, score_cutoff, score_hint);
+    }
 };
 
 } // namespace detail
@@ -17252,6 +17285,16 @@ private:
             s2, score_cutoff, score_hint);
     }
 
+    template <typename InputIt2>
+    double _normalized_similarity(const detail::Range<InputIt2>& s2, double score_cutoff,
+                                  double score_hint) const
+    {
+        if (maximum(s2) == 0 && s1.empty() != s2.empty()) return 0.0;
+
+        return detail::CachedNormalizedMetricBase<CachedSmithWaterman<CharT1>>::_normalized_similarity(
+            s2, score_cutoff, score_hint);
+    }
+
     std::vector<CharT1> s1;
     SmithWatermanWeightTable weights;
 };
@@ -17345,10 +17388,12 @@ namespace rapidfuzz {
 namespace fuzz {
 
 namespace fuzz_detail {
-inline double ratio_from_norm_sim(double norm_sim, double score_cutoff)
+static RAPIDFUZZ_CONSTEXPR_CXX14 double norm_distance(size_t dist, size_t lensum, double score_cutoff = 0)
 {
-    double score = norm_sim * 100.0;
-    return (score >= score_cutoff) ? score : 0.0;
+    double score =
+        (lensum > 0) ? 100.0 * static_cast<double>(lensum - dist) / static_cast<double>(lensum) : 100.0;
+
+    return (score >= score_cutoff) ? score : 0;
 }
 } /* namespace fuzz_detail */
 
@@ -17397,7 +17442,7 @@ namespace experimental {
 template <int MaxLen>
 struct MultiRatioShort {
 public:
-    explicit MultiRatioShort(size_t count) : input_count(count), scorer(count)
+    explicit MultiRatioShort(size_t count) : scorer(count)
     {}
 
     MultiRatioShort(const MultiRatioShort&) = default;
@@ -17443,15 +17488,19 @@ public:
     template <typename Sentence2>
     void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
     {
-        scorer.normalized_similarity(scores, score_count, s2,
-                                     detail::cutoff_percent_to_norm_sim(score_cutoff));
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
 
-        for (size_t i = 0; i < input_count; ++i)
-            scores[i] = fuzz_detail::ratio_from_norm_sim(scores[i], score_cutoff);
+        std::vector<size_t> dists(result_count());
+        size_t len2 = static_cast<size_t>(std::distance(detail::to_begin(s2), detail::to_end(s2)));
+        scorer.distance(dists.data(), dists.size(), s2,
+                        detail::cutoff_percent_to_dist(scorer.max_len + len2, score_cutoff));
+
+        for (size_t i = 0; i < scorer.get_input_count(); ++i)
+            scores[i] = fuzz_detail::norm_distance(dists[i], scorer.str_lens[i] + len2, score_cutoff);
     }
 
 private:
-    size_t input_count;
     rapidfuzz::experimental::MultiIndelShort<MaxLen> scorer;
 };
 } /* namespace experimental */
@@ -17469,7 +17518,8 @@ struct CachedRatio {
      * @brief Overload taking the first sequence as iterator range `[first1, last1)`.
      */
     template <typename InputIt1>
-    CachedRatio(InputIt1 first1, InputIt1 last1) : cached_indel(first1, last1)
+    CachedRatio(InputIt1 first1, InputIt1 last1)
+        : s1_len(static_cast<size_t>(std::distance(first1, last1))), cached_indel(first1, last1)
     {}
 
     /**
@@ -17478,7 +17528,7 @@ struct CachedRatio {
      * @param s1 sequence that is compared with the sequences passed to `similarity`
      */
     template <typename Sentence1>
-    explicit CachedRatio(const Sentence1& s1) : cached_indel(s1)
+    explicit CachedRatio(const Sentence1& s1) : CachedRatio(detail::to_begin(s1), detail::to_end(s1))
     {}
 
     /**
@@ -17503,6 +17553,7 @@ struct CachedRatio {
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
     // private:
+    size_t s1_len;
     CachedIndel<CharT1> cached_indel;
 };
 
@@ -19263,8 +19314,11 @@ double ratio(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2, d
 template <typename Sentence1, typename Sentence2>
 double ratio(const Sentence1& s1, const Sentence2& s2, const double score_cutoff)
 {
-    double sim = indel_normalized_similarity(s1, s2, detail::cutoff_percent_to_norm_sim(score_cutoff));
-    return fuzz_detail::ratio_from_norm_sim(sim, score_cutoff);
+    auto r1 = detail::make_range(s1);
+    auto r2 = detail::make_range(s2);
+    size_t lensum = r1.size() + r2.size();
+    size_t dist = indel_distance(r1, r2, detail::cutoff_percent_to_dist(lensum, score_cutoff));
+    return fuzz_detail::norm_distance(dist, lensum, score_cutoff);
 }
 
 template <typename CharT1>
@@ -19279,9 +19333,11 @@ template <typename CharT1>
 template <typename Sentence2>
 double CachedRatio<CharT1>::similarity(const Sentence2& s2, double score_cutoff, double score_hint) const
 {
-    double sim = cached_indel.normalized_similarity(s2, detail::cutoff_percent_to_norm_sim(score_cutoff),
-                                                    detail::cutoff_percent_to_norm_sim(score_hint));
-    return fuzz_detail::ratio_from_norm_sim(sim, score_cutoff);
+    auto r2 = detail::make_range(s2);
+    size_t lensum = s1_len + r2.size();
+    size_t dist = cached_indel.distance(r2, detail::cutoff_percent_to_dist(lensum, score_cutoff),
+                                        detail::cutoff_percent_to_dist(lensum, score_hint));
+    return fuzz_detail::norm_distance(dist, lensum, score_cutoff);
 }
 
 /**********************************************
@@ -19289,14 +19345,6 @@ double CachedRatio<CharT1>::similarity(const Sentence2& s2, double score_cutoff,
  *********************************************/
 
 namespace fuzz_detail {
-
-static RAPIDFUZZ_CONSTEXPR_CXX14 double norm_distance(size_t dist, size_t lensum, double score_cutoff = 0)
-{
-    double score =
-        (lensum > 0) ? (100.0 - 100.0 * static_cast<double>(dist) / static_cast<double>(lensum)) : 100.0;
-
-    return (score >= score_cutoff) ? score : 0;
-}
 
 static inline size_t score_cutoff_to_distance(double score_cutoff, size_t lensum)
 {
@@ -19464,8 +19512,7 @@ ScoreAlignment<double> partial_ratio_search(size_t len1, size_t len2, Provider& 
     }
 
     if (best_len != 0) {
-        double score = (1.0 - static_cast<double>(best_dist) / static_cast<double>(best_len)) * 100;
-        if (score >= score_cutoff) res.score = score;
+        res.score = fuzz_detail::norm_distance(best_dist, best_len, score_cutoff);
     }
 
     return res;
@@ -20070,10 +20117,12 @@ double token_ratio(const std::vector<CharT1>& s1_sorted,
     double result = 0;
     auto s2_sorted = tokens_b.join();
     if (s1_sorted.size() < 65) {
-        double norm_sim = detail::indel_normalized_similarity(
-            blockmap_s1_sorted, detail::make_range(s1_sorted), detail::make_range(s2_sorted),
-            detail::cutoff_percent_to_norm_sim(score_cutoff));
-        result = fuzz_detail::ratio_from_norm_sim(norm_sim, score_cutoff);
+        auto r1 = detail::make_range(s1_sorted);
+        auto r2 = detail::make_range(s2_sorted);
+        size_t lensum = r1.size() + r2.size();
+        size_t dist = detail::indel_distance(blockmap_s1_sorted, r1, r2,
+                                             detail::cutoff_percent_to_dist(lensum, score_cutoff));
+        result = fuzz_detail::norm_distance(dist, lensum, score_cutoff);
     }
     else {
         result = fuzz::ratio(s1_sorted, s2_sorted, score_cutoff);

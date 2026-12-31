@@ -38,16 +38,16 @@ struct NormalizedMetricBase {
     static double normalized_similarity(InputIt1 first1, InputIt1 last1, InputIt2 first2, InputIt2 last2,
                                         Args... args, double score_cutoff, double score_hint)
     {
-        return _normalized_similarity(make_range(first1, last1), make_range(first2, last2),
-                                      std::forward<Args>(args)..., score_cutoff, score_hint);
+        return T::_normalized_similarity(make_range(first1, last1), make_range(first2, last2),
+                                         std::forward<Args>(args)..., score_cutoff, score_hint);
     }
 
     template <typename Sentence1, typename Sentence2>
     static double normalized_similarity(const Sentence1& s1, const Sentence2& s2, Args... args,
                                         double score_cutoff, double score_hint)
     {
-        return _normalized_similarity(make_range(s1), make_range(s2), std::forward<Args>(args)...,
-                                      score_cutoff, score_hint);
+        return T::_normalized_similarity(make_range(s1), make_range(s2), std::forward<Args>(args)...,
+                                         score_cutoff, score_hint);
     }
 
 protected:
@@ -56,10 +56,12 @@ protected:
                                        double score_cutoff, double score_hint)
     {
         auto maximum = T::maximum(s1, s2, args...);
+        if (maximum == 0) return 0.0;
+
         auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, score_cutoff);
         auto hint_distance = cutoff_norm_dist_to_dist(maximum, score_hint);
         auto dist = T::_distance(s1, s2, std::forward<Args>(args)..., cutoff_distance, hint_distance);
-        double norm_dist = (maximum != 0) ? static_cast<double>(dist) / static_cast<double>(maximum) : 0.0;
+        double norm_dist = static_cast<double>(dist) / static_cast<double>(maximum);
         return (norm_dist <= score_cutoff) ? norm_dist : 1.0;
     }
 
@@ -69,9 +71,15 @@ protected:
     {
         double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
         double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
-        double norm_dist =
-            T::_normalized_distance(s1, s2, std::forward<Args>(args)..., cutoff_score, hint_score);
-        double norm_sim = 1.0 - norm_dist;
+        auto maximum = T::maximum(s1, s2, args...);
+        if (maximum == 0) return (1.0 >= score_cutoff) ? 1.0 : 0.0;
+
+        auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, cutoff_score);
+        auto hint_distance = cutoff_norm_dist_to_dist(maximum, hint_score);
+        auto sim =
+            T::_similarity(s1, s2, std::forward<Args>(args)..., cutoff_dist_to_sim(maximum, cutoff_distance),
+                           cutoff_dist_to_sim(maximum, hint_distance));
+        double norm_sim = sim_to_norm_sim(sim, maximum);
         return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
     }
 
@@ -245,7 +253,8 @@ struct CachedNormalizedMetricBase {
     double normalized_similarity(InputIt2 first2, InputIt2 last2, double score_cutoff = 0.0,
                                  double score_hint = 0.0) const
     {
-        return _normalized_similarity(make_range(first2, last2), score_cutoff, score_hint);
+        const T& derived = static_cast<const T&>(*this);
+        return derived._normalized_similarity(make_range(first2, last2), score_cutoff, score_hint);
     }
 
     /**
@@ -262,7 +271,8 @@ struct CachedNormalizedMetricBase {
     double normalized_similarity(const Sentence2& s2, double score_cutoff = 0.0,
                                  double score_hint = 0.0) const
     {
-        return _normalized_similarity(make_range(s2), score_cutoff, score_hint);
+        const T& derived = static_cast<const T&>(*this);
+        return derived._normalized_similarity(make_range(s2), score_cutoff, score_hint);
     }
 
 protected:
@@ -271,10 +281,12 @@ protected:
     {
         const T& derived = static_cast<const T&>(*this);
         auto maximum = derived.maximum(s2);
+        if (maximum == 0) return 0.0;
+
         auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, score_cutoff);
         auto hint_distance = cutoff_norm_dist_to_dist(maximum, score_hint);
         double dist = static_cast<double>(derived._distance(s2, cutoff_distance, hint_distance));
-        double norm_dist = (maximum != 0) ? dist / static_cast<double>(maximum) : 0.0;
+        double norm_dist = dist / static_cast<double>(maximum);
         return (norm_dist <= score_cutoff) ? norm_dist : 1.0;
     }
 
@@ -284,8 +296,14 @@ protected:
         double cutoff_score = cutoff_norm_sim_to_norm_dist(score_cutoff);
         double hint_score = cutoff_norm_sim_to_norm_dist(score_hint);
         const T& derived = static_cast<const T&>(*this);
-        double norm_dist = derived._normalized_distance(s2, cutoff_score, hint_score);
-        double norm_sim = 1.0 - norm_dist;
+        auto maximum = derived.maximum(s2);
+        if (maximum == 0) return (1.0 >= score_cutoff) ? 1.0 : 0.0;
+
+        auto cutoff_distance = cutoff_norm_dist_to_dist(maximum, cutoff_score);
+        auto hint_distance = cutoff_norm_dist_to_dist(maximum, hint_score);
+        auto sim = derived._similarity(s2, cutoff_dist_to_sim(maximum, cutoff_distance),
+                                       cutoff_dist_to_sim(maximum, hint_distance));
+        double norm_sim = sim_to_norm_sim(sim, maximum);
         return (norm_sim >= score_cutoff) ? norm_sim : 0.0;
     }
 
@@ -591,7 +609,7 @@ protected:
             cutoff_norm_dist_to_dist<ResType>(longest_maximum(s2),
                                               cutoff_norm_sim_to_norm_dist(score_cutoff)),
             [](ResType native, ResType maximum) {
-                return 1.0 - norm_distance(T::to_distance(native, maximum), maximum);
+                return sim_to_norm_sim(T::to_similarity(native, maximum), maximum);
             },
             [score_cutoff](double norm_sim) { return norm_sim >= score_cutoff; }, 0.0);
     }
@@ -647,6 +665,11 @@ protected:
     static ResType to_distance(ResType dist, ResType)
     {
         return dist;
+    }
+
+    static ResType to_similarity(ResType dist, ResType maximum)
+    {
+        return maximum - dist;
     }
 
     template <typename InputIt2>
@@ -727,6 +750,11 @@ protected:
     static ResType to_distance(ResType sim, ResType maximum)
     {
         return maximum - sim;
+    }
+
+    static ResType to_similarity(ResType sim, ResType)
+    {
+        return sim;
     }
 
     template <typename InputIt2>

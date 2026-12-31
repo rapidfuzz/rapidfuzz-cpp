@@ -200,6 +200,18 @@ class SmithWaterman : public SimilarityBase<SmithWaterman, size_t, 0, std::numer
         return NormalizedMetricBase<SmithWaterman, SmithWatermanWeightTable>::_normalized_distance(
             s1, s2, weights, score_cutoff, score_hint);
     }
+
+    template <typename InputIt1, typename InputIt2>
+    static double _normalized_similarity(const Range<InputIt1>& s1, const Range<InputIt2>& s2,
+                                         SmithWatermanWeightTable weights, double score_cutoff,
+                                         double score_hint)
+    {
+        if (smith_waterman_maximum(s1.size(), s2.size(), weights) == 0 && s1.empty() != s2.empty())
+            return 0.0;
+
+        return NormalizedMetricBase<SmithWaterman, SmithWatermanWeightTable>::_normalized_similarity(
+            s1, s2, weights, score_cutoff, score_hint);
+    }
 };
 
 } // namespace detail
