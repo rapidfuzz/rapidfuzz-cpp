@@ -714,7 +714,6 @@ TEST_CASE("distances of filtered transform views match the distances of the stri
 }
 #endif
 
-namespace {
 /* random access iterator, where operator* returns a reference, but operator[] returns a value */
 struct ValueSubscriptIterator {
     using iterator_category = std::random_access_iterator_tag;
@@ -806,7 +805,6 @@ struct ValueSubscriptIterator {
         return a.p >= b.p;
     }
 };
-} // namespace
 
 TEST_CASE("range elements are returned by value")
 {
