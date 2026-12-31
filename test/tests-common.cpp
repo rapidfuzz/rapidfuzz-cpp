@@ -136,6 +136,25 @@ TEST_CASE("apply editops / opcodes that do not fit the strings")
         insert_opcodes.emplace_back(EditType::Insert, 0, 0, 0, 100);
         REQUIRE_THROWS_AS(insert_opcodes.apply<std::vector<uint32_t>>(s1, s2), std::out_of_range);
     }
+
+    /* the source string ends before characters that are replaced / deleted / transposed */
+    {
+        auto replace_ops = rapidfuzz::levenshtein_editops(std::string("abcdef"), std::string("abcdXY"));
+        REQUIRE_THROWS_AS(replace_ops.apply<std::string>("1234", "abcdXY"), std::out_of_range);
+        REQUIRE_THROWS_AS(replace_ops.apply<std::string>("12345", "abcdXY"), std::out_of_range);
+        REQUIRE_THROWS_AS(rapidfuzz::Opcodes(replace_ops).apply<std::string>("1234", "abcdXY"),
+                          std::out_of_range);
+
+        auto delete_ops = rapidfuzz::levenshtein_editops(std::string("ab"), std::string(""));
+        REQUIRE_THROWS_AS(delete_ops.apply<std::string>("a", ""), std::out_of_range);
+        REQUIRE_THROWS_AS(rapidfuzz::Opcodes(delete_ops).apply<std::string>("a", ""), std::out_of_range);
+
+        rapidfuzz::Opcodes transpose_opcodes;
+        transpose_opcodes.set_src_len(2);
+        transpose_opcodes.set_dest_len(2);
+        transpose_opcodes.emplace_back(EditType::Transpose, 0, 2, 0, 2);
+        REQUIRE_THROWS_AS(transpose_opcodes.apply<std::string>("a", "ba"), std::out_of_range);
+    }
 }
 
 TEST_CASE("converting the remaining editops to opcodes keeps the whole suffix")

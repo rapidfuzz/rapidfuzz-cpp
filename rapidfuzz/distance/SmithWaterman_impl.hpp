@@ -3,6 +3,7 @@
 #pragma once
 #include "rapidfuzz/details/Range.hpp"
 #include "rapidfuzz/details/distance.hpp"
+#include "rapidfuzz/details/intrinsics.hpp"
 #include "rapidfuzz/details/types.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -30,7 +31,7 @@ static inline void smith_waterman_check_weights(SmithWatermanWeightTable weights
 static inline size_t smith_waterman_maximum(size_t len1, size_t len2, SmithWatermanWeightTable weights)
 {
     smith_waterman_check_weights(weights);
-    return std::min(len1, len2) * static_cast<size_t>(weights.match);
+    return checked_mul(std::min(len1, len2), static_cast<size_t>(weights.match));
 }
 
 static inline bool smith_waterman_can_reach_target(size_t rows_left, size_t len1, size_t match,

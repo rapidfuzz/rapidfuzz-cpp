@@ -264,6 +264,26 @@ TEST_CASE("smith_waterman[weights]")
     REQUIRE(::smith_waterman_similarity(ab, std::string("acb"), largest) == static_cast<size_t>(max));
     REQUIRE(::smith_waterman_distance(ab, ba, largest) == static_cast<size_t>(max));
     REQUIRE(::smith_waterman_normalized_similarity(ab, ba, largest) == 0.5);
+
+    /* the result type is size_t, so a maximum that does not fit into it is rejected */
+    size_t len = std::numeric_limits<size_t>::max() / 3;
+    REQUIRE(rapidfuzz::detail::smith_waterman_maximum(len, len + 1, {3, -1, -1}) == len * 3);
+    REQUIRE_THROWS_AS(rapidfuzz::detail::smith_waterman_maximum(len + 1, len + 1, {3, -1, -1}),
+                      std::overflow_error);
+#if SIZE_MAX == UINT32_MAX
+    std::string abc = "abc";
+    rapidfuzz::CachedSmithWaterman<char> scorer(abc, largest);
+    REQUIRE_THROWS_AS(rapidfuzz::smith_waterman_distance(abc, abc, largest), std::overflow_error);
+    REQUIRE_THROWS_AS(rapidfuzz::smith_waterman_similarity(abc, abc, largest), std::overflow_error);
+    REQUIRE_THROWS_AS(rapidfuzz::smith_waterman_normalized_distance(abc, abc, largest), std::overflow_error);
+    REQUIRE_THROWS_AS(rapidfuzz::smith_waterman_normalized_similarity(abc, abc, largest),
+                      std::overflow_error);
+    REQUIRE_THROWS_AS(rapidfuzz::smith_waterman_alignment(abc, abc, largest), std::overflow_error);
+    REQUIRE_THROWS_AS(scorer.distance(abc), std::overflow_error);
+    REQUIRE_THROWS_AS(scorer.similarity(abc), std::overflow_error);
+    REQUIRE_THROWS_AS(scorer.normalized_distance(abc), std::overflow_error);
+    REQUIRE_THROWS_AS(scorer.normalized_similarity(abc), std::overflow_error);
+#endif
 }
 
 TEST_CASE("smith_waterman[early_exit]")

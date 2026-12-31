@@ -781,6 +781,7 @@ ReturnType editops_apply_impl(const Editops& ops, InputIt1 first1, InputIt1 last
     size_t pending_src2 = 0;
 
     auto skip_source = [&]() {
+        if (src_pos >= len1) throw std::out_of_range("editops do not fit the source string");
         if (pending && src_pos == pending_src2) pending = false;
         src_pos++;
     };
@@ -857,9 +858,10 @@ ReturnType opcodes_apply_impl(const Opcodes& ops, InputIt1 first1, InputIt1 last
     };
 
     for (const auto& op : ops) {
+        if (op.src_end > len1) throw std::out_of_range("opcodes do not fit the source string");
+
         switch (op.type) {
         case EditType::None:
-            if (op.src_end > len1) throw std::out_of_range("opcodes do not fit the source string");
             if (op.src_begin < op.src_end) {
                 ensure_space(op.src_end - op.src_begin);
                 for (auto i = op.src_begin; i < op.src_end; ++i) {
