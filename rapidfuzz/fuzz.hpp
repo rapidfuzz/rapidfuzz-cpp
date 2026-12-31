@@ -627,6 +627,17 @@ struct CachedTokenSetRatio {
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
+    CachedTokenSetRatio(const CachedTokenSetRatio& other)
+        : s1(other.s1), tokens_s1(detail::rebase_tokens(other.tokens_s1, other.s1.data(), s1.data()))
+    {}
+    CachedTokenSetRatio(CachedTokenSetRatio&&) = default;
+    CachedTokenSetRatio& operator=(const CachedTokenSetRatio& other)
+    {
+        if (this != &other) *this = CachedTokenSetRatio(other);
+        return *this;
+    }
+    CachedTokenSetRatio& operator=(CachedTokenSetRatio&&) = default;
+
 private:
     std::vector<CharT1> s1;
     detail::SplittedSentenceView<const CharT1*> tokens_s1;
@@ -716,6 +727,17 @@ struct CachedPartialTokenSetRatio {
      */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
+
+    CachedPartialTokenSetRatio(const CachedPartialTokenSetRatio& other)
+        : s1(other.s1), tokens_s1(detail::rebase_tokens(other.tokens_s1, other.s1.data(), s1.data()))
+    {}
+    CachedPartialTokenSetRatio(CachedPartialTokenSetRatio&&) = default;
+    CachedPartialTokenSetRatio& operator=(const CachedPartialTokenSetRatio& other)
+    {
+        if (this != &other) *this = CachedPartialTokenSetRatio(other);
+        return *this;
+    }
+    CachedPartialTokenSetRatio& operator=(CachedPartialTokenSetRatio&&) = default;
 
 private:
     std::vector<CharT1> s1;
@@ -809,6 +831,20 @@ struct CachedTokenRatio {
      */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
+
+    CachedTokenRatio(const CachedTokenRatio& other)
+        : s1(other.s1),
+          s1_tokens(detail::rebase_tokens(other.s1_tokens, other.s1.data(), s1.data())),
+          s1_sorted(other.s1_sorted),
+          cached_ratio_s1_sorted(other.cached_ratio_s1_sorted)
+    {}
+    CachedTokenRatio(CachedTokenRatio&&) = default;
+    CachedTokenRatio& operator=(const CachedTokenRatio& other)
+    {
+        if (this != &other) *this = CachedTokenRatio(other);
+        return *this;
+    }
+    CachedTokenRatio& operator=(CachedTokenRatio&&) = default;
 
 private:
     std::vector<CharT1> s1;
@@ -905,6 +941,19 @@ struct CachedPartialTokenRatio {
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
+    CachedPartialTokenRatio(const CachedPartialTokenRatio& other)
+        : s1(other.s1),
+          tokens_s1(detail::rebase_tokens(other.tokens_s1, other.s1.data(), s1.data())),
+          s1_sorted(other.s1_sorted)
+    {}
+    CachedPartialTokenRatio(CachedPartialTokenRatio&&) = default;
+    CachedPartialTokenRatio& operator=(const CachedPartialTokenRatio& other)
+    {
+        if (this != &other) *this = CachedPartialTokenRatio(other);
+        return *this;
+    }
+    CachedPartialTokenRatio& operator=(CachedPartialTokenRatio&&) = default;
+
 private:
     std::vector<CharT1> s1;
     detail::SplittedSentenceView<const CharT1*> tokens_s1;
@@ -990,6 +1039,21 @@ struct CachedWRatio {
      */
     template <typename Sentence2>
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
+
+    CachedWRatio(const CachedWRatio& other)
+        : s1(other.s1),
+          cached_partial_ratio(other.cached_partial_ratio),
+          tokens_s1(detail::rebase_tokens(other.tokens_s1, other.s1.data(), s1.data())),
+          s1_sorted(other.s1_sorted),
+          blockmap_s1_sorted(other.blockmap_s1_sorted)
+    {}
+    CachedWRatio(CachedWRatio&&) = default;
+    CachedWRatio& operator=(const CachedWRatio& other)
+    {
+        if (this != &other) *this = CachedWRatio(other);
+        return *this;
+    }
+    CachedWRatio& operator=(CachedWRatio&&) = default;
 
 private:
     // todo somehow implement this using other ratios with creating PatternMatchVector

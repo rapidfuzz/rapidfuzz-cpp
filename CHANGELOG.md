@@ -8,6 +8,8 @@
 - Fix inconsistent handling of char inside the algorithms.
   This could lead to incorrect results and out of bound writes in levenshtein_editops
 - Fix handling when mixing int32_t and uint32_t iterators
+- Fix copy construction of CachedTokenSetRatio, CachedPartialTokenSetRatio,
+  CachedTokenRatio, CachedPartialTokenRatio, CachedWRatio
 
 ## [4.2.0] - 2026-12-27
 

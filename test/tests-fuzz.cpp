@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <functional>
+#include <memory>
 #include <random>
 
 #include "common.hpp"
@@ -771,3 +772,45 @@ TEST_CASE("Multi scorers know their result_count at compile time")
     require_static_result_count<multi::MultiLevenshteinSmallBand<15>>(size_t(100));
 }
 #endif
+
+template <typename Scorer>
+void check_copy_of_cached_scorer()
+{
+    const std::string s1 = "the quick brown fox jumps over the lazy dog";
+    const std::string queries[] = {"lazy dog the quick fox", "a quick brown dog jumps", "brown brown fox"};
+
+    std::unique_ptr<Scorer> original(new Scorer(s1));
+    Scorer copy(*original);
+    Scorer assigned{std::string("unrelated text")};
+    assigned = *original;
+    double expected[3];
+    for (int i = 0; i < 3; ++i)
+        expected[i] = original->similarity(queries[i]);
+
+    /* destroy the original and overwrite the memory it used */
+    original.reset();
+    std::vector<std::string> junk(64, std::string(s1.size(), 'z'));
+
+    for (int i = 0; i < 3; ++i) {
+        REQUIRE(copy.similarity(queries[i]) == expected[i]);
+        REQUIRE(assigned.similarity(queries[i]) == expected[i]);
+    }
+
+    /* copies of copies, and self assignment */
+    Scorer copy2(copy);
+    copy = copy;
+    Scorer moved(std::move(copy2));
+    for (int i = 0; i < 3; ++i) {
+        REQUIRE(copy.similarity(queries[i]) == expected[i]);
+        REQUIRE(moved.similarity(queries[i]) == expected[i]);
+    }
+}
+
+TEST_CASE("copies of cached token scorers stay valid after the original is destroyed")
+{
+    check_copy_of_cached_scorer<fuzz::CachedTokenSetRatio<char>>();
+    check_copy_of_cached_scorer<fuzz::CachedPartialTokenSetRatio<char>>();
+    check_copy_of_cached_scorer<fuzz::CachedTokenRatio<char>>();
+    check_copy_of_cached_scorer<fuzz::CachedPartialTokenRatio<char>>();
+    check_copy_of_cached_scorer<fuzz::CachedWRatio<char>>();
+}
