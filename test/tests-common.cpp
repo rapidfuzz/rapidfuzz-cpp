@@ -11,8 +11,8 @@
 #include <array>
 #include <cstdint>
 #include <deque>
-#include <limits>
 #include <iterator>
+#include <limits>
 #include <list>
 #if __has_include(<ranges>)
 #    include <ranges>
@@ -157,22 +157,30 @@ TEST_CASE("moved-from editops / opcodes are empty")
         rapidfuzz::Editops src = editops;
         rapidfuzz::Editops dest = std::move(src);
         REQUIRE(dest == editops);
-        REQUIRE(src == rapidfuzz::Editops());
+        REQUIRE(src.empty());
+        REQUIRE(src.get_src_len() == 0);
+        REQUIRE(src.get_dest_len() == 0);
 
         src = std::move(dest);
         REQUIRE(src == editops);
-        REQUIRE(dest == rapidfuzz::Editops());
+        REQUIRE(dest.empty());
+        REQUIRE(dest.get_src_len() == 0);
+        REQUIRE(dest.get_dest_len() == 0);
     }
 
     {
         rapidfuzz::Opcodes src = opcodes;
         rapidfuzz::Opcodes dest = std::move(src);
         REQUIRE(dest == opcodes);
-        REQUIRE(src == rapidfuzz::Opcodes());
+        REQUIRE(src.empty());
+        REQUIRE(src.get_src_len() == 0);
+        REQUIRE(src.get_dest_len() == 0);
 
         src = std::move(dest);
         REQUIRE(src == opcodes);
-        REQUIRE(dest == rapidfuzz::Opcodes());
+        REQUIRE(dest.empty());
+        REQUIRE(dest.get_src_len() == 0);
+        REQUIRE(dest.get_dest_len() == 0);
     }
 }
 

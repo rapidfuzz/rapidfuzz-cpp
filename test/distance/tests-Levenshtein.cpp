@@ -362,7 +362,7 @@ TEST_CASE("Levenshtein[mixed character widths do not alias]")
 
     SECTION("distance with score_cutoff")
     {
-        for (size_t cutoff : {4, 10, 31, 64})
+        for (size_t cutoff : {4U, 10U, 31U, 64U})
             REQUIRE(rapidfuzz::levenshtein_distance(s1, s2, {1, 1, 1}, cutoff) == cutoff + 1);
     }
 
@@ -379,7 +379,7 @@ TEST_CASE("Levenshtein[mixed character widths do not alias]")
         std::vector<uint16_t> a;
         std::vector<uint32_t> a_wide, b;
         for (size_t i = 0; i < 2100; ++i) {
-            uint32_t c = 0x4E00 + (i * 7) % 13;
+            uint32_t c = 0x4E00 + static_cast<uint32_t>((i * 7) % 13);
             a.push_back(static_cast<uint16_t>(c));
             a_wide.push_back(c);
             b.push_back(i % 50 == 0 ? c | 0x20000 : c);
