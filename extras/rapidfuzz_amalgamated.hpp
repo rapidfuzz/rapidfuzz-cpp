@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2026-12-31 14:06:56.152306
+//  Generated: 2026-12-31 14:26:42.264519
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -1433,26 +1433,31 @@ using RangeVec = std::vector<Range<InputIt>>;
 namespace rapidfuzz {
 namespace detail {
 
+/* hashmap holding at most SlotCount / 2 keys. A slot is unused as long as its value is 0 */
+template <typename ValueT, size_t SlotCount>
 struct BitvectorHashmap {
+    /* the probe sequence wraps around modulo 2^64, which only keeps the slot unchanged for powers of two */
+    static_assert((SlotCount & (SlotCount - 1)) == 0, "SlotCount has to be a power of two");
+
     BitvectorHashmap() : m_map()
     {}
 
     template <typename CharT>
-    uint64_t get(CharT key) const noexcept
+    ValueT get(CharT key) const noexcept
     {
         return m_map[lookup(static_cast<uint64_t>(key))].value;
     }
 
     template <typename CharT>
-    const uint64_t* get_ptr(CharT key) const noexcept
+    const ValueT* get_ptr(CharT key) const noexcept
     {
         return &m_map[lookup(static_cast<uint64_t>(key))].value;
     }
 
     template <typename CharT>
-    uint64_t& operator[](CharT key) noexcept
+    ValueT& operator[](CharT key) noexcept
     {
-        uint32_t i = lookup(static_cast<uint64_t>(key));
+        size_t i = lookup(static_cast<uint64_t>(key));
         m_map[i].key = static_cast<uint64_t>(key);
         return m_map[i].value;
     }
@@ -1462,15 +1467,15 @@ private:
      * lookup key inside the hashmap using a similar collision resolution
      * strategy to CPython and Ruby
      */
-    uint32_t lookup(uint64_t key) const noexcept
+    size_t lookup(uint64_t key) const noexcept
     {
-        uint32_t i = key % 128;
+        size_t i = key % SlotCount;
 
         if (!m_map[i].value || m_map[i].key == key) return i;
 
         uint64_t perturb = key;
         while (true) {
-            i = (static_cast<uint64_t>(i) * 5 + perturb + 1) % 128;
+            i = (static_cast<uint64_t>(i) * 5 + perturb + 1) % SlotCount;
             if (!m_map[i].value || m_map[i].key == key) return i;
 
             perturb >>= 5;
@@ -1479,9 +1484,9 @@ private:
 
     struct MapElem {
         uint64_t key = 0;
-        uint64_t value = 0;
+        ValueT value = 0;
     };
-    std::array<MapElem, 128> m_map;
+    std::array<MapElem, SlotCount> m_map;
 };
 
 struct PatternMatchVector {
@@ -1582,7 +1587,7 @@ struct PatternMatchVector {
     }
 
 private:
-    BitvectorHashmap m_map;
+    BitvectorHashmap<uint64_t, 128> m_map;
     std::array<uint64_t, 256> m_extendedAscii;
 };
 
@@ -1715,45 +1720,24 @@ private:
     }
 
     struct Group {
-        static constexpr size_t slot_count = 128 * group_size;
-
-        struct Slot {
-            uint64_t key;
-            size_t row; /* index of the row + 1, 0 marks an empty slot */
-        };
-
-        Group() : m_slots()
-        {}
-
-        size_t lookup(uint64_t key) const noexcept
-        {
-            size_t i = key % slot_count;
-            uint64_t perturb = key;
-            while (m_slots[i].row && m_slots[i].key != key) {
-                i = (i * 5 + perturb + 1) % slot_count;
-                perturb >>= 5;
-            }
-            return i;
-        }
-
         const uint64_t* row(uint64_t key) const noexcept
         {
-            const Slot& slot = m_slots[lookup(key)];
-            return slot.row ? &m_rows[(slot.row - 1) * group_size] : zero_row();
+            size_t row_id = m_map.get(key);
+            return row_id ? &m_rows[(row_id - 1) * group_size] : zero_row();
         }
 
         void insert_mask(uint64_t key, size_t pos, uint64_t mask)
         {
-            Slot& slot = m_slots[lookup(key)];
-            if (!slot.row) {
-                slot.key = key;
+            size_t& row_id = m_map[key];
+            if (!row_id) {
                 m_rows.resize(m_rows.size() + group_size, 0);
-                slot.row = m_rows.size() / group_size;
+                row_id = m_rows.size() / group_size;
             }
-            m_rows[(slot.row - 1) * group_size + pos] |= mask;
+            m_rows[(row_id - 1) * group_size + pos] |= mask;
         }
 
-        std::array<Slot, slot_count> m_slots;
+        /* the value stored for a character is the index of its row + 1, since 0 means absent */
+        BitvectorHashmap<size_t, 128 * group_size> m_map;
         std::vector<uint64_t> m_rows;
     };
 
