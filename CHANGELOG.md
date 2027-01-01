@@ -1,6 +1,6 @@
 ## Changelog
 
-## [4.3.0]
+## [4.3.0] - 2027-01-01
 
 ### Fixed
 - Fix character truncation in Levenshtein small band kernel
