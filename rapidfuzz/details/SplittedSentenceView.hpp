@@ -86,15 +86,17 @@ auto SplittedSentenceView<InputIt>::join() const -> std::vector<CharT>
     return joined;
 }
 
-template <typename CharT>
-SplittedSentenceView<const CharT*> rebase_tokens(const SplittedSentenceView<const CharT*>& tokens,
-                                                 const CharT* old_base, const CharT* new_base)
+template <typename Iter, typename CharT>
+SplittedSentenceView<Iter> rebase_tokens(const SplittedSentenceView<Iter>& tokens, const CharT* old_base,
+                                         const CharT* new_base)
 {
-    RangeVec<const CharT*> words;
+    Iter old_first = make_normalized_range(old_base, old_base).begin();
+    Iter new_first = make_normalized_range(new_base, new_base).begin();
+    RangeVec<Iter> words;
     words.reserve(tokens.word_count());
     for (const auto& word : tokens.words())
-        words.emplace_back(new_base + (word.begin() - old_base), new_base + (word.end() - old_base));
-    return SplittedSentenceView<const CharT*>(std::move(words));
+        words.emplace_back(new_first + (word.begin() - old_first), new_first + (word.end() - old_first));
+    return SplittedSentenceView<Iter>(std::move(words));
 }
 
 } // namespace detail

@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2027-01-01 02:11:59.082027
+//  Generated: 2027-01-01 02:53:45.145518
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -184,12 +184,6 @@ struct HybridGrowingHashmap {
         m_extendedAscii.fill(value_type());
     }
 
-    value_type get(char key) const noexcept
-    {
-        /** treat char as value between 0 and 127 for performance reasons */
-        return m_extendedAscii[static_cast<uint8_t>(key)];
-    }
-
     template <typename CharT>
     value_type get(CharT key) const noexcept
     {
@@ -197,12 +191,6 @@ struct HybridGrowingHashmap {
             return m_extendedAscii[static_cast<uint8_t>(key)];
         else
             return m_map.get(static_cast<key_type>(key));
-    }
-
-    value_type& operator[](char key) noexcept
-    {
-        /** treat char as value between 0 and 127 for performance reasons */
-        return m_extendedAscii[static_cast<uint8_t>(key)];
     }
 
     template <typename CharT>
@@ -1379,6 +1367,9 @@ inline auto char_equal(CharT1 a, CharT2 b)
 template <typename Iter>
 using range_iterator_t = typename range_iterator<canonical_iterator_t<Iter>>::type;
 
+template <typename CharT>
+using normalized_char_t = iter_value_t<range_iterator_t<const CharT*>>;
+
 template <typename Iter>
 Range<range_iterator_t<Iter>> make_normalized_range(Iter first, Iter last)
 {
@@ -1585,12 +1576,6 @@ struct PatternMatchVector {
         insert_mask(key, UINT64_C(1) << pos);
     }
 
-    uint64_t get(char key) const noexcept
-    {
-        /** treat char as value between 0 and 127 for performance reasons */
-        return m_extendedAscii[static_cast<uint8_t>(key)];
-    }
-
     template <typename CharT>
     uint64_t get(CharT key) const noexcept
     {
@@ -1617,7 +1602,7 @@ struct PatternMatchVector {
     template <typename CharT>
     static constexpr bool extended_ascii_only() noexcept
     {
-        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
+        return std::is_same<CharT, unsigned char>::value;
     }
 
     template <typename CharT>
@@ -1629,17 +1614,6 @@ struct PatternMatchVector {
             return &m_extendedAscii[static_cast<uint8_t>(key)];
         else
             return m_map.get_ptr(key);
-    }
-
-    const uint64_t* get_row(size_t block, char key) const noexcept
-    {
-        return get_row(block, static_cast<uint8_t>(key));
-    }
-
-    void insert_mask(char key, uint64_t mask) noexcept
-    {
-        /** treat char as value between 0 and 127 for performance reasons */
-        m_extendedAscii[static_cast<uint8_t>(key)] |= mask;
     }
 
     template <typename CharT>
@@ -1672,7 +1646,7 @@ struct BlockPatternMatchVector {
     template <typename CharT>
     static constexpr bool extended_ascii_only() noexcept
     {
-        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
+        return std::is_same<CharT, unsigned char>::value;
     }
 
     BlockPatternMatchVector() = delete;
@@ -1741,11 +1715,6 @@ struct BlockPatternMatchVector {
         }
     }
 
-    void insert_mask(size_t block, char key, uint64_t mask)
-    {
-        insert_mask(block, static_cast<uint8_t>(key), mask);
-    }
-
     template <typename CharT>
     uint64_t get(size_t block, CharT key) const noexcept
     {
@@ -1753,11 +1722,6 @@ struct BlockPatternMatchVector {
             return m_extendedAscii[static_cast<uint8_t>(key)][block];
         else
             return group_row(block, key)[block % group_size];
-    }
-
-    uint64_t get(size_t block, char key) const noexcept
-    {
-        return get(block, static_cast<uint8_t>(key));
     }
 
     /**
@@ -1770,11 +1734,6 @@ struct BlockPatternMatchVector {
             return &m_extendedAscii[static_cast<uint8_t>(key)][block];
         else
             return group_row(block, key) + block % group_size;
-    }
-
-    const uint64_t* get_row(size_t block, char key) const noexcept
-    {
-        return get_row(block, static_cast<uint8_t>(key));
     }
 
 private:
@@ -4192,17 +4151,17 @@ struct MultiShortPatternStorage {
     }
 
     template <typename InputIt1>
-    size_t insert(InputIt1 first1, InputIt1 last1)
+    size_t insert(const Range<InputIt1>& s1)
     {
-        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        size_t len = s1.size();
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
         if (len > static_cast<size_t>(MaxLen)) throw std::invalid_argument("string longer than max_len");
 
         int block_pos = static_cast<int>((pos * lane_bits) % 64);
         auto block = (pos * lane_bits) / 64;
 
-        for (; first1 != last1; ++first1) {
-            PM.insert(block, static_cast<iter_value_t<InputIt1>>(*first1), block_pos);
+        for (const auto& ch : s1) {
+            PM.insert(block, ch, block_pos);
             block_pos++;
         }
         return pos++;
@@ -4258,9 +4217,9 @@ struct MultiLongPatternStorage {
     }
 
     template <typename InputIt1>
-    void insert(InputIt1 first1, InputIt1 last1)
+    void insert(const Range<InputIt1>& s1)
     {
-        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        size_t len = s1.size();
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 
         size_t group = pos / get_lanes();
@@ -4273,9 +4232,9 @@ struct MultiLongPatternStorage {
         }
 
         size_t i = 0;
-        for (; first1 != last1; ++first1, ++i) {
+        for (auto iter = s1.begin(); iter != s1.end(); ++iter, ++i) {
             size_t word = (i / 64) * get_lanes() + lane;
-            PM[group].insert(word, static_cast<iter_value_t<InputIt1>>(*first1), static_cast<int>(i % 64));
+            PM[group].insert(word, *iter, static_cast<int>(i % 64));
         }
         pos++;
     }
@@ -5308,15 +5267,17 @@ auto SplittedSentenceView<InputIt>::join() const -> std::vector<CharT>
     return joined;
 }
 
-template <typename CharT>
-SplittedSentenceView<const CharT*> rebase_tokens(const SplittedSentenceView<const CharT*>& tokens,
-                                                 const CharT* old_base, const CharT* new_base)
+template <typename Iter, typename CharT>
+SplittedSentenceView<Iter> rebase_tokens(const SplittedSentenceView<Iter>& tokens, const CharT* old_base,
+                                         const CharT* new_base)
 {
-    RangeVec<const CharT*> words;
+    Iter old_first = make_normalized_range(old_base, old_base).begin();
+    Iter new_first = make_normalized_range(new_base, new_base).begin();
+    RangeVec<Iter> words;
     words.reserve(tokens.word_count());
     for (const auto& word : tokens.words())
-        words.emplace_back(new_base + (word.begin() - old_base), new_base + (word.end() - old_base));
-    return SplittedSentenceView<const CharT*>(std::move(words));
+        words.emplace_back(new_first + (word.begin() - old_first), new_first + (word.end() - old_first));
+    return SplittedSentenceView<Iter>(std::move(words));
 }
 
 } // namespace detail
@@ -5540,9 +5501,8 @@ size_t remove_common_prefix(Range<InputIt1>& s1, Range<InputIt2>& s2);
 template <typename InputIt1, typename InputIt2>
 size_t remove_common_suffix(Range<InputIt1>& s1, Range<InputIt2>& s2);
 
-/* raw pointers are always returned as pointers to const (see canonical_iterator) */
 template <typename InputIt, typename CharT = iter_value_t<InputIt>>
-SplittedSentenceView<canonical_iterator_t<InputIt>> sorted_split(InputIt first, InputIt last);
+SplittedSentenceView<range_iterator_t<InputIt>> sorted_split(InputIt first, InputIt last);
 
 static inline void* rf_aligned_alloc(size_t alignment, size_t size)
 {
@@ -5972,11 +5932,12 @@ bool is_space(const CharT ch)
 }
 
 template <typename InputIt, typename CharT>
-SplittedSentenceView<canonical_iterator_t<InputIt>> sorted_split(InputIt first_, InputIt last_)
+SplittedSentenceView<range_iterator_t<InputIt>> sorted_split(InputIt first_, InputIt last_)
 {
-    using Iter = canonical_iterator_t<InputIt>;
-    Iter first = first_;
-    Iter last = last_;
+    using Iter = range_iterator_t<InputIt>;
+    auto s = make_normalized_range(first_, last_);
+    Iter first = s.begin();
+    Iter last = s.end();
     RangeVec<Iter> splitted;
     auto second = first;
 
@@ -7833,7 +7794,7 @@ public:
     void insert(InputIt1 first1, InputIt1 last1)
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
-        size_t idx = storage.insert(first1, last1);
+        size_t idx = storage.insert(detail::make_range(first1, last1));
         str_lens[idx] = static_cast<VecType>(len);
         /* mask used when computing D[m,j] in the paper 10^(m-1). Empty strings are not handled by it */
         str_masks[idx] = len ? static_cast<VecType>(UINT64_C(1) << (len - 1)) : static_cast<VecType>(0);
@@ -7920,7 +7881,7 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        storage.insert(first1, last1);
+        storage.insert(detail::make_range(first1, last1));
         str_lens.push_back(static_cast<size_t>(std::distance(first1, last1)));
         this->track_len(str_lens.back());
     }
@@ -9494,7 +9455,7 @@ public:
     void insert(InputIt1 first1, InputIt1 last1)
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
-        str_lens[storage.insert(first1, last1)] = len;
+        str_lens[storage.insert(detail::make_range(first1, last1))] = len;
         this->track_len(len);
     }
 
@@ -11042,7 +11003,7 @@ public:
     void insert(InputIt1 first1, InputIt1 last1)
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
-        str_lens[storage.insert(first1, last1)] = static_cast<VecType>(len);
+        str_lens[storage.insert(detail::make_range(first1, last1))] = static_cast<VecType>(len);
         this->track_len(len);
     }
 
@@ -11455,8 +11416,9 @@ public:
         scorer.insert(first1, last1);
         size_t len = static_cast<size_t>(std::distance(first1, last1));
         std::array<uint64_t, 4> prefix;
+        auto s1 = detail::make_range(first1, last1);
         for (size_t i = 0; i < std::min(len, size_t(4)); ++i)
-            prefix[i] = static_cast<uint64_t>(first1[static_cast<ptrdiff_t>(i)]);
+            prefix[i] = static_cast<uint64_t>(s1[i]);
 
         str_lens.push_back(len);
         prefixes.push_back(prefix);
@@ -11692,9 +11654,9 @@ struct MultiSmallBandStorage {
     }
 
     template <typename InputIt1>
-    void insert(InputIt1 first1, InputIt1 last1)
+    void insert(const Range<InputIt1>& s1)
     {
-        const size_t len = static_cast<size_t>(std::distance(first1, last1));
+        const size_t len = s1.size();
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
         if (len > longest_len) throw std::invalid_argument("string longer than longest_len");
 
@@ -11702,9 +11664,10 @@ struct MultiSmallBandStorage {
         const size_t lane = pos % batch_size;
         str_lens[pos] = len;
 
-        for (size_t i = 0; first1 != last1; ++first1, ++i) {
+        size_t i = 0;
+        for (auto iter = s1.begin(); iter != s1.end(); ++iter, ++i) {
             const size_t word = (batch * blocks + i / W + 1) * words_per_vec + (lane * W) / 64;
-            PM.insert(word, *first1, static_cast<int>((lane * W) % 64 + i % W));
+            PM.insert(word, *iter, static_cast<int>((lane * W) % 64 + i % W));
         }
 
         pos++;
@@ -14271,7 +14234,7 @@ public:
     void insert(InputIt1 first1, InputIt1 last1)
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
-        size_t idx = storage.insert(first1, last1);
+        size_t idx = storage.insert(detail::make_range(first1, last1));
         str_lens[idx] = static_cast<VecType>(len);
         /* mask used when computing D[m,j] in the paper 10^(m-1). Empty strings are not handled by it */
         str_masks[idx] = len ? static_cast<VecType>(UINT64_C(1) << (len - 1)) : static_cast<VecType>(0);
@@ -14391,7 +14354,7 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        scorer.insert(first1, last1);
+        scorer.insert(detail::make_range(first1, last1));
         str_lens.push_back(static_cast<size_t>(std::distance(first1, last1)));
         this->track_len(str_lens.back());
     }
@@ -14508,7 +14471,7 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        storage.insert(first1, last1);
+        storage.insert(detail::make_range(first1, last1));
         this->track_len(static_cast<size_t>(std::distance(first1, last1)));
     }
 
@@ -16170,7 +16133,7 @@ public:
     void insert(InputIt1 first1, InputIt1 last1)
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
-        size_t idx = storage.insert(first1, last1);
+        size_t idx = storage.insert(detail::make_range(first1, last1));
         str_lens[idx] = static_cast<VecType>(len);
         /* mask used when computing D[m,j] in the paper 10^(m-1). Empty strings are not handled by it */
         str_masks[idx] = len ? static_cast<VecType>(UINT64_C(1) << (len - 1)) : static_cast<VecType>(0);
@@ -16256,7 +16219,7 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        storage.insert(first1, last1);
+        storage.insert(detail::make_range(first1, last1));
         str_lens.push_back(static_cast<size_t>(std::distance(first1, last1)));
         this->track_len(str_lens.back());
     }
@@ -17766,8 +17729,8 @@ struct CachedTokenSortRatio {
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
 private:
-    std::vector<CharT1> s1_sorted;
-    CachedRatio<CharT1> cached_ratio;
+    std::vector<detail::normalized_char_t<CharT1>> s1_sorted;
+    CachedRatio<detail::normalized_char_t<CharT1>> cached_ratio;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -17865,8 +17828,8 @@ struct CachedPartialTokenSortRatio {
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
 private:
-    std::vector<CharT1> s1_sorted;
-    CachedPartialRatio<CharT1> cached_partial_ratio;
+    std::vector<detail::normalized_char_t<CharT1>> s1_sorted;
+    CachedPartialRatio<detail::normalized_char_t<CharT1>> cached_partial_ratio;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -17978,7 +17941,7 @@ struct CachedTokenSetRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<const CharT1*> tokens_s1;
+    detail::SplittedSentenceView<detail::range_iterator_t<const CharT1*>> tokens_s1;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -18079,7 +18042,7 @@ struct CachedPartialTokenSetRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<const CharT1*> tokens_s1;
+    detail::SplittedSentenceView<detail::range_iterator_t<const CharT1*>> tokens_s1;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -18186,9 +18149,9 @@ struct CachedTokenRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<const CharT1*> s1_tokens;
-    std::vector<CharT1> s1_sorted;
-    CachedRatio<CharT1> cached_ratio_s1_sorted;
+    detail::SplittedSentenceView<detail::range_iterator_t<const CharT1*>> s1_tokens;
+    std::vector<detail::normalized_char_t<CharT1>> s1_sorted;
+    CachedRatio<detail::normalized_char_t<CharT1>> cached_ratio_s1_sorted;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -18294,8 +18257,8 @@ struct CachedPartialTokenRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<const CharT1*> tokens_s1;
-    std::vector<CharT1> s1_sorted;
+    detail::SplittedSentenceView<detail::range_iterator_t<const CharT1*>> tokens_s1;
+    std::vector<detail::normalized_char_t<CharT1>> s1_sorted;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -18398,8 +18361,8 @@ private:
     // multiple times
     std::vector<CharT1> s1;
     CachedPartialRatio<CharT1> cached_partial_ratio;
-    detail::SplittedSentenceView<const CharT1*> tokens_s1;
-    std::vector<CharT1> s1_sorted;
+    detail::SplittedSentenceView<detail::range_iterator_t<const CharT1*>> tokens_s1;
+    std::vector<detail::normalized_char_t<CharT1>> s1_sorted;
     rapidfuzz::detail::BlockPatternMatchVector blockmap_s1_sorted;
 };
 

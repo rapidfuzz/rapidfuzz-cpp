@@ -212,7 +212,7 @@ public:
     void insert(InputIt1 first1, InputIt1 last1)
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
-        size_t idx = storage.insert(first1, last1);
+        size_t idx = storage.insert(detail::make_range(first1, last1));
         str_lens[idx] = static_cast<VecType>(len);
         /* mask used when computing D[m,j] in the paper 10^(m-1). Empty strings are not handled by it */
         str_masks[idx] = len ? static_cast<VecType>(UINT64_C(1) << (len - 1)) : static_cast<VecType>(0);
@@ -299,7 +299,7 @@ public:
     template <typename InputIt1>
     void insert(InputIt1 first1, InputIt1 last1)
     {
-        storage.insert(first1, last1);
+        storage.insert(detail::make_range(first1, last1));
         str_lens.push_back(static_cast<size_t>(std::distance(first1, last1)));
         this->track_len(str_lens.back());
     }

@@ -466,8 +466,8 @@ struct CachedTokenSortRatio {
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
 private:
-    std::vector<CharT1> s1_sorted;
-    CachedRatio<CharT1> cached_ratio;
+    std::vector<detail::normalized_char_t<CharT1>> s1_sorted;
+    CachedRatio<detail::normalized_char_t<CharT1>> cached_ratio;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -565,8 +565,8 @@ struct CachedPartialTokenSortRatio {
     double similarity(const Sentence2& s2, double score_cutoff = 0.0, double score_hint = 0.0) const;
 
 private:
-    std::vector<CharT1> s1_sorted;
-    CachedPartialRatio<CharT1> cached_partial_ratio;
+    std::vector<detail::normalized_char_t<CharT1>> s1_sorted;
+    CachedPartialRatio<detail::normalized_char_t<CharT1>> cached_partial_ratio;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -678,7 +678,7 @@ struct CachedTokenSetRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<const CharT1*> tokens_s1;
+    detail::SplittedSentenceView<detail::range_iterator_t<const CharT1*>> tokens_s1;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -779,7 +779,7 @@ struct CachedPartialTokenSetRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<const CharT1*> tokens_s1;
+    detail::SplittedSentenceView<detail::range_iterator_t<const CharT1*>> tokens_s1;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -886,9 +886,9 @@ struct CachedTokenRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<const CharT1*> s1_tokens;
-    std::vector<CharT1> s1_sorted;
-    CachedRatio<CharT1> cached_ratio_s1_sorted;
+    detail::SplittedSentenceView<detail::range_iterator_t<const CharT1*>> s1_tokens;
+    std::vector<detail::normalized_char_t<CharT1>> s1_sorted;
+    CachedRatio<detail::normalized_char_t<CharT1>> cached_ratio_s1_sorted;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -994,8 +994,8 @@ struct CachedPartialTokenRatio {
 
 private:
     std::vector<CharT1> s1;
-    detail::SplittedSentenceView<const CharT1*> tokens_s1;
-    std::vector<CharT1> s1_sorted;
+    detail::SplittedSentenceView<detail::range_iterator_t<const CharT1*>> tokens_s1;
+    std::vector<detail::normalized_char_t<CharT1>> s1_sorted;
 };
 
 #ifdef RAPIDFUZZ_DEDUCTION_GUIDES
@@ -1098,8 +1098,8 @@ private:
     // multiple times
     std::vector<CharT1> s1;
     CachedPartialRatio<CharT1> cached_partial_ratio;
-    detail::SplittedSentenceView<const CharT1*> tokens_s1;
-    std::vector<CharT1> s1_sorted;
+    detail::SplittedSentenceView<detail::range_iterator_t<const CharT1*>> tokens_s1;
+    std::vector<detail::normalized_char_t<CharT1>> s1_sorted;
     rapidfuzz::detail::BlockPatternMatchVector blockmap_s1_sorted;
 };
 

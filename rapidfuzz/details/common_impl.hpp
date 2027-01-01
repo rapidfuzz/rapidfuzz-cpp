@@ -13,8 +13,9 @@
 namespace rapidfuzz {
 namespace detail {
 
-/* both word lists are sorted, so they can be merged in one pass, if they are ordered the same way. This is not
- * the case for a signed and an unsigned type, since -1 is sorted first, but compares as the largest value */
+/* both word lists are sorted, so they can be merged in one pass, if they are ordered the same way. This is
+ * not the case for a signed and an unsigned type, since -1 is sorted first, but compares as the largest value
+ */
 template <typename CharT1, typename CharT2>
 struct has_common_word_order
     : std::integral_constant<bool, std::is_same<CharT1, CharT2>::value ||
@@ -22,9 +23,8 @@ struct has_common_word_order
                                         std::is_signed<CharT1>::value == std::is_signed<CharT2>::value)> {};
 
 template <typename InputIt1, typename InputIt2>
-DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceView<InputIt1> a,
-                                                              SplittedSentenceView<InputIt2> b,
-                                                              std::true_type)
+DecomposedSet<InputIt1, InputIt2, InputIt1>
+set_decomposition(SplittedSentenceView<InputIt1> a, SplittedSentenceView<InputIt2> b, std::true_type)
 {
     RangeVec<InputIt1> intersection;
     RangeVec<InputIt1> difference_ab;
@@ -49,9 +49,8 @@ DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceVi
 }
 
 template <typename InputIt1, typename InputIt2>
-DecomposedSet<InputIt1, InputIt2, InputIt1> set_decomposition(SplittedSentenceView<InputIt1> a,
-                                                              SplittedSentenceView<InputIt2> b,
-                                                              std::false_type)
+DecomposedSet<InputIt1, InputIt2, InputIt1>
+set_decomposition(SplittedSentenceView<InputIt1> a, SplittedSentenceView<InputIt2> b, std::false_type)
 {
     RangeVec<InputIt1> intersection;
     RangeVec<InputIt1> difference_ab;
@@ -403,11 +402,12 @@ bool is_space(const CharT ch)
 }
 
 template <typename InputIt, typename CharT>
-SplittedSentenceView<canonical_iterator_t<InputIt>> sorted_split(InputIt first_, InputIt last_)
+SplittedSentenceView<range_iterator_t<InputIt>> sorted_split(InputIt first_, InputIt last_)
 {
-    using Iter = canonical_iterator_t<InputIt>;
-    Iter first = first_;
-    Iter last = last_;
+    using Iter = range_iterator_t<InputIt>;
+    auto s = make_normalized_range(first_, last_);
+    Iter first = s.begin();
+    Iter last = s.end();
     RangeVec<Iter> splitted;
     auto second = first;
 

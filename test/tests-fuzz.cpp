@@ -843,3 +843,15 @@ TEST_CASE("scores at exactly score_cutoff are kept")
         }
     }
 }
+
+TEST_CASE("token scorers sort char like unsigned char")
+{
+    /* the bytes of the first token are negative in a signed char */
+    std::string s1 = "\xc3\xa9t\xc3\xa9 abc zzz";
+    std::vector<unsigned char> s2(s1.begin(), s1.end());
+
+    REQUIRE(rapidfuzz::fuzz::token_sort_ratio(s1, s2) == 100.0);
+    REQUIRE(rapidfuzz::fuzz::partial_token_sort_ratio(s1, s2) == 100.0);
+    REQUIRE(rapidfuzz::fuzz::CachedTokenSortRatio<char>(s1).similarity(s2) == 100.0);
+    REQUIRE(rapidfuzz::fuzz::CachedPartialTokenSortRatio<char>(s1).similarity(s2) == 100.0);
+}

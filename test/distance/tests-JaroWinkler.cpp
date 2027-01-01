@@ -253,3 +253,19 @@ TEST_CASE("JaroWinkler prefix bonus is the same with and without fma")
     REQUIRE(rapidfuzz::jaro_winkler_similarity(a, b) == 0.885);
     REQUIRE(rapidfuzz::CachedJaroWinkler<char>(a).similarity(b) == 0.885);
 }
+
+#ifdef RAPIDFUZZ_SIMD
+TEST_CASE("MultiJaroWinkler treats char like the other scorers do")
+{
+    /* the common prefix consists of bytes above 127, which are negative in a signed char */
+    std::string a = "\xc3\xa9\xc3\xa8"
+                    "abcd";
+    std::string b = "\xc3\xa9\xc3\xa8"
+                    "abxy";
+    rapidfuzz::experimental::MultiJaroWinklerShort<8> scorer(1);
+    scorer.insert(a);
+    std::vector<double> results(scorer.result_count());
+    scorer.similarity(results.data(), results.size(), b);
+    REQUIRE(results[0] == rapidfuzz::jaro_winkler_similarity(a, b));
+}
+#endif

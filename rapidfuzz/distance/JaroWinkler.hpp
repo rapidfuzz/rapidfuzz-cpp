@@ -201,8 +201,9 @@ public:
         scorer.insert(first1, last1);
         size_t len = static_cast<size_t>(std::distance(first1, last1));
         std::array<uint64_t, 4> prefix;
+        auto s1 = detail::make_range(first1, last1);
         for (size_t i = 0; i < std::min(len, size_t(4)); ++i)
-            prefix[i] = static_cast<uint64_t>(first1[static_cast<ptrdiff_t>(i)]);
+            prefix[i] = static_cast<uint64_t>(s1[i]);
 
         str_lens.push_back(len);
         prefixes.push_back(prefix);

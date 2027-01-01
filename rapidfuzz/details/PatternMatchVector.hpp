@@ -18,7 +18,8 @@ namespace rapidfuzz {
 namespace detail {
 
 /* Hashmap for at most SlotCount / 2 keys, a slot is unused while its value is 0. Probing is limited to
- * max_probes slots, so keys chosen to collide can not make lookups slow. Other keys are kept in m_overflow. */
+ * max_probes slots, so keys chosen to collide can not make lookups slow. Other keys are kept in m_overflow.
+ */
 template <typename ValueT, size_t SlotCount>
 struct BitvectorHashmap {
     static_assert((SlotCount & (SlotCount - 1)) == 0, "SlotCount has to be a power of two");
@@ -128,12 +129,6 @@ struct PatternMatchVector {
         insert_mask(key, UINT64_C(1) << pos);
     }
 
-    uint64_t get(char key) const noexcept
-    {
-        /** treat char as value between 0 and 127 for performance reasons */
-        return m_extendedAscii[static_cast<uint8_t>(key)];
-    }
-
     template <typename CharT>
     uint64_t get(CharT key) const noexcept
     {
@@ -160,7 +155,7 @@ struct PatternMatchVector {
     template <typename CharT>
     static constexpr bool extended_ascii_only() noexcept
     {
-        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
+        return std::is_same<CharT, unsigned char>::value;
     }
 
     template <typename CharT>
@@ -172,17 +167,6 @@ struct PatternMatchVector {
             return &m_extendedAscii[static_cast<uint8_t>(key)];
         else
             return m_map.get_ptr(key);
-    }
-
-    const uint64_t* get_row(size_t block, char key) const noexcept
-    {
-        return get_row(block, static_cast<uint8_t>(key));
-    }
-
-    void insert_mask(char key, uint64_t mask) noexcept
-    {
-        /** treat char as value between 0 and 127 for performance reasons */
-        m_extendedAscii[static_cast<uint8_t>(key)] |= mask;
     }
 
     template <typename CharT>
@@ -215,7 +199,7 @@ struct BlockPatternMatchVector {
     template <typename CharT>
     static constexpr bool extended_ascii_only() noexcept
     {
-        return std::is_same<CharT, char>::value || std::is_same<CharT, unsigned char>::value;
+        return std::is_same<CharT, unsigned char>::value;
     }
 
     BlockPatternMatchVector() = delete;
@@ -284,11 +268,6 @@ struct BlockPatternMatchVector {
         }
     }
 
-    void insert_mask(size_t block, char key, uint64_t mask)
-    {
-        insert_mask(block, static_cast<uint8_t>(key), mask);
-    }
-
     template <typename CharT>
     uint64_t get(size_t block, CharT key) const noexcept
     {
@@ -296,11 +275,6 @@ struct BlockPatternMatchVector {
             return m_extendedAscii[static_cast<uint8_t>(key)][block];
         else
             return group_row(block, key)[block % group_size];
-    }
-
-    uint64_t get(size_t block, char key) const noexcept
-    {
-        return get(block, static_cast<uint8_t>(key));
     }
 
     /**
@@ -313,11 +287,6 @@ struct BlockPatternMatchVector {
             return &m_extendedAscii[static_cast<uint8_t>(key)][block];
         else
             return group_row(block, key) + block % group_size;
-    }
-
-    const uint64_t* get_row(size_t block, char key) const noexcept
-    {
-        return get_row(block, static_cast<uint8_t>(key));
     }
 
 private:

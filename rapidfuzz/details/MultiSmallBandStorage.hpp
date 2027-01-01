@@ -106,9 +106,9 @@ struct MultiSmallBandStorage {
     }
 
     template <typename InputIt1>
-    void insert(InputIt1 first1, InputIt1 last1)
+    void insert(const Range<InputIt1>& s1)
     {
-        const size_t len = static_cast<size_t>(std::distance(first1, last1));
+        const size_t len = s1.size();
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
         if (len > longest_len) throw std::invalid_argument("string longer than longest_len");
 
@@ -116,9 +116,10 @@ struct MultiSmallBandStorage {
         const size_t lane = pos % batch_size;
         str_lens[pos] = len;
 
-        for (size_t i = 0; first1 != last1; ++first1, ++i) {
+        size_t i = 0;
+        for (auto iter = s1.begin(); iter != s1.end(); ++iter, ++i) {
             const size_t word = (batch * blocks + i / W + 1) * words_per_vec + (lane * W) / 64;
-            PM.insert(word, *first1, static_cast<int>((lane * W) % 64 + i % W));
+            PM.insert(word, *iter, static_cast<int>((lane * W) % 64 + i % W));
         }
 
         pos++;

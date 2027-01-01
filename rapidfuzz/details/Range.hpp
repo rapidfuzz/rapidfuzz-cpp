@@ -528,6 +528,9 @@ inline auto char_equal(CharT1 a, CharT2 b)
 template <typename Iter>
 using range_iterator_t = typename range_iterator<canonical_iterator_t<Iter>>::type;
 
+template <typename CharT>
+using normalized_char_t = iter_value_t<range_iterator_t<const CharT*>>;
+
 template <typename Iter>
 Range<range_iterator_t<Iter>> make_normalized_range(Iter first, Iter last)
 {

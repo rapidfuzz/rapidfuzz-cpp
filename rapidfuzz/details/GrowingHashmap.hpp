@@ -171,12 +171,6 @@ struct HybridGrowingHashmap {
         m_extendedAscii.fill(value_type());
     }
 
-    value_type get(char key) const noexcept
-    {
-        /** treat char as value between 0 and 127 for performance reasons */
-        return m_extendedAscii[static_cast<uint8_t>(key)];
-    }
-
     template <typename CharT>
     value_type get(CharT key) const noexcept
     {
@@ -184,12 +178,6 @@ struct HybridGrowingHashmap {
             return m_extendedAscii[static_cast<uint8_t>(key)];
         else
             return m_map.get(static_cast<key_type>(key));
-    }
-
-    value_type& operator[](char key) noexcept
-    {
-        /** treat char as value between 0 and 127 for performance reasons */
-        return m_extendedAscii[static_cast<uint8_t>(key)];
     }
 
     template <typename CharT>

@@ -188,7 +188,7 @@ public:
     void insert(InputIt1 first1, InputIt1 last1)
     {
         size_t len = static_cast<size_t>(std::distance(first1, last1));
-        str_lens[storage.insert(first1, last1)] = static_cast<VecType>(len);
+        str_lens[storage.insert(detail::make_range(first1, last1))] = static_cast<VecType>(len);
         this->track_len(len);
     }
 

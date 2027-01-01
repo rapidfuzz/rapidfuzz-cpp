@@ -70,17 +70,17 @@ struct MultiShortPatternStorage {
     }
 
     template <typename InputIt1>
-    size_t insert(InputIt1 first1, InputIt1 last1)
+    size_t insert(const Range<InputIt1>& s1)
     {
-        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        size_t len = s1.size();
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
         if (len > static_cast<size_t>(MaxLen)) throw std::invalid_argument("string longer than max_len");
 
         int block_pos = static_cast<int>((pos * lane_bits) % 64);
         auto block = (pos * lane_bits) / 64;
 
-        for (; first1 != last1; ++first1) {
-            PM.insert(block, static_cast<iter_value_t<InputIt1>>(*first1), block_pos);
+        for (const auto& ch : s1) {
+            PM.insert(block, ch, block_pos);
             block_pos++;
         }
         return pos++;
@@ -136,9 +136,9 @@ struct MultiLongPatternStorage {
     }
 
     template <typename InputIt1>
-    void insert(InputIt1 first1, InputIt1 last1)
+    void insert(const Range<InputIt1>& s1)
     {
-        size_t len = static_cast<size_t>(std::distance(first1, last1));
+        size_t len = s1.size();
         if (pos >= input_count) throw std::invalid_argument("out of bounds insert");
 
         size_t group = pos / get_lanes();
@@ -151,9 +151,9 @@ struct MultiLongPatternStorage {
         }
 
         size_t i = 0;
-        for (; first1 != last1; ++first1, ++i) {
+        for (auto iter = s1.begin(); iter != s1.end(); ++iter, ++i) {
             size_t word = (i / 64) * get_lanes() + lane;
-            PM[group].insert(word, static_cast<iter_value_t<InputIt1>>(*first1), static_cast<int>(i % 64));
+            PM[group].insert(word, *iter, static_cast<int>(i % 64));
         }
         pos++;
     }
