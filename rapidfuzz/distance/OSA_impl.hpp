@@ -847,12 +847,10 @@ auto osa_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1, const 
                 static_cast<size_t>(static_cast<ptrdiff_t>(scores[word]) + advance_block(word, *PM_row++));
         }
 
-        max = static_cast<size_t>(
-            std::min(static_cast<ptrdiff_t>(max),
-                     static_cast<ptrdiff_t>(scores[last_block]) +
-                         std::max(static_cast<ptrdiff_t>(s2.size()) - static_cast<ptrdiff_t>(row) - 1,
-                                  static_cast<ptrdiff_t>(len1) -
-                                      (static_cast<ptrdiff_t>((1 + last_block) * word_size - 1) - 1))));
+        size_t remaining = s2.size() - row - 1;
+        size_t last_block_end = (1 + last_block) * word_size - 2;
+        if (len1 > last_block_end) remaining = std::max(remaining, len1 - last_block_end);
+        max = std::min(max, scores[last_block] + remaining);
 
         /*---------- Adjust number of blocks according to Ukkonen ----------*/
 
@@ -860,9 +858,9 @@ auto osa_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1, const 
          * If block is not beneath band, calculate next block. Only next because others are certainly
          * beneath band. */
         if (last_block + 1 < words) {
-            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + len1) -
-                             static_cast<ptrdiff_t>(scores[last_block] + 2 + s2.size());
-            if (static_cast<ptrdiff_t>(get_row_num(last_block)) < cond) {
+            if (get_row_num(last_block) + scores[last_block] + 2 + s2.size() <
+                max + 2 * word_size + row + len1)
+            {
                 last_block++;
                 vecs[last_block] = Row();
 
@@ -883,9 +881,8 @@ auto osa_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1, const 
              * if the condition is met for the first cell in the block, it
              * is met for all other cells in the blocks as well
              */
-            ptrdiff_t cond = static_cast<ptrdiff_t>(max + 2 * word_size + row + len1 + 1) -
-                             static_cast<ptrdiff_t>(scores[last_block] + 2 + s2.size());
-            bool in_band_cond2 = static_cast<ptrdiff_t>(get_row_num(last_block)) <= cond;
+            bool in_band_cond2 = get_row_num(last_block) + scores[last_block] + 2 + s2.size() <=
+                                 max + 2 * word_size + row + len1 + 1;
 
             if (in_band_cond1 && in_band_cond2) break;
 
@@ -905,9 +902,8 @@ auto osa_hyrroe2003_block(const BlockPatternMatchVector& PM, size_t len1, const 
              * if this condition is met for the last cell in the block, it
              * is met for all other cells in the blocks as well
              */
-            ptrdiff_t cond = static_cast<ptrdiff_t>(scores[first_block] + len1 + row) -
-                             static_cast<ptrdiff_t>(max + s2.size());
-            bool in_band_cond2 = static_cast<ptrdiff_t>(get_row_num(first_block)) >= cond;
+            bool in_band_cond2 =
+                get_row_num(first_block) + max + s2.size() >= scores[first_block] + len1 + row;
 
             if (in_band_cond1 && in_band_cond2) break;
         }
