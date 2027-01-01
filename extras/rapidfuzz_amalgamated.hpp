@@ -1,7 +1,7 @@
 //  Licensed under the MIT License <http://opensource.org/licenses/MIT>.
 //  SPDX-License-Identifier: MIT
 //  RapidFuzz v1.0.2
-//  Generated: 2027-01-01 01:43:50.653992
+//  Generated: 2027-01-01 02:11:59.082027
 //  ----------------------------------------------------------
 //  This file is an amalgamation of multiple different files.
 //  You probably shouldn't edit it directly.
@@ -9276,6 +9276,10 @@ class LCSseq : public SimilarityBase<LCSseq, size_t, 0, std::numeric_limits<int6
 
 namespace rapidfuzz {
 
+namespace detail {
+struct PatternMatchAccess;
+}
+
 /** @defgroup LCSseq LCSseq */
 
 /**
@@ -9570,6 +9574,7 @@ struct CachedLCSseq
     CachedLCSseq& operator=(CachedLCSseq&&) = default;
 
 private:
+    friend detail::PatternMatchAccess;
     friend detail::CachedSimilarityBase<CachedLCSseq<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::CachedNormalizedMetricBase<CachedLCSseq<CharT1>>;
 
@@ -9944,6 +9949,7 @@ struct CachedIndel
     CachedIndel& operator=(CachedIndel&&) = default;
 
 private:
+    friend detail::PatternMatchAccess;
     friend detail::CachedDistanceBase<CachedIndel<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::CachedNormalizedMetricBase<CachedIndel<CharT1>>;
 
@@ -17300,79 +17306,6 @@ CachedSmithWaterman(InputIt1 first1, InputIt1 last1, SmithWatermanWeightTable aW
 
 } // namespace rapidfuzz
 
-#include <array>
-#include <limits>
-#include <stdint.h>
-#include <stdio.h>
-#include <type_traits>
-#include <unordered_set>
-
-namespace rapidfuzz {
-namespace detail {
-
-/*
- * taken from https://stackoverflow.com/a/17251989
- */
-template <typename T, typename U>
-bool CanTypeFitValue(const U value)
-{
-    const intmax_t botT = intmax_t(std::numeric_limits<T>::min());
-    const intmax_t botU = intmax_t(std::numeric_limits<U>::min());
-    const uintmax_t topT = uintmax_t(std::numeric_limits<T>::max());
-    const uintmax_t topU = uintmax_t(std::numeric_limits<U>::max());
-    return !((botT > botU && value < static_cast<U>(botT)) || (topT < topU && value > static_cast<U>(topT)));
-}
-
-template <typename CharT1, size_t size = sizeof(CharT1)>
-struct CharSet;
-
-template <typename CharT1>
-struct CharSet<CharT1, 1> {
-    using UCharT1 = typename std::make_unsigned<CharT1>::type;
-
-    std::array<bool, std::numeric_limits<UCharT1>::max() + 1> m_val;
-
-    CharSet() : m_val{}
-    {}
-
-    void insert(CharT1 ch)
-    {
-        m_val[UCharT1(ch)] = true;
-    }
-
-    template <typename CharT2>
-    bool find(CharT2 ch) const
-    {
-        if (!CanTypeFitValue<CharT1>(ch)) return false;
-
-        return m_val[UCharT1(ch)];
-    }
-};
-
-template <typename CharT1, size_t size>
-struct CharSet {
-    std::unordered_set<CharT1> m_val;
-
-    CharSet() : m_val{}
-    {}
-
-    void insert(CharT1 ch)
-    {
-        m_val.insert(ch);
-    }
-
-    template <typename CharT2>
-    bool find(CharT2 ch) const
-    {
-        if (!CanTypeFitValue<CharT1>(ch)) return false;
-
-        return m_val.find(CharT1(ch)) != m_val.end();
-    }
-};
-
-} // namespace detail
-} // namespace rapidfuzz
-
 namespace rapidfuzz {
 namespace fuzz {
 
@@ -17676,7 +17609,6 @@ struct CachedPartialRatio {
 
 private:
     std::vector<CharT1> s1;
-    rapidfuzz::detail::CharSet<iter_value_t<detail::range_iterator_t<const CharT1*>>> s1_char_set;
     CachedRatio<CharT1> cached_ratio;
 };
 
@@ -19288,6 +19220,18 @@ private:
 #include <vector>
 
 namespace rapidfuzz {
+
+namespace detail {
+/* the cached scorers do not expose their pattern match vector */
+struct PatternMatchAccess {
+    template <typename CharT1>
+    static const BlockPatternMatchVector& get(const CachedIndel<CharT1>& scorer)
+    {
+        return scorer.scorer.PM;
+    }
+};
+} // namespace detail
+
 namespace fuzz {
 
 /**********************************************
@@ -19513,7 +19457,22 @@ struct DirectPartialRatioProvider {
     const detail::Range<InputIt2>& s2;
     size_t len1;
     const CachedRatio<CachedCharT1>& cached_ratio;
-    const detail::CharSet<iter_value_t<InputIt1>>& s1_char_set;
+
+    template <typename CharT>
+    bool s1_contains(CharT ch) const
+    {
+        const auto& PM = detail::PatternMatchAccess::get(cached_ratio.cached_indel);
+        for (size_t block = 0; block < PM.size();) {
+            const uint64_t* PM_row = PM.get_row(block, ch);
+            size_t end = PM.size();
+            RAPIDFUZZ_IF_CONSTEXPR (!detail::BlockPatternMatchVector::extended_ascii_only<CharT>())
+                end = std::min(end, block + detail::BlockPatternMatchVector::group_size);
+
+            for (; block < end; ++block)
+                if (*PM_row++) return true;
+        }
+        return false;
+    }
 
     size_t window_distance(size_t i) const
     {
@@ -19525,14 +19484,14 @@ struct DirectPartialRatioProvider {
     size_t prefix_distance(size_t i, size_t max_dist) const
     {
         auto subseq = detail::make_range(s2.begin(), s2.begin() + static_cast<ptrdiff_t>(i));
-        if (!s1_char_set.find(subseq.back())) return max_dist + 1;
+        if (!s1_contains(subseq.back())) return max_dist + 1;
         return cached_ratio.cached_indel.distance(subseq, max_dist);
     }
 
     size_t suffix_distance(size_t i, size_t max_dist) const
     {
         auto subseq = detail::make_range(s2.begin() + static_cast<ptrdiff_t>(i), s2.end());
-        if (!s1_char_set.find(subseq.front())) return max_dist + 1;
+        if (!s1_contains(subseq.front())) return max_dist + 1;
         return cached_ratio.cached_indel.distance(subseq, max_dist);
     }
 };
@@ -19619,16 +19578,14 @@ bool partial_ratio_seaweed(const detail::Range<InputIt1>& s1, const detail::Rang
 }
 
 template <typename InputIt1, typename InputIt2, typename CachedCharT1>
-ScoreAlignment<double>
-partial_ratio_impl(const detail::Range<InputIt1>& s1, const detail::Range<InputIt2>& s2,
-                   const CachedRatio<CachedCharT1>& cached_ratio,
-                   const detail::CharSet<iter_value_t<InputIt1>>& s1_char_set, double score_cutoff)
+ScoreAlignment<double> partial_ratio_impl(const detail::Range<InputIt1>& s1,
+                                          const detail::Range<InputIt2>& s2,
+                                          const CachedRatio<CachedCharT1>& cached_ratio, double score_cutoff)
 {
     ScoreAlignment<double> res;
     if (partial_ratio_seaweed(s1, s2, score_cutoff, res)) return res;
 
-    DirectPartialRatioProvider<InputIt1, InputIt2, CachedCharT1> provider{s2, s1.size(), cached_ratio,
-                                                                          s1_char_set};
+    DirectPartialRatioProvider<InputIt1, InputIt2, CachedCharT1> provider{s2, s1.size(), cached_ratio};
     return partial_ratio_search(s1.size(), s2.size(), provider, score_cutoff);
 }
 
@@ -19640,12 +19597,7 @@ ScoreAlignment<double> partial_ratio_impl(const detail::Range<InputIt1>& s1,
     if (partial_ratio_seaweed(s1, s2, score_cutoff, res)) return res;
 
     CachedRatio<CharT1> cached_ratio(s1);
-
-    detail::CharSet<CharT1> s1_char_set;
-    for (auto ch : s1)
-        s1_char_set.insert(ch);
-
-    return partial_ratio_impl(s1, s2, cached_ratio, s1_char_set, score_cutoff);
+    return partial_ratio_impl(s1, s2, cached_ratio, score_cutoff);
 }
 
 } // namespace fuzz_detail
@@ -19709,10 +19661,7 @@ template <typename CharT1>
 template <typename InputIt1>
 CachedPartialRatio<CharT1>::CachedPartialRatio(InputIt1 first1, InputIt1 last1)
     : s1(first1, last1), cached_ratio(first1, last1)
-{
-    for (const auto& ch : detail::make_range(s1))
-        s1_char_set.insert(ch);
-}
+{}
 
 template <typename CharT1>
 template <typename InputIt2>
@@ -19732,7 +19681,7 @@ double CachedPartialRatio<CharT1>::similarity(InputIt2 first2, InputIt2 last2, d
     auto s1_ = detail::make_range(s1);
     auto s2 = detail::make_range(first2, last2);
 
-    double score = fuzz_detail::partial_ratio_impl(s1_, s2, cached_ratio, s1_char_set, score_cutoff).score;
+    double score = fuzz_detail::partial_ratio_impl(s1_, s2, cached_ratio, score_cutoff).score;
     if (score != 100 && s1_.size() == s2.size()) {
         score_cutoff = std::max(score_cutoff, score);
         double score2 = fuzz_detail::partial_ratio_impl(s2, s1_, score_cutoff).score;

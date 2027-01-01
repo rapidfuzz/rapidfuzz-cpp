@@ -10,6 +10,10 @@
 
 namespace rapidfuzz {
 
+namespace detail {
+struct PatternMatchAccess;
+}
+
 /** @defgroup LCSseq LCSseq */
 
 /**
@@ -304,6 +308,7 @@ struct CachedLCSseq
     CachedLCSseq& operator=(CachedLCSseq&&) = default;
 
 private:
+    friend detail::PatternMatchAccess;
     friend detail::CachedSimilarityBase<CachedLCSseq<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::CachedNormalizedMetricBase<CachedLCSseq<CharT1>>;
 

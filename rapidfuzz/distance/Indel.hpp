@@ -305,6 +305,7 @@ struct CachedIndel
     CachedIndel& operator=(CachedIndel&&) = default;
 
 private:
+    friend detail::PatternMatchAccess;
     friend detail::CachedDistanceBase<CachedIndel<CharT1>, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::CachedNormalizedMetricBase<CachedIndel<CharT1>>;
 

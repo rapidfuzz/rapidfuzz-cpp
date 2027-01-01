@@ -533,12 +533,8 @@ void expect_matches_bitparallel(const C1& s1, const C2& s2, double cutoff)
     std::vector<uint64_t> u1(s1.begin(), s1.end()), u2(s2.begin(), s2.end());
 
     rapidfuzz::fuzz::CachedRatio<uint64_t> cached(u1.data(), u1.data() + len1);
-    rd::CharSet<uint64_t> chars;
-    for (auto ch : u1)
-        chars.insert(ch);
     auto ru2 = rd::make_range(u2.data(), u2.data() + len2);
-    fd::DirectPartialRatioProvider<const uint64_t*, const uint64_t*, uint64_t> direct{ru2, len1, cached,
-                                                                                      chars};
+    fd::DirectPartialRatioProvider<const uint64_t*, const uint64_t*, uint64_t> direct{ru2, len1, cached};
     auto expected = fd::partial_ratio_search(len1, len2, direct, cutoff);
 
     auto actual = fd::partial_ratio_seaweed_impl<T>(rd::make_range(s1.data(), s1.data() + len1),

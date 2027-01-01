@@ -2,7 +2,6 @@
 /* Copyright © 2021 Max Bachmann */
 
 #pragma once
-#include "rapidfuzz/details/CharSet.hpp"
 #include "rapidfuzz/details/PatternMatchVector.hpp"
 #include "rapidfuzz/details/common.hpp"
 #include "rapidfuzz/distance/Indel.hpp"
@@ -310,7 +309,6 @@ struct CachedPartialRatio {
 
 private:
     std::vector<CharT1> s1;
-    rapidfuzz::detail::CharSet<iter_value_t<detail::range_iterator_t<const CharT1*>>> s1_char_set;
     CachedRatio<CharT1> cached_ratio;
 };
 
