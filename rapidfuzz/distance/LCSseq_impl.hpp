@@ -2,6 +2,7 @@
 /* Copyright © 2022-present Max Bachmann */
 
 #include "rapidfuzz/details/Matrix.hpp"
+#include "rapidfuzz/details/MultiSmallBandStorage.hpp"
 #include "rapidfuzz/details/PatternMatchVector.hpp"
 #include "rapidfuzz/details/common.hpp"
 #include "rapidfuzz/details/distance.hpp"
@@ -430,11 +431,97 @@ void lcs_simd_blockwise(size_t* scores, const BlockPatternMatchVector& PM, size_
         if (scores[j] < score_cutoffs[j]) scores[j] = 0;
 }
 
+/**
+ * @brief variant of lcs_simd_small_band with lanes of type T for the strings of a MultiSmallBandStorage. It
+ * calculates the Indel distance (Indel = true) or the LCSseq distance (Indel = false) for max <= (W - 2) / 2
+ * (W is the number of bits of T).
+ *
+ * The band has the 2 * max + 1 diagonals [-max, max], which are the same for all lanes. Bit b of row i
+ * represents column i - max + b. The number of characters in s1 and s2 without a match only differs by the
+ * difference of the lengths, so it is enough to count the rows without a new match. There is a new match in
+ * the rows, where the subtraction of lcs_simd_block has a borrow for the next block.
+ *
+ * @param dists receives the distance for every lane, or max + 1 when it exceeds max
+ */
+template <bool Indel, typename T, typename InputIt2>
+void lcs_simd_narrow_band(size_t* dists, const SmallBandBatch<T>& sb, const Range<InputIt2>& s2, size_t max)
+{
+    using V = typename SmallBandSimd<T>::type;
+    using Storage = MultiSmallBandStorage<T>;
+    static constexpr size_t lanes = V::size;
+    static constexpr size_t W = static_cast<size_t>(Storage::W);
+    static constexpr size_t words_per_vec = Storage::words_per_vec;
+    static constexpr size_t rows_per_check = 8;
+    assert(max <= Storage::max_cutoff);
+
+    const size_t n = s2.size();
+    const size_t shortest = sb.has_short ? 0 : sb.min_len;
+    const size_t longest = sb.has_regular ? sb.max_len : Storage::max_cutoff;
+    if (n + max < shortest || n > longest + max) {
+        std::fill(dists, dists + lanes, max + 1);
+        return;
+    }
+
+    auto make = [](size_t x) { return V(static_cast<T>(x)); };
+
+    /* len1 - n + max modulo 2^W is in [0, 2 * max] for all lanes, where the lengths differ by at most max.
+     * For strings with very different lengths this can be true as well, which is handled at the end */
+    const V e = (V(sb.lens) | V(sb.short_lens)) - make(n) + make(max);
+    const V slack = make(2 * max) - e;
+    const V limit = Indel ? slack >> 1 : (slack & (make(max) > slack)) | (make(max) & (slack >= make(max)));
+    V failed = e > make(2 * max);
+
+    auto all_failed = [&]() {
+        alignas(32) uint64_t arr[words_per_vec];
+        failed.storeu(reinterpret_cast<T*>(arr));
+        uint64_t all = ~UINT64_C(0);
+        for (size_t j = 0; j < words_per_vec; ++j)
+            all &= arr[j];
+        return all == ~UINT64_C(0);
+    };
+
+    V state = make(0);
+    V misses = make(0);
+    size_t row = 0;
+    auto iter_s2 = s2.begin();
+    while (true) {
+        if (all_failed()) {
+            std::fill(dists, dists + lanes, max + 1);
+            return;
+        }
+        if (row == n) break;
+
+        for (const size_t end = std::min(n, row + rows_per_check); row < end; ++row, ++iter_s2) {
+            /* the first register of every string is empty */
+            const size_t start = W + row - max;
+            const size_t word = sb.word_base + start / W * words_per_vec;
+            const int shift = static_cast<int>(start % W);
+            const V lo(sb.PM->get_row(word, *iter_s2));
+            const V hi(sb.PM->get_row(word + words_per_vec, *iter_s2));
+            const V Matches = (lo >> shift) | (hi << (static_cast<int>(W) - shift));
+
+            const V u = andnot(Matches, state);
+            misses -= state >= u;
+            state = ((state - u) & (state | Matches)) >> 1;
+        }
+        failed |= misses > limit;
+    }
+
+    alignas(32) T misses_[lanes];
+    (misses | failed).storeu(misses_);
+    for (size_t j = 0; j < lanes; ++j) {
+        const size_t len1 = sb.str_lens[j];
+        const size_t sim = n - misses_[j];
+        const size_t dist = Indel ? len1 + n - 2 * sim : std::max(len1, n) - sim;
+        dists[j] = (misses_[j] <= max && dist <= max) ? dist : max + 1;
+    }
+}
+
 #endif
 
 template <size_t N, bool RecordMatrix, typename PMV, typename InputIt2>
-auto lcs_unroll(const PMV& block, const Range<InputIt2>& s2,
-                size_t score_cutoff = 0) -> LCSseqResult<RecordMatrix>
+auto lcs_unroll(const PMV& block, const Range<InputIt2>& s2, size_t score_cutoff = 0)
+    -> LCSseqResult<RecordMatrix>
 {
     static constexpr size_t group_size = PMV::group_size;
     static constexpr bool extended_ascii_only = PMV::template extended_ascii_only<iter_deref_t<InputIt2>>();
@@ -506,8 +593,8 @@ auto lcs_unroll(const PMV& block, const Range<InputIt2>& s2,
  * The paper refers to s1 as m and s2 as n
  */
 template <bool RecordMatrix, typename PMV, typename InputIt2>
-auto lcs_blockwise(const PMV& PM, size_t len1, const Range<InputIt2>& s2,
-                   size_t score_cutoff = 0) -> LCSseqResult<RecordMatrix>
+auto lcs_blockwise(const PMV& PM, size_t len1, const Range<InputIt2>& s2, size_t score_cutoff = 0)
+    -> LCSseqResult<RecordMatrix>
 {
     assert(score_cutoff <= len1);
     assert(score_cutoff <= s2.size());

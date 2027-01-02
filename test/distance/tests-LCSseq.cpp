@@ -358,8 +358,11 @@ TEST_CASE("MultiLCSseqLong with a small band")
         return str;
     };
 
-    for (size_t len : {64, 65, 126, 127, 130, 189, 190, 400}) {
-        for (size_t shift : {0, 1, 2, 30, 31, 32, 61, 62, 63, 64}) {
+    static const size_t lens[] = {64, 65, 126, 127, 130, 189, 190, 400};
+    static const size_t shifts[] = {0, 1, 2, 30, 31, 32, 61, 62, 63, 64};
+    static const size_t offsets[] = {0, 1, 4};
+    for (size_t len : lens) {
+        for (size_t shift : shifts) {
             auto s2 = random_wide(len);
 
             /* the path has to follow the border of the band on the left / right side or leave it */
@@ -373,7 +376,7 @@ TEST_CASE("MultiLCSseqLong with a small band")
             for (size_t i = 0; i < shift / 2; ++i)
                 strings[4][gen() % len] = 199;
 
-            for (size_t offset : {0, 1, 4}) {
+            for (size_t offset : offsets) {
                 std::rotate(strings.begin(), strings.begin() + static_cast<ptrdiff_t>(offset), strings.end());
                 rapidfuzz::experimental::MultiLCSseqLong scorer(strings.size());
                 for (const auto& str : strings)
@@ -390,6 +393,69 @@ TEST_CASE("MultiLCSseqLong with a small band")
                 }
             }
         }
+    }
+}
+
+template <typename Scorer, int MaxCutoff, typename CharT, typename Reference>
+static void check_multi_lcs_seq_small_band(std::mt19937_64& gen, Reference distance)
+{
+    /* lengths around the lane sizes and strings, which are not longer than MaxCutoff */
+    static const size_t lens[] = {0, 1, 3, 4, 7, 8, 9, 15, 16, 17, 31, 32, 33, 64, 200, 300};
+    static const size_t lens_count = sizeof(lens) / sizeof(lens[0]);
+
+    for (int iter = 0; iter < 200; ++iter) {
+        size_t alphabet = 1 + gen() % 6;
+        size_t count = 1 + gen() % 40;
+        auto base = random_string<CharT>(lens[gen() % lens_count], alphabet, gen);
+
+        std::vector<std::vector<CharT>> strings;
+        size_t longest = 0;
+        for (size_t i = 0; i < count; ++i) {
+            strings.push_back((i % 4) ? mutate_string(base, gen() % (MaxCutoff + 2), alphabet, gen)
+                                      : random_string<CharT>(lens[gen() % lens_count], alphabet, gen));
+            longest = std::max(longest, strings.back().size());
+        }
+
+        Scorer scorer(count, longest);
+        for (const auto& str : strings)
+            scorer.insert(str);
+
+        auto s2 = mutate_string(base, gen() % 3, alphabet, gen);
+        std::vector<size_t> results(scorer.result_count());
+        for (size_t cutoff = 0; cutoff <= static_cast<size_t>(MaxCutoff); ++cutoff) {
+            scorer.distance(&results[0], results.size(), s2, cutoff);
+            for (size_t i = 0; i < count; ++i)
+                REQUIRE(results[i] == distance(strings[i], s2, cutoff));
+        }
+    }
+}
+
+template <typename CharT>
+static void check_multi_lcs_seq_small_band_all()
+{
+    namespace multi = rapidfuzz::experimental;
+    std::mt19937_64 gen(42);
+    auto distance = [](const std::vector<CharT>& s1, const std::vector<CharT>& s2, size_t cutoff) {
+        return rapidfuzz::lcs_seq_distance(s1, s2, cutoff);
+    };
+    check_multi_lcs_seq_small_band<multi::MultiLCSseqSmallBand<3>, 3, CharT>(gen, distance);
+    check_multi_lcs_seq_small_band<multi::MultiLCSseqSmallBand<7>, 7, CharT>(gen, distance);
+    check_multi_lcs_seq_small_band<multi::MultiLCSseqSmallBand<15>, 15, CharT>(gen, distance);
+}
+
+TEST_CASE("MultiLCSseqSmallBand")
+{
+    SECTION("char")
+    {
+        check_multi_lcs_seq_small_band_all<char>();
+    }
+    SECTION("uint16_t")
+    {
+        check_multi_lcs_seq_small_band_all<uint16_t>();
+    }
+    SECTION("uint32_t")
+    {
+        check_multi_lcs_seq_small_band_all<uint32_t>();
     }
 }
 #endif

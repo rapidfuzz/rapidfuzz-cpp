@@ -3,8 +3,9 @@
 ## [Unreleased]
 
 ### Added
-- add `experimental::MultiLCSseqLong` and `experimental::MultiIndelLong` (requires `RAPIDFUZZ_SIMD`), which calculate the LCS and the Indel distance of multiple strings of any length in parallel (up to ~5x faster than the cached scorers with AVX2 and up to ~3x with SSE2 for 1 byte characters). `CachedLCSseq` and `CachedIndel` can stay faster when at most 4 insertions/deletions are allowed and most of the strings are that similar
+- add `experimental::MultiLCSseqLong` and `experimental::MultiIndelLong` (requires `RAPIDFUZZ_SIMD`), which calculate the LCS and the Indel distance of multiple strings of any length in parallel (up to ~5x faster than the cached scorers with AVX2 and up to ~3x with SSE2 for 1 byte characters)
 - add `fuzz::experimental::MultiRatioLong`, `fuzz::experimental::MultiTokenSortRatioLong` and `fuzz::experimental::MultiQRatioLong`, which do the same for these ratios
+- add `experimental::MultiLCSseqSmallBand<MaxCutoff>` and `experimental::MultiIndelSmallBand<MaxCutoff>`, which use 8, 16 or 32 bit SIMD lanes for score cutoffs up to 3, 7 or 15. They are faster than `MultiLCSseqLong` and `MultiIndelLong` for these cutoffs
 
 ## [4.3.0] - 2027-01-01
 

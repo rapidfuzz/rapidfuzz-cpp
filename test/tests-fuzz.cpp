@@ -775,6 +775,12 @@ TEST_CASE("Multi scorers know their result_count at compile time")
     require_static_result_count<multi::MultiLevenshteinSmallBand<3>>(size_t(100));
     require_static_result_count<multi::MultiLevenshteinSmallBand<7>>(size_t(100));
     require_static_result_count<multi::MultiLevenshteinSmallBand<15>>(size_t(100));
+    require_static_result_count<multi::MultiLCSseqSmallBand<3>>(size_t(100));
+    require_static_result_count<multi::MultiLCSseqSmallBand<7>>(size_t(100));
+    require_static_result_count<multi::MultiLCSseqSmallBand<15>>(size_t(100));
+    require_static_result_count<multi::MultiIndelSmallBand<3>>(size_t(100));
+    require_static_result_count<multi::MultiIndelSmallBand<7>>(size_t(100));
+    require_static_result_count<multi::MultiIndelSmallBand<15>>(size_t(100));
 }
 
 template <typename MultiScorer, typename Scorer>

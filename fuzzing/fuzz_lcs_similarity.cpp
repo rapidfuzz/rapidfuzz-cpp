@@ -85,6 +85,62 @@ static void validate_simd_long(const std::vector<uint8_t>& s1, const std::vector
 #endif
 }
 
+/* score cutoffs, for which the band fits into lanes of 8, 16 or 32 bit */
+template <int MaxCutoff>
+static void validate_simd_small_band(const std::vector<std::vector<uint8_t>>& strings,
+                                     const std::vector<uint8_t>& s2)
+{
+#ifdef RAPIDFUZZ_SIMD
+    size_t longest = 0;
+    for (const auto& s : strings)
+        longest = std::max(longest, s.size());
+
+    rapidfuzz::experimental::MultiLCSseqSmallBand<MaxCutoff> scorer(strings.size(), longest);
+    for (const auto& s : strings)
+        scorer.insert(s);
+
+    std::vector<size_t> simd_results(scorer.result_count());
+    for (size_t cutoff : {size_t(0), size_t(1), size_t(MaxCutoff / 2), size_t(MaxCutoff)}) {
+        scorer.distance(&simd_results[0], simd_results.size(), s2, cutoff);
+
+        for (size_t i = 0; i < strings.size(); ++i) {
+            size_t reference_score = std::max(strings[i].size(), s2.size()) -
+                                     rapidfuzz_reference::lcs_seq_similarity(strings[i], s2);
+            if (reference_score > cutoff) reference_score = cutoff + 1;
+            if (reference_score != simd_results[i]) {
+                print_seq("s1: ", strings[i]);
+                print_seq("s2: ", s2);
+                throw std::logic_error(
+                    std::string("lcs distance using small band simd failed (score_cutoff = ") +
+                    std::to_string(cutoff) + std::string(", reference_score = ") +
+                    std::to_string(reference_score) + std::string(", score = ") +
+                    std::to_string(simd_results[i]) + ")");
+            }
+        }
+    }
+#else
+    (void)strings;
+    (void)s2;
+#endif
+}
+
+static void validate_simd_small_bands(const std::vector<uint8_t>& s1, const std::vector<uint8_t>& s2)
+{
+    /* s2 without a few characters at different positions is always inside of the band */
+    std::vector<std::vector<uint8_t>> strings = {s1, {}};
+    for (size_t removed : {size_t(1), size_t(3), size_t(8), size_t(15)}) {
+        std::vector<uint8_t> similar = s2;
+        for (size_t i = 0; i < removed && !similar.empty(); ++i)
+            similar.erase(similar.begin() +
+                          static_cast<ptrdiff_t>((i * s1.size() + s1[i % s1.size()]) % similar.size()));
+        strings.push_back(similar);
+    }
+
+    validate_simd_small_band<3>(strings, s2);
+    validate_simd_small_band<7>(strings, s2);
+    validate_simd_small_band<15>(strings, s2);
+}
+
 /*
  * Pointers to the same character type use the algorithm of Myers for long strings with few differences.
  * The iterator based API always uses the bit-parallel algorithms.
@@ -133,6 +189,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     validate_simd<32>(s1, s2);
     validate_simd<64>(s1, s2);
     validate_simd_long(s1, s2);
+    validate_simd_small_bands(s1, s2);
 
     /* long strings with few differences, which are handled by the algorithm of Myers */
     for (const auto& pair : long_similar_pairs(s1, s2)) {

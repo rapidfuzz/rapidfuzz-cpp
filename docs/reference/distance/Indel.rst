@@ -22,5 +22,6 @@ implementation of the longest common subsequence, with ``score_cutoff`` and ``sc
 the corresponding LCS values. All optimizations are described in the notes of :doc:`LCSseq <LCSseq>`.
 The worst-case performance is ``O([N/64]M)``.
 
-``experimental::MultiIndelShort<MaxLen>`` and ``experimental::MultiIndelLong`` (both require ``RAPIDFUZZ_SIMD``)
-calculate the distance of multiple strings in parallel.
+``experimental::MultiIndelShort<MaxLen>``, ``experimental::MultiIndelLong`` and
+``experimental::MultiIndelSmallBand<MaxCutoff>`` (all require ``RAPIDFUZZ_SIMD``) calculate the distance of multiple
+strings in parallel. ``MaxCutoff`` is the largest supported ``score_cutoff`` of the Indel distance (3, 7 or 15).
