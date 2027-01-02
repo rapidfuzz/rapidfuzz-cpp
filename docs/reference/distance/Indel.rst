@@ -21,3 +21,7 @@ The Indel distance is ``len(s1) + len(s2) - 2 * LCS(s1, s2)``. It is calculated 
 implementation of the longest common subsequence, with ``score_cutoff`` and ``score_hint`` converted to
 the corresponding LCS values. All optimizations are described in the notes of :doc:`LCSseq <LCSseq>`.
 The worst-case performance is ``O([N/64]M)``.
+
+``experimental::MultiIndelShort<MaxLen>``, ``experimental::MultiIndelLong`` and
+``experimental::MultiIndelSmallBand<MaxCutoff>`` (all require ``RAPIDFUZZ_SIMD``) calculate the distance of multiple
+strings in parallel. ``MaxCutoff`` is the largest supported ``score_cutoff`` of the Indel distance (3, 7 or 15).

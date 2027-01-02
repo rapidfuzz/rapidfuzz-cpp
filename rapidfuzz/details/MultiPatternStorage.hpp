@@ -99,8 +99,18 @@ struct MultiShortPatternStorage {
  * group are stored next to each other for each block of 64 characters. So one simd load fetches the
  * bitvectors of one block of all strings in the group. This is fastest when the strings are of similar
  * length, since every group needs as many blocks as its longest string.
+ *
+ * @tparam BlockBits number of characters stored per 64 bit word. The remaining high bits are always zero, so
+ *   kernels can use them to catch the carry of an addition.
+ * @tparam GroupSize number of 64 bit words per hashmap lookup for characters outside of 0-255. See
+ *   BasicBlockPatternMatchVector
  */
+template <size_t BlockBits = 64, size_t GroupSize = BlockPatternMatchVector::group_size>
 struct MultiLongPatternStorage {
+    using PatternMatchVectors = BasicBlockPatternMatchVector<GroupSize>;
+
+    static_assert(BlockBits > 0 && BlockBits <= 64, "expected 0 < BlockBits <= 64");
+
     static constexpr size_t get_lanes()
     {
 #    ifdef RAPIDFUZZ_AVX2
@@ -118,7 +128,7 @@ struct MultiLongPatternStorage {
     MultiLongPatternStorage(size_t count)
         : input_count(count),
           pos(0),
-          PM(ceil_div(count, get_lanes()), BlockPatternMatchVector(0)),
+          PM(ceil_div(count, get_lanes()), PatternMatchVectors(0)),
           group_blocks(ceil_div(count, get_lanes()), 0)
     {
         str_lens.resize(result_count());
@@ -144,7 +154,7 @@ struct MultiLongPatternStorage {
         size_t group = pos / get_lanes();
         size_t lane = pos % get_lanes();
         str_lens[pos] = len;
-        size_t blocks = ceil_div(len, 64);
+        size_t blocks = ceil_div(len, BlockBits);
         if (blocks > group_blocks[group]) {
             group_blocks[group] = blocks;
             PM[group].grow(checked_mul(blocks, get_lanes()));
@@ -152,8 +162,8 @@ struct MultiLongPatternStorage {
 
         size_t i = 0;
         for (auto iter = s1.begin(); iter != s1.end(); ++iter, ++i) {
-            size_t word = (i / 64) * get_lanes() + lane;
-            PM[group].insert(word, *iter, static_cast<int>(i % 64));
+            size_t word = (i / BlockBits) * get_lanes() + lane;
+            PM[group].insert(word, *iter, static_cast<int>(i % BlockBits));
         }
         pos++;
     }
@@ -175,7 +185,7 @@ struct MultiLongPatternStorage {
 
     size_t input_count;
     size_t pos;
-    std::vector<BlockPatternMatchVector> PM;
+    std::vector<PatternMatchVectors> PM;
     /* blocks used by the longest string of each group */
     std::vector<size_t> group_blocks;
     std::vector<size_t> str_lens;

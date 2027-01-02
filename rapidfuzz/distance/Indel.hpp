@@ -6,6 +6,8 @@
 #include "rapidfuzz/distance/Indel_impl.hpp"
 #include "rapidfuzz/distance/LCSseq.hpp"
 #include <limits>
+#include <stdexcept>
+#include <type_traits>
 
 namespace rapidfuzz {
 
@@ -166,6 +168,7 @@ namespace fuzz {
 namespace experimental {
 template <int MaxLen>
 struct MultiRatioShort;
+struct MultiRatioLong;
 } /* namespace experimental */
 } /* namespace fuzz */
 
@@ -263,6 +266,201 @@ private:
 
     std::vector<size_t> str_lens;
     MultiLCSseqShort<MaxLen> scorer;
+};
+
+struct MultiIndelLong
+    : public detail::MultiDistanceBase<MultiIndelLong, size_t, 0, std::numeric_limits<int64_t>::max()> {
+private:
+    friend detail::MultiDistanceBase<MultiIndelLong, size_t, 0, std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiIndelLong, size_t>;
+    friend struct fuzz::experimental::MultiRatioLong;
+
+    using Storage = detail::MultiLongPatternStorage<detail::lcs_simd_block_bits, detail::lcs_simd_group_size>;
+
+public:
+    explicit MultiIndelLong(size_t count) : storage(count)
+    {}
+
+    MultiIndelLong(const MultiIndelLong&) = default;
+    MultiIndelLong(MultiIndelLong&&) = default;
+    MultiIndelLong& operator=(const MultiIndelLong& other)
+    {
+        return *this = MultiIndelLong(other);
+    }
+    MultiIndelLong& operator=(MultiIndelLong&&) = default;
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return Storage::result_count(count);
+    }
+
+    size_t result_count() const
+    {
+        return storage.result_count();
+    }
+
+    template <typename Sentence1>
+    void insert(const Sentence1& s1_)
+    {
+        insert(detail::to_begin(s1_), detail::to_end(s1_));
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        storage.insert(detail::make_range(first1, last1));
+        str_lens.push_back(static_cast<size_t>(std::distance(first1, last1)));
+        this->track_len(str_lens.back());
+    }
+
+private:
+    static size_t length_best_score(size_t len1, size_t len2)
+    {
+        return (len1 > len2) ? len1 - len2 : len2 - len1;
+    }
+
+    static size_t length_maximum(size_t len1, size_t len2)
+    {
+        return len1 + len2;
+    }
+
+    template <typename InputIt2>
+    void _distance(size_t* scores, size_t score_count, const detail::Range<InputIt2>& s2,
+                   size_t score_cutoff = std::numeric_limits<size_t>::max()) const
+    {
+        static constexpr size_t lanes = Storage::get_lanes();
+        storage.for_each_group(
+            scores, score_count,
+            [&](size_t* group_scores, const Storage::PatternMatchVectors& PM, size_t words,
+                const size_t* lens1) {
+                /* smallest similarity with maximum - 2 * sim <= score_cutoff */
+                size_t cutoffs[lanes];
+                for (size_t j = 0; j < lanes; ++j) {
+                    size_t maximum_ = length_maximum(lens1[j], s2.size());
+                    cutoffs[j] = (maximum_ > score_cutoff) ? detail::ceil_div(maximum_ - score_cutoff, 2) : 0;
+                }
+
+                detail::lcs_simd_blockwise(group_scores, PM, words, lens1, s2, cutoffs);
+
+                for (size_t j = 0; j < lanes; ++j) {
+                    size_t dist = length_maximum(lens1[j], s2.size()) - 2 * group_scores[j];
+                    group_scores[j] = (dist <= score_cutoff) ? dist : score_cutoff + 1;
+                }
+            });
+    }
+
+    template <typename InputIt2>
+    size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
+    {
+        return length_maximum(str_lens[s1_idx], s2.size());
+    }
+
+    size_t get_input_count() const noexcept
+    {
+        return str_lens.size();
+    }
+
+    std::vector<size_t> str_lens;
+    Storage storage;
+};
+
+template <int MaxCutoff>
+struct MultiIndelSmallBand : public detail::MultiDistanceBase<MultiIndelSmallBand<MaxCutoff>, size_t, 0,
+                                                              std::numeric_limits<int64_t>::max()> {
+    static_assert(MaxCutoff == 3 || MaxCutoff == 7 || MaxCutoff == 15, "MaxCutoff has to be 3, 7 or 15");
+
+private:
+    friend detail::MultiDistanceBase<MultiIndelSmallBand<MaxCutoff>, size_t, 0,
+                                     std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiIndelSmallBand<MaxCutoff>, size_t>;
+
+    using Lane =
+        typename std::conditional<MaxCutoff == 3, uint8_t,
+                                  typename std::conditional<MaxCutoff == 7, uint16_t, uint32_t>::type>::type;
+    using Storage = detail::MultiSmallBandStorage<Lane>;
+
+public:
+    MultiIndelSmallBand(size_t count, size_t longest_len) : storage(count, longest_len)
+    {}
+
+    MultiIndelSmallBand(const MultiIndelSmallBand&) = default;
+    MultiIndelSmallBand(MultiIndelSmallBand&&) = default;
+    MultiIndelSmallBand& operator=(const MultiIndelSmallBand& other)
+    {
+        return *this = MultiIndelSmallBand(other);
+    }
+    MultiIndelSmallBand& operator=(MultiIndelSmallBand&&) = default;
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return Storage::result_count(count);
+    }
+
+    size_t result_count() const
+    {
+        return storage.result_count();
+    }
+
+    template <typename Sentence1>
+    void insert(const Sentence1& s1_)
+    {
+        insert(detail::to_begin(s1_), detail::to_end(s1_));
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        storage.insert(detail::make_range(first1, last1));
+        this->track_len(static_cast<size_t>(std::distance(first1, last1)));
+    }
+
+private:
+    template <typename InputIt2>
+    void _distance(size_t* scores, size_t score_count, const detail::Range<InputIt2>& s2,
+                   size_t score_cutoff = std::numeric_limits<size_t>::max()) const
+    {
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
+        if (storage.pos != storage.input_count)
+            throw std::logic_error("MultiIndelSmallBand requires all announced strings to be inserted");
+
+        if (score_cutoff > static_cast<size_t>(MaxCutoff))
+            throw std::invalid_argument("score_cutoff has to be <= MaxCutoff for MultiIndelSmallBand");
+
+        storage.for_each_batch(scores, [&](size_t* batch_scores, const detail::SmallBandBatch<Lane>& batch) {
+            detail::lcs_simd_narrow_band<true>(batch_scores, batch, s2, score_cutoff);
+        });
+    }
+
+    static size_t length_best_score(size_t len1, size_t len2)
+    {
+        return detail::abs_diff(len1, len2);
+    }
+
+    static size_t length_maximum(size_t len1, size_t len2)
+    {
+        return len1 + len2;
+    }
+
+    template <typename InputIt2>
+    size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
+    {
+        return length_maximum(storage.str_lens[s1_idx], s2.size());
+    }
+
+    size_t get_input_count() const noexcept
+    {
+        return storage.input_count;
+    }
+
+    Storage storage;
 };
 } /* namespace experimental */
 #endif

@@ -125,6 +125,70 @@ public:
 private:
     rapidfuzz::experimental::MultiIndelShort<MaxLen> scorer;
 };
+
+struct MultiRatioLong {
+public:
+    explicit MultiRatioLong(size_t count) : scorer(count)
+    {}
+
+    MultiRatioLong(const MultiRatioLong&) = default;
+    MultiRatioLong(MultiRatioLong&&) = default;
+    MultiRatioLong& operator=(const MultiRatioLong& other)
+    {
+        return *this = MultiRatioLong(other);
+    }
+    MultiRatioLong& operator=(MultiRatioLong&&) = default;
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return rapidfuzz::experimental::MultiIndelLong::result_count(count);
+    }
+
+    size_t result_count() const
+    {
+        return scorer.result_count();
+    }
+
+    template <typename Sentence1>
+    void insert(const Sentence1& s1_)
+    {
+        insert(detail::to_begin(s1_), detail::to_end(s1_));
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        scorer.insert(first1, last1);
+    }
+
+    template <typename InputIt2>
+    void similarity(double* scores, size_t score_count, InputIt2 first2, InputIt2 last2,
+                    double score_cutoff = 0.0) const
+    {
+        similarity(scores, score_count, detail::make_range(first2, last2), score_cutoff);
+    }
+
+    template <typename Sentence2>
+    void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
+    {
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
+        std::vector<size_t> dists(result_count());
+        size_t len2 = static_cast<size_t>(std::distance(detail::to_begin(s2), detail::to_end(s2)));
+        scorer.distance(dists.data(), dists.size(), s2,
+                        detail::cutoff_percent_to_dist(scorer.max_len + len2, score_cutoff));
+
+        for (size_t i = 0; i < scorer.get_input_count(); ++i)
+            scores[i] = fuzz_detail::norm_distance(dists[i], scorer.str_lens[i] + len2, score_cutoff);
+    }
+
+private:
+    rapidfuzz::experimental::MultiIndelLong scorer;
+};
 } /* namespace experimental */
 #endif
 
@@ -405,6 +469,53 @@ public:
 
 private:
     MultiRatioShort<MaxLen> scorer;
+};
+
+struct MultiTokenSortRatioLong {
+public:
+    explicit MultiTokenSortRatioLong(size_t count) : scorer(count)
+    {}
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return MultiRatioLong::result_count(count);
+    }
+
+    size_t result_count() const
+    {
+        return scorer.result_count();
+    }
+
+    template <typename Sentence1>
+    void insert(const Sentence1& s1_)
+    {
+        insert(detail::to_begin(s1_), detail::to_end(s1_));
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        scorer.insert(detail::sorted_split(first1, last1).join());
+    }
+
+    template <typename InputIt2>
+    void similarity(double* scores, size_t score_count, InputIt2 first2, InputIt2 last2,
+                    double score_cutoff = 0.0) const
+    {
+        scorer.similarity(scores, score_count, detail::sorted_split(first2, last2).join(), score_cutoff);
+    }
+
+    template <typename Sentence2>
+    void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
+    {
+        similarity(scores, score_count, detail::to_begin(s2), detail::to_end(s2), score_cutoff);
+    }
+
+private:
+    MultiRatioLong scorer;
 };
 } /* namespace experimental */
 #endif
@@ -1211,6 +1322,77 @@ public:
 private:
     std::vector<size_t> str_lens;
     MultiRatioShort<MaxLen> scorer;
+};
+
+struct MultiQRatioLong {
+public:
+    explicit MultiQRatioLong(size_t count) : scorer(count)
+    {}
+
+    MultiQRatioLong(const MultiQRatioLong&) = default;
+    MultiQRatioLong(MultiQRatioLong&&) = default;
+    MultiQRatioLong& operator=(const MultiQRatioLong& other)
+    {
+        return *this = MultiQRatioLong(other);
+    }
+    MultiQRatioLong& operator=(MultiQRatioLong&&) = default;
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return MultiRatioLong::result_count(count);
+    }
+
+    size_t result_count() const
+    {
+        return scorer.result_count();
+    }
+
+    template <typename Sentence1>
+    void insert(const Sentence1& s1_)
+    {
+        insert(detail::to_begin(s1_), detail::to_end(s1_));
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        scorer.insert(first1, last1);
+        str_lens.push_back(static_cast<size_t>(std::distance(first1, last1)));
+    }
+
+    template <typename InputIt2>
+    void similarity(double* scores, size_t score_count, InputIt2 first2, InputIt2 last2,
+                    double score_cutoff = 0.0) const
+    {
+        similarity(scores, score_count, detail::make_range(first2, last2), score_cutoff);
+    }
+
+    template <typename Sentence2>
+    void similarity(double* scores, size_t score_count, const Sentence2& s2, double score_cutoff = 0) const
+    {
+        if (score_count < result_count())
+            throw std::invalid_argument("scores has to have >= result_count() elements");
+
+        auto s2_ = detail::make_range(s2);
+        if (s2_.empty()) {
+            for (size_t i = 0; i < result_count(); ++i)
+                scores[i] = 0;
+
+            return;
+        }
+
+        scorer.similarity(scores, score_count, s2, score_cutoff);
+
+        for (size_t i = 0; i < str_lens.size(); ++i)
+            if (str_lens[i] == 0) scores[i] = 0;
+    }
+
+private:
+    std::vector<size_t> str_lens;
+    MultiRatioLong scorer;
 };
 } /* namespace experimental */
 #endif

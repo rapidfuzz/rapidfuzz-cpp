@@ -54,6 +54,23 @@ different optimized implementations are used:
 - ``experimental::MultiLCSseqShort<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple strings in parallel
   using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).
 
+- ``experimental::MultiLCSseqLong(count)`` (requires ``RAPIDFUZZ_SIMD``) does the same for
+  strings of arbitrary length using a blockwise algorithm with an Ukkonen band. SIMD instructions have no carry flag,
+  so only 63 characters are stored per 64 bit word and the remaining bit receives the carry. Four characters of the
+  second string are processed per pass over the blocks, which saves most of the loads and stores. The strings are
+  processed in groups of ``native_simd<uint64_t>::size`` strings (4 with AVX2, 2 with SSE2 / NEON), so it is fastest
+  when the strings are of similar length. When the band has at most 63 diagonals it is stored in a single word per
+  string, which moves along the strings, and the calculation stops as soon as none of the strings of a group can
+  reach ``score_cutoff`` anymore.
+
+- ``experimental::MultiLCSseqSmallBand<MaxCutoff>(count, longest_len)`` (requires ``RAPIDFUZZ_SIMD``) is
+  faster than ``MultiLCSseqLong`` for small score cutoffs. ``MaxCutoff`` is the largest supported
+  ``score_cutoff`` of the distance and has to be 3, 7 or 15. It selects the width of a SIMD lane, since the band of
+  ``2 * score_cutoff + 1`` diagonals has to fit into a lane: 8 bit (32 strings at once with AVX2), 16 bit
+  (16 strings) and 32 bit (8 strings). A ``score_cutoff`` has to be passed to every call and may not exceed
+  ``MaxCutoff``, otherwise ``std::invalid_argument`` is thrown. For strings with about 1000 characters or more
+  ``CachedLCSseq`` can still be faster, when most of them are similar enough for the mbleven algorithm.
+
 Editops / Opcodes
 ~~~~~~~~~~~~~~~~~
 The alignment is calculated using Hirschberg's algorithm :cite:`1975:hirschberg` on top of the

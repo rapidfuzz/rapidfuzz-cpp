@@ -183,14 +183,15 @@ private:
     std::array<uint64_t, 256> m_extendedAscii;
 };
 
-struct BlockPatternMatchVector {
-    /**
-     * characters outside of 0-255 are stored per group of group_size consecutive blocks:
-     * a hashmap maps the character to a row holding its bitvectors for all blocks of the group.
-     * The simd kernels load a whole simd vector of blocks from a single row, so group_size has to be a
-     * multiple of the number of 64 bit words in a simd vector (4 for AVX2).
-     */
-    static constexpr size_t group_size = 4;
+/**
+ * @tparam GroupSize characters outside of 0-255 are stored per group of GroupSize consecutive blocks:
+ *   a hashmap maps the character to a row holding its bitvectors for all blocks of the group.
+ *   The simd kernels load a whole simd vector of blocks from a single row, so GroupSize has to be a
+ *   multiple of the number of 64 bit words in a simd vector (4 for AVX2).
+ */
+template <size_t GroupSize>
+struct BasicBlockPatternMatchVector {
+    static constexpr size_t group_size = GroupSize;
 
     /**
      * all values of 1 byte character types are stored in the extended ascii table. They never require a
@@ -202,14 +203,14 @@ struct BlockPatternMatchVector {
         return std::is_same<CharT, unsigned char>::value;
     }
 
-    BlockPatternMatchVector() = delete;
+    BasicBlockPatternMatchVector() = delete;
 
-    BlockPatternMatchVector(size_t str_len)
+    BasicBlockPatternMatchVector(size_t str_len)
         : m_block_count(ceil_div(str_len, 64)), m_extendedAscii(256, m_block_count, 0)
     {}
 
     template <typename InputIt>
-    BlockPatternMatchVector(const Range<InputIt>& s) : BlockPatternMatchVector(s.size())
+    BasicBlockPatternMatchVector(const Range<InputIt>& s) : BasicBlockPatternMatchVector(s.size())
     {
         insert(s);
     }
@@ -329,6 +330,8 @@ private:
     std::vector<Group> m_groups;
     BitMatrix<uint64_t> m_extendedAscii;
 };
+
+using BlockPatternMatchVector = BasicBlockPatternMatchVector<4>;
 
 } // namespace detail
 } // namespace rapidfuzz

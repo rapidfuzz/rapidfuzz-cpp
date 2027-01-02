@@ -517,3 +517,229 @@ TEST_CASE("Myers bidirectional Indel distance")
                 (dist <= cutoff ? dist : cutoff + 1));
     }
 }
+
+#ifdef RAPIDFUZZ_SIMD
+template <typename CharT>
+static void check_multi_indel_long(std::mt19937_64& gen)
+{
+    /* every word stores 63 characters, so these are the lengths around the block boundaries */
+    static const size_t lens[] = {0, 1, 2, 62, 63, 64, 65, 125, 126, 127, 189, 200, 300, 500};
+    static const size_t lens_count = sizeof(lens) / sizeof(lens[0]);
+
+    for (int iter = 0; iter < 200; ++iter) {
+        size_t alphabet = 1 + gen() % 6;
+        size_t count = 1 + gen() % 11;
+        size_t base_len = lens[gen() % lens_count] + gen() % 3;
+        bool similar = iter % 3 != 0;
+
+        std::vector<std::vector<CharT>> strings;
+        auto base = random_string<CharT>(base_len, alphabet, gen);
+        for (size_t i = 0; i < count; ++i)
+            strings.push_back(similar ? mutate_string(base, gen() % 40, alphabet, gen)
+                                      : random_string<CharT>(lens[gen() % lens_count], alphabet, gen));
+
+        rapidfuzz::experimental::MultiIndelLong scorer(count);
+        for (const auto& str : strings)
+            scorer.insert(str);
+
+        auto s2 = similar ? mutate_string(base, gen() % 40, alphabet, gen)
+                          : random_string<CharT>(lens[gen() % lens_count], alphabet, gen);
+        std::vector<size_t> results(scorer.result_count());
+
+        for (size_t cutoff : {std::numeric_limits<size_t>::max(), size_t(0), size_t(5), size_t(30),
+                              size_t(gen() % 100), size_t(gen() % 1000)})
+        {
+            scorer.distance(&results[0], results.size(), s2, cutoff);
+            for (size_t i = 0; i < count; ++i)
+                REQUIRE(results[i] == rapidfuzz::indel_distance(strings[i], s2, cutoff));
+        }
+
+        std::vector<double> norm_results(scorer.result_count());
+        for (double cutoff : {0.0, 0.5, 0.9, 1.0}) {
+            scorer.normalized_similarity(&norm_results[0], norm_results.size(), s2, cutoff);
+            for (size_t i = 0; i < count; ++i)
+                REQUIRE(norm_results[i] == rapidfuzz::indel_normalized_similarity(strings[i], s2, cutoff));
+        }
+
+        /* the cutoff that is just reached has the smallest band */
+        for (size_t i = 0; i < count; ++i) {
+            size_t dist = rapidfuzz::indel_distance(strings[i], s2);
+            scorer.distance(&results[0], results.size(), s2, dist);
+            REQUIRE(results[i] == dist);
+            if (dist == 0) continue;
+            scorer.distance(&results[0], results.size(), s2, dist - 1);
+            REQUIRE(results[i] == dist);
+        }
+    }
+}
+
+TEST_CASE("MultiIndelLong")
+{
+    std::mt19937_64 gen(42);
+    SECTION("char")
+    {
+        check_multi_indel_long<char>(gen);
+    }
+    SECTION("uint16_t")
+    {
+        check_multi_indel_long<uint16_t>(gen);
+    }
+    SECTION("uint32_t")
+    {
+        check_multi_indel_long<uint32_t>(gen);
+    }
+}
+
+template <typename Scorer, int MaxCutoff, typename CharT, typename Reference>
+static void check_multi_indel_small_band(std::mt19937_64& gen, Reference distance)
+{
+    /* lengths around the lane sizes and strings, which are not longer than MaxCutoff */
+    static const size_t lens[] = {0, 1, 3, 4, 7, 8, 9, 15, 16, 17, 31, 32, 33, 64, 200, 300};
+    static const size_t lens_count = sizeof(lens) / sizeof(lens[0]);
+
+    for (int iter = 0; iter < 200; ++iter) {
+        size_t alphabet = 1 + gen() % 6;
+        size_t count = 1 + gen() % 40;
+        auto base = random_string<CharT>(lens[gen() % lens_count], alphabet, gen);
+
+        std::vector<std::vector<CharT>> strings;
+        size_t longest = 0;
+        for (size_t i = 0; i < count; ++i) {
+            strings.push_back((i % 4) ? mutate_string(base, gen() % (MaxCutoff + 2), alphabet, gen)
+                                      : random_string<CharT>(lens[gen() % lens_count], alphabet, gen));
+            longest = std::max(longest, strings.back().size());
+        }
+
+        Scorer scorer(count, longest);
+        for (const auto& str : strings)
+            scorer.insert(str);
+
+        auto s2 = mutate_string(base, gen() % 3, alphabet, gen);
+        std::vector<size_t> results(scorer.result_count());
+        for (size_t cutoff = 0; cutoff <= static_cast<size_t>(MaxCutoff); ++cutoff) {
+            scorer.distance(&results[0], results.size(), s2, cutoff);
+            for (size_t i = 0; i < count; ++i)
+                REQUIRE(results[i] == distance(strings[i], s2, cutoff));
+        }
+    }
+}
+
+template <typename CharT>
+static void check_multi_indel_small_band_all()
+{
+    namespace multi = rapidfuzz::experimental;
+    std::mt19937_64 gen(42);
+    auto distance = [](const std::vector<CharT>& s1, const std::vector<CharT>& s2, size_t cutoff) {
+        return rapidfuzz::indel_distance(s1, s2, cutoff);
+    };
+    check_multi_indel_small_band<multi::MultiIndelSmallBand<3>, 3, CharT>(gen, distance);
+    check_multi_indel_small_band<multi::MultiIndelSmallBand<7>, 7, CharT>(gen, distance);
+    check_multi_indel_small_band<multi::MultiIndelSmallBand<15>, 15, CharT>(gen, distance);
+}
+
+TEST_CASE("MultiIndelSmallBand")
+{
+    SECTION("char")
+    {
+        check_multi_indel_small_band_all<char>();
+    }
+    SECTION("uint16_t")
+    {
+        check_multi_indel_small_band_all<uint16_t>();
+    }
+    SECTION("uint32_t")
+    {
+        check_multi_indel_small_band_all<uint32_t>();
+    }
+}
+
+TEST_CASE("MultiIndelSmallBand with lengths that only differ by a multiple of the lane size")
+{
+    /* the lengths are equal modulo 2^8 / 2^16 */
+    std::string s2(20, 'a');
+    std::vector<size_t> results;
+
+    rapidfuzz::experimental::MultiIndelSmallBand<3> scorer8(3, 532);
+    scorer8.insert(std::string(20 + 256, 'a'));
+    scorer8.insert(std::string(18, 'a'));
+    scorer8.insert(std::string(20 + 512, 'a'));
+    results.resize(scorer8.result_count());
+    scorer8.distance(results.data(), results.size(), s2, 3);
+    REQUIRE(results[0] == 4);
+    REQUIRE(results[1] == 2);
+    REQUIRE(results[2] == 4);
+
+    rapidfuzz::experimental::MultiIndelSmallBand<7> scorer16(2, 20 + 65536);
+    scorer16.insert(std::string(20 + 65536, 'a'));
+    scorer16.insert(std::string(25, 'a'));
+    results.resize(scorer16.result_count());
+    scorer16.distance(results.data(), results.size(), s2, 7);
+    REQUIRE(results[0] == 8);
+    REQUIRE(results[1] == 5);
+    scorer16.distance(results.data(), results.size(), std::string(20 + 65536, 'a'), 7);
+    REQUIRE(results[0] == 0);
+    REQUIRE(results[1] == 8);
+}
+
+TEST_CASE("MultiIndelSmallBand with more differences than a lane is able to count")
+{
+    /* the strings have exactly 2^8 / 2^16 characters without a match */
+    std::vector<size_t> results;
+
+    rapidfuzz::experimental::MultiIndelSmallBand<3> scorer8(2, 300);
+    scorer8.insert(std::string(300, 'a'));
+    scorer8.insert(std::string(256, 'b') + std::string(43, 'a'));
+    results.resize(scorer8.result_count());
+    scorer8.distance(results.data(), results.size(), std::string(256, 'b') + std::string(44, 'a'), 3);
+    REQUIRE(results[0] == 4);
+    REQUIRE(results[1] == 1);
+
+    rapidfuzz::experimental::MultiIndelSmallBand<7> scorer16(2, 65600);
+    scorer16.insert(std::string(65600, 'a'));
+    scorer16.insert(std::string(65536, 'b') + std::string(63, 'a'));
+    results.resize(scorer16.result_count());
+    scorer16.distance(results.data(), results.size(), std::string(65536, 'b') + std::string(64, 'a'), 7);
+    REQUIRE(results[0] == 8);
+    REQUIRE(results[1] == 1);
+}
+
+TEST_CASE("MultiIndelSmallBand uses the distance for every kind of score_cutoff")
+{
+    std::vector<std::string> strings = {"abcdefghijkl", "abcdefghijk", "abcdXfghijkl", "xyz"};
+    std::string s2 = "abcdefghijkl";
+    rapidfuzz::experimental::MultiIndelSmallBand<3> scorer(strings.size(), 12);
+    for (const auto& str : strings)
+        scorer.insert(str);
+
+    std::vector<size_t> results(scorer.result_count());
+    scorer.similarity(results.data(), results.size(), s2, 21);
+    for (size_t i = 0; i < strings.size(); ++i)
+        REQUIRE(results[i] == rapidfuzz::indel_similarity(strings[i], s2, 21));
+
+    std::vector<double> norm_results(scorer.result_count());
+    scorer.normalized_similarity(norm_results.data(), norm_results.size(), s2, 0.9);
+    for (size_t i = 0; i < strings.size(); ++i)
+        REQUIRE(norm_results[i] == rapidfuzz::indel_normalized_similarity(strings[i], s2, 0.9));
+    scorer.normalized_distance(norm_results.data(), norm_results.size(), s2, 0.05);
+    for (size_t i = 0; i < strings.size(); ++i)
+        REQUIRE(norm_results[i] == rapidfuzz::indel_normalized_distance(strings[i], s2, 0.05));
+}
+
+TEST_CASE("MultiIndelSmallBand rejects invalid arguments")
+{
+    rapidfuzz::experimental::MultiIndelSmallBand<3> scorer(2, 5);
+    std::vector<size_t> results(scorer.result_count());
+    scorer.insert(std::string("abcde"));
+    REQUIRE_THROWS_AS(scorer.distance(results.data(), results.size(), std::string("abcde"), 1),
+                      std::logic_error);
+    REQUIRE_THROWS_AS(scorer.insert(std::string("abcdef")), std::invalid_argument);
+    scorer.insert(std::string("abc"));
+    REQUIRE_THROWS_AS(scorer.insert(std::string("abc")), std::invalid_argument);
+    REQUIRE_THROWS_AS(scorer.distance(results.data(), results.size(), std::string("abcde"), 4),
+                      std::invalid_argument);
+    REQUIRE_THROWS_AS(scorer.distance(results.data(), results.size(), std::string("abcde")),
+                      std::invalid_argument);
+    REQUIRE_THROWS_AS(scorer.distance(results.data(), results.size() - 1, std::string("abcde"), 1),
+                      std::invalid_argument);
+}
+#endif

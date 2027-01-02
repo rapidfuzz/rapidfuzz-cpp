@@ -2,6 +2,7 @@
 /* Copyright © 2022-present Max Bachmann */
 
 #include "rapidfuzz/details/Matrix.hpp"
+#include "rapidfuzz/details/MultiSmallBandStorage.hpp"
 #include "rapidfuzz/details/PatternMatchVector.hpp"
 #include "rapidfuzz/details/common.hpp"
 #include "rapidfuzz/details/distance.hpp"
@@ -193,6 +194,327 @@ void lcs_simd(MutableRange<size_t> scores, const BlockPatternMatchVector& block,
             *score_iter = (counts[i] >= score_cutoff) ? static_cast<size_t>(counts[i]) : 0;
             score_iter++;
         });
+    }
+}
+
+/* characters per 64 bit word used by lcs_simd_blockwise. The highest bit catches the borrow */
+static constexpr size_t lcs_simd_block_bits = 63;
+
+/* 64 bit words per hashmap lookup for wide characters (two blocks with AVX2). The lookups are expensive
+ * compared to the few instructions per block, so more words than for the other scorers are worth it */
+static constexpr size_t lcs_simd_group_size = 8;
+
+/**
+ * @brief calculates one block of a row in lcs_simd_blockwise
+ *
+ * The bit-parallel algorithm of Hyyrö calculates S' = (S + (S & M) + carry) | (S & ~M). There is no add
+ * with carry for simd vectors, so the carry would have to be recovered from the operands of the addition.
+ * With the complement T = ~S this is
+ *
+ *     T' = (T - (M & ~T) - borrow) & (T | M)
+ *
+ * The highest bit of T and M is always zero, since a block only stores 63 characters. So after the
+ * subtraction this bit is the borrow for the next block, and the & clears it again.
+ */
+template <typename Vec>
+RAPIDFUZZ_FORCE_INLINE Vec lcs_simd_block(const Vec& T, const Vec& Matches, Vec& borrow) noexcept
+{
+    Vec diff = T - andnot(Matches, T) - borrow;
+    borrow = diff >> 63;
+    return diff & (T | Matches);
+}
+
+/**
+ * @brief processes the next Rows characters of s2 in lcs_simd_blockwise
+ */
+template <typename Vec, size_t Rows, typename PMV, typename InputIt2>
+void lcs_simd_rows(uint64_t* state, const PMV& PM, size_t first_block, size_t last_block, InputIt2& iter_s2)
+{
+    static constexpr size_t lanes = Vec::size;
+    static constexpr size_t group_size = PMV::group_size;
+    static constexpr bool extended_ascii_only = PMV::template extended_ascii_only<iter_deref_t<InputIt2>>();
+    static_assert(group_size % lanes == 0, "a vector has to be part of a single row");
+
+    /* rows of the characters. For wide characters they only cover group_size words */
+    const uint64_t* PM_rows[Rows] = {};
+    auto load_rows = [&](size_t word) {
+        InputIt2 iter = iter_s2;
+        for (size_t row = 0; row < Rows; ++row, ++iter)
+            PM_rows[row] = PM.get_row(word, *iter);
+    };
+
+    RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) load_rows(0);
+
+    Vec borrow[Rows];
+    unroll<size_t, Rows>([&](size_t row) { borrow[row] = static_cast<uint64_t>(0); });
+
+    for (size_t block = first_block; block < last_block; ++block) {
+        size_t word = block * lanes;
+        size_t offset = word;
+        RAPIDFUZZ_IF_CONSTEXPR (!extended_ascii_only) {
+            offset = word % group_size;
+            if (offset == 0 || block == first_block) load_rows(word - offset);
+        }
+
+        Vec T(&state[word]);
+        unroll<size_t, Rows>(
+            [&](size_t row) { T = lcs_simd_block(T, Vec(PM_rows[row] + offset), borrow[row]); });
+        T.storeu(&state[word]);
+    }
+
+    for (size_t row = 0; row < Rows; ++row)
+        ++iter_s2;
+}
+
+/**
+ * @brief lcs_simd_blockwise for score cutoffs, where the Ukkonen band has at most lcs_simd_block_bits
+ * diagonals. The band is stored in a single word per lane, which moves one character along the strings with
+ * every row. Bit b of row i represents column i - band_width_right + b.
+ *
+ * Bits that leave the word are not changed by later rows, so they only have to be counted. Characters
+ * outside of a string never match, so the lengths of the strings are not needed to keep track of the
+ * similarity.
+ *
+ * @param scores      receives the similarity for every lane. It is only exact when it reaches the score
+ * cutoff
+ * @param max_misses  number of characters in s2, which are allowed to have no match for every lane. The
+ *                    calculation stops once all lanes have more of them
+ */
+template <typename Vec, typename PMV, typename InputIt2>
+void lcs_simd_small_band(size_t* scores, const PMV& PM, size_t words, const Range<InputIt2>& s2,
+                         size_t band_width_left, size_t band_width_right, const ptrdiff_t* max_misses)
+{
+    static constexpr size_t lanes = Vec::size;
+    static constexpr size_t block_bits = lcs_simd_block_bits;
+    static constexpr size_t rows_per_check = 16;
+
+    const size_t band_width = band_width_left + 1 + band_width_right;
+    assert(band_width <= block_bits);
+
+    const size_t len2 = s2.size();
+    const Vec one(static_cast<uint64_t>(1));
+    Vec T(static_cast<uint64_t>(0));
+    Vec left_of_band(static_cast<uint64_t>(0));
+
+    auto get_row = [&](size_t word, size_t row) { return Vec(PM.get_row(word * lanes, s2[row])); };
+
+    auto next_row = [&](const Vec& Matches) {
+        T = (T - andnot(Matches, T)) & (T | Matches);
+        left_of_band += T & one;
+        T = T >> 1;
+    };
+
+    auto update_scores = [&](size_t rows) {
+        std::array<uint64_t, lanes> left;
+        left_of_band.storeu(left.data());
+        const auto counts = popcount(T);
+        bool any_active = false;
+        for (size_t j = 0; j < lanes; ++j) {
+            scores[j] = static_cast<size_t>(left[j]) + static_cast<size_t>(counts[j]);
+            any_active |= static_cast<ptrdiff_t>(rows - scores[j]) <= max_misses[j];
+        }
+        return any_active;
+    };
+
+    size_t row = 0;
+    while (row < len2) {
+        const size_t rows_end = std::min(len2, row + rows_per_check);
+
+        /* the band starts in front of the strings */
+        for (; row < std::min(rows_end, band_width_right); ++row)
+            next_row(get_row(0, row) << static_cast<int>(band_width_right - row));
+
+        while (row < rows_end) {
+            const size_t word = (row - band_width_right) / block_bits;
+            size_t shift = (row - band_width_right) % block_bits;
+            if (word >= words) break;
+
+            /* as long as possible read the band from a single word */
+            size_t end = std::min(rows_end, row + (block_bits - shift));
+            size_t single_end =
+                (word + 1 == words)
+                    ? end
+                    : std::min(end, row + (block_bits - std::min(block_bits, shift + band_width - 1)));
+            for (; row < single_end; ++row, ++shift)
+                next_row(get_row(word, row) >> static_cast<int>(shift));
+            for (; row < end; ++row, ++shift)
+                next_row((get_row(word, row) >> static_cast<int>(shift)) |
+                         (get_row(word + 1, row) << static_cast<int>(block_bits - shift)));
+        }
+
+        if (!update_scores(row)) return;
+        if (row < rows_end) return;
+    }
+}
+
+/**
+ * @brief blockwise LCS similarity of a group of native_simd<uint64_t>::size strings (one per lane) against
+ * s2. See MultiLongPatternStorage for the layout of the bitvectors.
+ *
+ * Multiple characters of s2 are processed per pass over the blocks. This saves most of the loads and stores
+ * of the state and the dependency chains through the borrows of these rows run in parallel.
+ *
+ * @param scores         result array with `lanes` elements. Receives the similarity for every lane, or 0 when
+ *                       it is below the score cutoff of the lane
+ * @param score_cutoffs  score cutoff for every lane
+ */
+template <typename PMV, typename InputIt2>
+void lcs_simd_blockwise(size_t* scores, const PMV& PM, size_t words, const size_t* lens1,
+                        const Range<InputIt2>& s2, const size_t* score_cutoffs)
+{
+#    ifdef RAPIDFUZZ_AVX2
+    using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
+#    else
+    using namespace simd_sse2;
+#    endif
+    using Vec = native_simd<uint64_t>;
+    static constexpr size_t lanes = Vec::size;
+    static constexpr size_t rows_per_pass = 4;
+
+    const size_t len2 = s2.size();
+
+    /* the Ukkonen band is the union of the bands of all lanes, which can reach their score cutoff */
+    size_t band_width_left = 0;
+    size_t band_width_right = 0;
+    bool active[lanes];
+    bool any_active = false;
+    for (size_t j = 0; j < lanes; ++j) {
+        scores[j] = 0;
+        active[j] = lens1[j] != 0 && score_cutoffs[j] <= std::min(lens1[j], len2);
+        if (!active[j]) continue;
+
+        any_active = true;
+        band_width_left = std::max(band_width_left, lens1[j] - score_cutoffs[j]);
+        band_width_right = std::max(band_width_right, len2 - score_cutoffs[j]);
+    }
+
+    if (!any_active) return;
+
+    if (band_width_left + 1 + band_width_right <= lcs_simd_block_bits && words > 1) {
+        ptrdiff_t max_misses[lanes];
+        for (size_t j = 0; j < lanes; ++j)
+            max_misses[j] = active[j] ? static_cast<ptrdiff_t>(len2 - score_cutoffs[j]) : -1;
+
+        lcs_simd_small_band<Vec>(scores, PM, words, s2, band_width_left, band_width_right, max_misses);
+        for (size_t j = 0; j < lanes; ++j)
+            if (!active[j] || scores[j] < score_cutoffs[j]) scores[j] = 0;
+        return;
+    }
+
+    std::vector<uint64_t> state(checked_mul(words, lanes), 0);
+
+    /* blocks that are part of the band in at least one of the rows [row, last_row] */
+    auto first_block = [&](size_t row) {
+        return (row > band_width_right) ? (row - band_width_right) / lcs_simd_block_bits : 0;
+    };
+    auto last_block = [&](size_t last_row) {
+        return std::min(words, (last_row + band_width_left) / lcs_simd_block_bits + 1);
+    };
+
+    auto iter_s2 = s2.begin();
+    size_t row = 0;
+    for (; row + rows_per_pass <= len2; row += rows_per_pass)
+        lcs_simd_rows<Vec, rows_per_pass>(state.data(), PM, first_block(row),
+                                          last_block(row + rows_per_pass - 1), iter_s2);
+
+    for (; row < len2; ++row)
+        lcs_simd_rows<Vec, 1>(state.data(), PM, first_block(row), last_block(row), iter_s2);
+
+    for (size_t word = 0; word < state.size(); word += lanes) {
+        auto counts = popcount(Vec(&state[word]));
+        for (size_t j = 0; j < lanes; ++j)
+            scores[j] += static_cast<size_t>(counts[j]);
+    }
+
+    for (size_t j = 0; j < lanes; ++j)
+        if (scores[j] < score_cutoffs[j]) scores[j] = 0;
+}
+
+/**
+ * @brief variant of lcs_simd_small_band with lanes of type T for the strings of a MultiSmallBandStorage. It
+ * calculates the Indel distance (Indel = true) or the LCSseq distance (Indel = false) for max <= (W - 2) / 2
+ * (W is the number of bits of T).
+ *
+ * The band has the 2 * max + 1 diagonals [-max, max], which are the same for all lanes. Bit b of row i
+ * represents column i - max + b. The number of characters in s1 and s2 without a match only differs by the
+ * difference of the lengths, so it is enough to count the rows without a new match. There is a new match in
+ * the rows, where the subtraction of lcs_simd_block has a borrow for the next block.
+ *
+ * @param dists receives the distance for every lane, or max + 1 when it exceeds max
+ */
+template <bool Indel, typename T, typename InputIt2>
+void lcs_simd_narrow_band(size_t* dists, const SmallBandBatch<T>& sb, const Range<InputIt2>& s2, size_t max)
+{
+    using V = typename SmallBandSimd<T>::type;
+    using Storage = MultiSmallBandStorage<T>;
+    static constexpr size_t lanes = V::size;
+    static constexpr size_t W = static_cast<size_t>(Storage::W);
+    static constexpr size_t words_per_vec = Storage::words_per_vec;
+    static constexpr size_t rows_per_check = 8;
+    assert(max <= Storage::max_cutoff);
+
+    const size_t n = s2.size();
+    const size_t shortest = sb.has_short ? 0 : sb.min_len;
+    const size_t longest = sb.has_regular ? sb.max_len : Storage::max_cutoff;
+    if (n + max < shortest || n > longest + max) {
+        std::fill(dists, dists + lanes, max + 1);
+        return;
+    }
+
+    auto make = [](size_t x) { return V(static_cast<T>(x)); };
+
+    /* len1 - n + max modulo 2^W is in [0, 2 * max] for all lanes, where the lengths differ by at most max.
+     * For strings with very different lengths this can be true as well, which is handled at the end */
+    const V e = (V(sb.lens) | V(sb.short_lens)) - make(n) + make(max);
+    const V slack = make(2 * max) - e;
+    const V limit = Indel ? slack >> 1 : (slack & (make(max) > slack)) | (make(max) & (slack >= make(max)));
+    V failed = e > make(2 * max);
+
+    auto all_failed = [&]() {
+        alignas(32) uint64_t arr[words_per_vec];
+        failed.storeu(reinterpret_cast<T*>(arr));
+        uint64_t all = ~UINT64_C(0);
+        for (size_t j = 0; j < words_per_vec; ++j)
+            all &= arr[j];
+        return all == ~UINT64_C(0);
+    };
+
+    V state = make(0);
+    V misses = make(0);
+    size_t row = 0;
+    auto iter_s2 = s2.begin();
+    while (true) {
+        if (all_failed()) {
+            std::fill(dists, dists + lanes, max + 1);
+            return;
+        }
+        if (row == n) break;
+
+        for (const size_t end = std::min(n, row + rows_per_check); row < end; ++row, ++iter_s2) {
+            /* the first register of every string is empty */
+            const size_t start = W + row - max;
+            const size_t word = sb.word_base + start / W * words_per_vec;
+            const int shift = static_cast<int>(start % W);
+            const V lo(sb.PM->get_row(word, *iter_s2));
+            const V hi(sb.PM->get_row(word + words_per_vec, *iter_s2));
+            const V Matches = (lo >> shift) | (hi << (static_cast<int>(W) - shift));
+
+            const V u = andnot(Matches, state);
+            misses -= state >= u;
+            state = ((state - u) & (state | Matches)) >> 1;
+        }
+        failed |= misses > limit;
+    }
+
+    alignas(32) T misses_[lanes];
+    (misses | failed).storeu(misses_);
+    for (size_t j = 0; j < lanes; ++j) {
+        const size_t len1 = sb.str_lens[j];
+        const size_t sim = n - misses_[j];
+        const size_t dist = Indel ? len1 + n - 2 * sim : std::max(len1, n) - sim;
+        dists[j] = (misses_[j] <= max && dist <= max) ? dist : max + 1;
     }
 }
 

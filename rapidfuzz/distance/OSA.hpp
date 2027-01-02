@@ -290,7 +290,7 @@ public:
      */
     static constexpr size_t result_count(size_t count)
     {
-        return detail::MultiLongPatternStorage::result_count(count);
+        return detail::MultiLongPatternStorage<>::result_count(count);
     }
 
     size_t result_count() const
@@ -347,7 +347,7 @@ private:
     }
 
     std::vector<size_t> str_lens;
-    detail::MultiLongPatternStorage storage;
+    detail::MultiLongPatternStorage<> storage;
 };
 } /* namespace experimental */
 #endif
