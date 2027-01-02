@@ -264,6 +264,88 @@ void lcs_simd_rows(uint64_t* state, const BlockPatternMatchVector& PM, size_t fi
 }
 
 /**
+ * @brief lcs_simd_blockwise for score cutoffs, where the Ukkonen band has at most lcs_simd_block_bits
+ * diagonals. The band is stored in a single word per lane, which moves one character along the strings with
+ * every row. Bit b of row i represents column i - band_width_right + b.
+ *
+ * Bits that leave the word are not changed by later rows, so they only have to be counted. Characters
+ * outside of a string never match, so the lengths of the strings are not needed to keep track of the
+ * similarity.
+ *
+ * @param scores      receives the similarity for every lane. It is only exact when it reaches the score
+ * cutoff
+ * @param max_misses  number of characters in s2, which are allowed to have no match for every lane. The
+ *                    calculation stops once all lanes have more of them
+ */
+template <typename Vec, typename InputIt2>
+void lcs_simd_small_band(size_t* scores, const BlockPatternMatchVector& PM, size_t words,
+                         const Range<InputIt2>& s2, size_t band_width_left, size_t band_width_right,
+                         const ptrdiff_t* max_misses)
+{
+    static constexpr size_t lanes = Vec::size;
+    static constexpr size_t block_bits = lcs_simd_block_bits;
+    static constexpr size_t rows_per_check = 16;
+
+    const size_t band_width = band_width_left + 1 + band_width_right;
+    assert(band_width <= block_bits);
+
+    const size_t len2 = s2.size();
+    const Vec one(static_cast<uint64_t>(1));
+    Vec T(static_cast<uint64_t>(0));
+    Vec left_of_band(static_cast<uint64_t>(0));
+
+    auto get_row = [&](size_t word, size_t row) { return Vec(PM.get_row(word * lanes, s2[row])); };
+
+    auto next_row = [&](const Vec& Matches) {
+        T = (T - andnot(Matches, T)) & (T | Matches);
+        left_of_band += T & one;
+        T = T >> 1;
+    };
+
+    auto update_scores = [&](size_t rows) {
+        std::array<uint64_t, lanes> left;
+        left_of_band.storeu(left.data());
+        const auto counts = popcount(T);
+        bool any_active = false;
+        for (size_t j = 0; j < lanes; ++j) {
+            scores[j] = static_cast<size_t>(left[j]) + static_cast<size_t>(counts[j]);
+            any_active |= static_cast<ptrdiff_t>(rows - scores[j]) <= max_misses[j];
+        }
+        return any_active;
+    };
+
+    size_t row = 0;
+    while (row < len2) {
+        const size_t rows_end = std::min(len2, row + rows_per_check);
+
+        /* the band starts in front of the strings */
+        for (; row < std::min(rows_end, band_width_right); ++row)
+            next_row(get_row(0, row) << static_cast<int>(band_width_right - row));
+
+        while (row < rows_end) {
+            const size_t word = (row - band_width_right) / block_bits;
+            size_t shift = (row - band_width_right) % block_bits;
+            if (word >= words) break;
+
+            /* as long as possible read the band from a single word */
+            size_t end = std::min(rows_end, row + (block_bits - shift));
+            size_t single_end =
+                (word + 1 == words)
+                    ? end
+                    : std::min(end, row + (block_bits - std::min(block_bits, shift + band_width - 1)));
+            for (; row < single_end; ++row, ++shift)
+                next_row(get_row(word, row) >> static_cast<int>(shift));
+            for (; row < end; ++row, ++shift)
+                next_row((get_row(word, row) >> static_cast<int>(shift)) |
+                         (get_row(word + 1, row) << static_cast<int>(block_bits - shift)));
+        }
+
+        if (!update_scores(row)) return;
+        if (row < rows_end) return;
+    }
+}
+
+/**
  * @brief blockwise LCS similarity of a group of native_simd<uint64_t>::size strings (one per lane) against
  * s2. See MultiLongPatternStorage for the layout of the bitvectors.
  *
@@ -294,10 +376,12 @@ void lcs_simd_blockwise(size_t* scores, const BlockPatternMatchVector& PM, size_
     /* the Ukkonen band is the union of the bands of all lanes, which can reach their score cutoff */
     size_t band_width_left = 0;
     size_t band_width_right = 0;
+    bool active[lanes];
     bool any_active = false;
     for (size_t j = 0; j < lanes; ++j) {
         scores[j] = 0;
-        if (lens1[j] == 0 || score_cutoffs[j] > std::min(lens1[j], len2)) continue;
+        active[j] = lens1[j] != 0 && score_cutoffs[j] <= std::min(lens1[j], len2);
+        if (!active[j]) continue;
 
         any_active = true;
         band_width_left = std::max(band_width_left, lens1[j] - score_cutoffs[j]);
@@ -305,6 +389,17 @@ void lcs_simd_blockwise(size_t* scores, const BlockPatternMatchVector& PM, size_
     }
 
     if (!any_active) return;
+
+    if (band_width_left + 1 + band_width_right <= lcs_simd_block_bits && words > 1) {
+        ptrdiff_t max_misses[lanes];
+        for (size_t j = 0; j < lanes; ++j)
+            max_misses[j] = active[j] ? static_cast<ptrdiff_t>(len2 - score_cutoffs[j]) : -1;
+
+        lcs_simd_small_band<Vec>(scores, PM, words, s2, band_width_left, band_width_right, max_misses);
+        for (size_t j = 0; j < lanes; ++j)
+            if (!active[j] || scores[j] < score_cutoffs[j]) scores[j] = 0;
+        return;
+    }
 
     std::vector<uint64_t> state(checked_mul(words, lanes), 0);
 
@@ -338,8 +433,8 @@ void lcs_simd_blockwise(size_t* scores, const BlockPatternMatchVector& PM, size_
 #endif
 
 template <size_t N, bool RecordMatrix, typename PMV, typename InputIt2>
-auto lcs_unroll(const PMV& block, const Range<InputIt2>& s2, size_t score_cutoff = 0)
-    -> LCSseqResult<RecordMatrix>
+auto lcs_unroll(const PMV& block, const Range<InputIt2>& s2,
+                size_t score_cutoff = 0) -> LCSseqResult<RecordMatrix>
 {
     static constexpr size_t group_size = PMV::group_size;
     static constexpr bool extended_ascii_only = PMV::template extended_ascii_only<iter_deref_t<InputIt2>>();
@@ -411,8 +506,8 @@ auto lcs_unroll(const PMV& block, const Range<InputIt2>& s2, size_t score_cutoff
  * The paper refers to s1 as m and s2 as n
  */
 template <bool RecordMatrix, typename PMV, typename InputIt2>
-auto lcs_blockwise(const PMV& PM, size_t len1, const Range<InputIt2>& s2, size_t score_cutoff = 0)
-    -> LCSseqResult<RecordMatrix>
+auto lcs_blockwise(const PMV& PM, size_t len1, const Range<InputIt2>& s2,
+                   size_t score_cutoff = 0) -> LCSseqResult<RecordMatrix>
 {
     assert(score_cutoff <= len1);
     assert(score_cutoff <= s2.size());

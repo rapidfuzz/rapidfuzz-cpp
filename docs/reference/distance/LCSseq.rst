@@ -59,8 +59,10 @@ different optimized implementations are used:
   so only 63 characters are stored per 64 bit word and the remaining bit receives the carry. Four characters of the
   second string are processed per pass over the blocks, which saves most of the loads and stores. The strings are
   processed in groups of ``native_simd<uint64_t>::size`` strings (4 with AVX2, 2 with SSE2 / NEON), so it is fastest
-  when the strings are of similar length. When at most 4 insertions/deletions are allowed by ``score_cutoff``
-  ``CachedLCSseq`` is faster, since it can use the mbleven algorithm.
+  when the strings are of similar length. When the band has at most 63 diagonals it is stored in a single word per
+  string, which moves along the strings, and the calculation stops as soon as none of the strings of a group can
+  reach ``score_cutoff`` anymore. When at most 4 insertions/deletions are allowed by ``score_cutoff`` and most of the
+  strings are that similar ``CachedLCSseq`` can still be faster, since it uses the mbleven algorithm.
 
 Editops / Opcodes
 ~~~~~~~~~~~~~~~~~

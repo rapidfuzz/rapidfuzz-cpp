@@ -346,6 +346,52 @@ TEST_CASE("MultiLCSseqLong with many different wide characters")
         }
     }
 }
+
+TEST_CASE("MultiLCSseqLong with a small band")
+{
+    /* score cutoffs with at most 63 diagonals inside the band use a single word per string */
+    std::mt19937_64 gen(42);
+    auto random_wide = [&](size_t length) {
+        std::vector<uint32_t> str(length);
+        for (auto& ch : str)
+            ch = static_cast<uint32_t>(200 + 977 * (gen() % 300));
+        return str;
+    };
+
+    for (size_t len : {64, 65, 126, 127, 130, 189, 190, 400}) {
+        for (size_t shift : {0, 1, 2, 30, 31, 32, 61, 62, 63, 64}) {
+            auto s2 = random_wide(len);
+
+            /* the path has to follow the border of the band on the left / right side or leave it */
+            std::vector<std::vector<uint32_t>> strings(5, s2);
+            auto prefix = random_wide(shift);
+            strings[0].insert(strings[0].begin(), prefix.begin(), prefix.end());
+            strings[1].erase(strings[1].begin(),
+                             strings[1].begin() + static_cast<ptrdiff_t>(std::min(shift, len)));
+            strings[2].insert(strings[2].end(), prefix.begin(), prefix.end());
+            strings[3].resize(len - std::min(shift, len));
+            for (size_t i = 0; i < shift / 2; ++i)
+                strings[4][gen() % len] = 199;
+
+            for (size_t offset : {0, 1, 4}) {
+                std::rotate(strings.begin(), strings.begin() + static_cast<ptrdiff_t>(offset), strings.end());
+                rapidfuzz::experimental::MultiLCSseqLong scorer(strings.size());
+                for (const auto& str : strings)
+                    scorer.insert(str);
+
+                std::vector<size_t> results(scorer.result_count());
+                for (const auto& str : strings) {
+                    size_t sim = rapidfuzz::lcs_seq_similarity(str, s2);
+                    for (size_t cutoff : {sim - std::min<size_t>(sim, 1), sim, sim + 1}) {
+                        scorer.similarity(&results[0], results.size(), s2, cutoff);
+                        for (size_t i = 0; i < strings.size(); ++i)
+                            REQUIRE(results[i] == rapidfuzz::lcs_seq_similarity(strings[i], s2, cutoff));
+                    }
+                }
+            }
+        }
+    }
+}
 #endif
 
 TEST_CASE("LCSseq with score_cutoff equal to the similarity")
