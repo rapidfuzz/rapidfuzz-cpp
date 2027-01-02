@@ -102,9 +102,13 @@ struct MultiShortPatternStorage {
  *
  * @tparam BlockBits number of characters stored per 64 bit word. The remaining high bits are always zero, so
  *   kernels can use them to catch the carry of an addition.
+ * @tparam GroupSize number of 64 bit words per hashmap lookup for characters outside of 0-255. See
+ *   BasicBlockPatternMatchVector
  */
-template <size_t BlockBits = 64>
+template <size_t BlockBits = 64, size_t GroupSize = BlockPatternMatchVector::group_size>
 struct MultiLongPatternStorage {
+    using PatternMatchVectors = BasicBlockPatternMatchVector<GroupSize>;
+
     static_assert(BlockBits > 0 && BlockBits <= 64, "expected 0 < BlockBits <= 64");
 
     static constexpr size_t get_lanes()
@@ -124,7 +128,7 @@ struct MultiLongPatternStorage {
     MultiLongPatternStorage(size_t count)
         : input_count(count),
           pos(0),
-          PM(ceil_div(count, get_lanes()), BlockPatternMatchVector(0)),
+          PM(ceil_div(count, get_lanes()), PatternMatchVectors(0)),
           group_blocks(ceil_div(count, get_lanes()), 0)
     {
         str_lens.resize(result_count());
@@ -181,7 +185,7 @@ struct MultiLongPatternStorage {
 
     size_t input_count;
     size_t pos;
-    std::vector<BlockPatternMatchVector> PM;
+    std::vector<PatternMatchVectors> PM;
     /* blocks used by the longest string of each group */
     std::vector<size_t> group_blocks;
     std::vector<size_t> str_lens;

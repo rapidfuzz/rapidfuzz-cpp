@@ -275,7 +275,7 @@ private:
     friend detail::MultiNormalizedMetricBase<MultiIndelLong, size_t>;
     friend struct fuzz::experimental::MultiRatioLong;
 
-    using Storage = detail::MultiLongPatternStorage<detail::lcs_simd_block_bits>;
+    using Storage = detail::MultiLongPatternStorage<detail::lcs_simd_block_bits, detail::lcs_simd_group_size>;
 
 public:
     explicit MultiIndelLong(size_t count) : storage(count)
@@ -334,7 +334,7 @@ private:
         static constexpr size_t lanes = Storage::get_lanes();
         storage.for_each_group(
             scores, score_count,
-            [&](size_t* group_scores, const detail::BlockPatternMatchVector& PM, size_t words,
+            [&](size_t* group_scores, const Storage::PatternMatchVectors& PM, size_t words,
                 const size_t* lens1) {
                 /* smallest similarity with maximum - 2 * sim <= score_cutoff */
                 size_t cutoffs[lanes];

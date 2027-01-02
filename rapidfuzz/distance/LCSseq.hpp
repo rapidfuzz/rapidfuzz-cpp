@@ -278,7 +278,7 @@ private:
     friend detail::MultiSimilarityBase<MultiLCSseqLong, size_t, 0, std::numeric_limits<int64_t>::max()>;
     friend detail::MultiNormalizedMetricBase<MultiLCSseqLong, size_t>;
 
-    using Storage = detail::MultiLongPatternStorage<detail::lcs_simd_block_bits>;
+    using Storage = detail::MultiLongPatternStorage<detail::lcs_simd_block_bits, detail::lcs_simd_group_size>;
 
 public:
     explicit MultiLCSseqLong(size_t count) : storage(count)
@@ -328,8 +328,8 @@ private:
         std::fill(std::begin(cutoffs), std::end(cutoffs), score_cutoff);
 
         storage.for_each_group(scores, score_count,
-                               [&](size_t* group_scores, const detail::BlockPatternMatchVector& PM,
-                                   size_t words, const size_t* lens1) {
+                               [&](size_t* group_scores, const Storage::PatternMatchVectors& PM, size_t words,
+                                   const size_t* lens1) {
                                    detail::lcs_simd_blockwise(group_scores, PM, words, lens1, s2, cutoffs);
                                });
     }

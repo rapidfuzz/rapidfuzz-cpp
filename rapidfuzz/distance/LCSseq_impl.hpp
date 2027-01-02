@@ -200,6 +200,10 @@ void lcs_simd(MutableRange<size_t> scores, const BlockPatternMatchVector& block,
 /* characters per 64 bit word used by lcs_simd_blockwise. The highest bit catches the borrow */
 static constexpr size_t lcs_simd_block_bits = 63;
 
+/* 64 bit words per hashmap lookup for wide characters (two blocks with AVX2). The lookups are expensive
+ * compared to the few instructions per block, so more words than for the other scorers are worth it */
+static constexpr size_t lcs_simd_group_size = 8;
+
 /**
  * @brief calculates one block of a row in lcs_simd_blockwise
  *
@@ -223,18 +227,16 @@ RAPIDFUZZ_FORCE_INLINE Vec lcs_simd_block(const Vec& T, const Vec& Matches, Vec&
 /**
  * @brief processes the next Rows characters of s2 in lcs_simd_blockwise
  */
-template <typename Vec, size_t Rows, typename InputIt2>
-void lcs_simd_rows(uint64_t* state, const BlockPatternMatchVector& PM, size_t first_block, size_t last_block,
-                   InputIt2& iter_s2)
+template <typename Vec, size_t Rows, typename PMV, typename InputIt2>
+void lcs_simd_rows(uint64_t* state, const PMV& PM, size_t first_block, size_t last_block, InputIt2& iter_s2)
 {
     static constexpr size_t lanes = Vec::size;
-    static constexpr size_t group_size = BlockPatternMatchVector::group_size;
-    static constexpr bool extended_ascii_only =
-        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
+    static constexpr size_t group_size = PMV::group_size;
+    static constexpr bool extended_ascii_only = PMV::template extended_ascii_only<iter_deref_t<InputIt2>>();
     static_assert(group_size % lanes == 0, "a vector has to be part of a single row");
 
     /* rows of the characters. For wide characters they only cover group_size words */
-    const uint64_t* PM_rows[Rows];
+    const uint64_t* PM_rows[Rows] = {};
     auto load_rows = [&](size_t word) {
         InputIt2 iter = iter_s2;
         for (size_t row = 0; row < Rows; ++row, ++iter)
@@ -278,10 +280,9 @@ void lcs_simd_rows(uint64_t* state, const BlockPatternMatchVector& PM, size_t fi
  * @param max_misses  number of characters in s2, which are allowed to have no match for every lane. The
  *                    calculation stops once all lanes have more of them
  */
-template <typename Vec, typename InputIt2>
-void lcs_simd_small_band(size_t* scores, const BlockPatternMatchVector& PM, size_t words,
-                         const Range<InputIt2>& s2, size_t band_width_left, size_t band_width_right,
-                         const ptrdiff_t* max_misses)
+template <typename Vec, typename PMV, typename InputIt2>
+void lcs_simd_small_band(size_t* scores, const PMV& PM, size_t words, const Range<InputIt2>& s2,
+                         size_t band_width_left, size_t band_width_right, const ptrdiff_t* max_misses)
 {
     static constexpr size_t lanes = Vec::size;
     static constexpr size_t block_bits = lcs_simd_block_bits;
@@ -357,8 +358,8 @@ void lcs_simd_small_band(size_t* scores, const BlockPatternMatchVector& PM, size
  *                       it is below the score cutoff of the lane
  * @param score_cutoffs  score cutoff for every lane
  */
-template <typename InputIt2>
-void lcs_simd_blockwise(size_t* scores, const BlockPatternMatchVector& PM, size_t words, const size_t* lens1,
+template <typename PMV, typename InputIt2>
+void lcs_simd_blockwise(size_t* scores, const PMV& PM, size_t words, const size_t* lens1,
                         const Range<InputIt2>& s2, const size_t* score_cutoffs)
 {
 #    ifdef RAPIDFUZZ_AVX2
