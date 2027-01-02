@@ -99,8 +99,14 @@ struct MultiShortPatternStorage {
  * group are stored next to each other for each block of 64 characters. So one simd load fetches the
  * bitvectors of one block of all strings in the group. This is fastest when the strings are of similar
  * length, since every group needs as many blocks as its longest string.
+ *
+ * @tparam BlockBits number of characters stored per 64 bit word. The remaining high bits are always zero, so
+ *   kernels can use them to catch the carry of an addition.
  */
+template <size_t BlockBits = 64>
 struct MultiLongPatternStorage {
+    static_assert(BlockBits > 0 && BlockBits <= 64, "expected 0 < BlockBits <= 64");
+
     static constexpr size_t get_lanes()
     {
 #    ifdef RAPIDFUZZ_AVX2
@@ -144,7 +150,7 @@ struct MultiLongPatternStorage {
         size_t group = pos / get_lanes();
         size_t lane = pos % get_lanes();
         str_lens[pos] = len;
-        size_t blocks = ceil_div(len, 64);
+        size_t blocks = ceil_div(len, BlockBits);
         if (blocks > group_blocks[group]) {
             group_blocks[group] = blocks;
             PM[group].grow(checked_mul(blocks, get_lanes()));
@@ -152,8 +158,8 @@ struct MultiLongPatternStorage {
 
         size_t i = 0;
         for (auto iter = s1.begin(); iter != s1.end(); ++iter, ++i) {
-            size_t word = (i / 64) * get_lanes() + lane;
-            PM[group].insert(word, *iter, static_cast<int>(i % 64));
+            size_t word = (i / BlockBits) * get_lanes() + lane;
+            PM[group].insert(word, *iter, static_cast<int>(i % BlockBits));
         }
         pos++;
     }

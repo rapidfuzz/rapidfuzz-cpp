@@ -1,5 +1,6 @@
 #include "bench_common.hpp"
 #include <benchmark/benchmark.h>
+#include <rapidfuzz/distance/Indel.hpp>
 #include <rapidfuzz/distance/LCSseq.hpp>
 #include <string>
 #include <vector>
@@ -197,6 +198,80 @@ BENCHMARK_CHARSETS(BM_LCS_SIMD, 8);
 BENCHMARK_CHARSETS(BM_LCS_SIMD, 16);
 BENCHMARK_CHARSETS(BM_LCS_SIMD, 32);
 BENCHMARK_CHARSETS(BM_LCS_SIMD, 64);
+#endif
+
+template <typename Charset>
+static void BM_Indel_Long_Scalar(benchmark::State& state)
+{
+    LongStrings<Charset> data(static_cast<size_t>(state.range(0)));
+    size_t cutoff = get_cutoff(state);
+    std::vector<rapidfuzz::CachedIndel<typename Charset::char_type>> scorers;
+    for (const auto& s : data.seq1)
+        scorers.emplace_back(s);
+
+    size_t num = 0;
+    for (auto _ : state) {
+        for (const auto& s2 : data.seq2)
+            for (const auto& scorer : scorers)
+                benchmark::DoNotOptimize(scorer.distance(s2, cutoff));
+        num += data.seq1.size() * data.seq2.size();
+    }
+    set_counters(state, num);
+}
+
+#ifdef RAPIDFUZZ_SIMD
+template <typename Charset>
+static void BM_Indel_Long_Multi(benchmark::State& state)
+{
+    LongStrings<Charset> data(static_cast<size_t>(state.range(0)));
+    size_t cutoff = get_cutoff(state);
+    rapidfuzz::experimental::MultiIndelLong scorer(data.seq1.size());
+    for (const auto& s : data.seq1)
+        scorer.insert(s);
+    std::vector<size_t> results(scorer.result_count());
+
+    size_t num = 0;
+    for (auto _ : state) {
+        for (const auto& s2 : data.seq2) {
+            scorer.distance(results.data(), results.size(), s2, cutoff);
+            benchmark::DoNotOptimize(results.data());
+        }
+        num += data.seq1.size() * data.seq2.size();
+    }
+    set_counters(state, num);
+}
+#endif
+
+/* no cutoff and banded */
+static const auto indel_multi_long_args = [](auto* b) {
+    for (int64_t len : {80, 130, 200, 500, 1000, 2000, 5000, 10000, 20000}) {
+        b->Args({len, 0});
+        b->Args({len, len / 4});
+    }
+};
+
+/* small score cutoffs */
+static const auto indel_multi_long_cutoff_args = [](auto* b) {
+    for (int64_t len : {200, 1000, 5000})
+        for (int64_t cutoff : {2, 4, 5, 8, 16, 32, 64, 100, 200})
+            b->Args({len, cutoff});
+};
+
+BENCHMARK_TEMPLATE(BM_Indel_Long_Scalar, Char)->Apply(indel_multi_long_args);
+#ifdef RAPIDFUZZ_SIMD
+BENCHMARK_TEMPLATE(BM_Indel_Long_Multi, Char)->Apply(indel_multi_long_args);
+#endif
+BENCHMARK_TEMPLATE(BM_Indel_Long_Scalar, U16Wide)->Apply(indel_multi_long_args);
+#ifdef RAPIDFUZZ_SIMD
+BENCHMARK_TEMPLATE(BM_Indel_Long_Multi, U16Wide)->Apply(indel_multi_long_args);
+#endif
+BENCHMARK_TEMPLATE(BM_Indel_Long_Scalar, U16Wide300)->Apply(indel_multi_long_args);
+#ifdef RAPIDFUZZ_SIMD
+BENCHMARK_TEMPLATE(BM_Indel_Long_Multi, U16Wide300)->Apply(indel_multi_long_args);
+#endif
+BENCHMARK_TEMPLATE(BM_Indel_Long_Scalar, Char)->Apply(indel_multi_long_cutoff_args);
+#ifdef RAPIDFUZZ_SIMD
+BENCHMARK_TEMPLATE(BM_Indel_Long_Multi, Char)->Apply(indel_multi_long_cutoff_args);
 #endif
 
 BENCHMARK_MAIN();

@@ -1,5 +1,11 @@
 ## Changelog
 
+## [Unreleased]
+
+### Added
+- add `experimental::MultiLCSseqLong` and `experimental::MultiIndelLong` (requires `RAPIDFUZZ_SIMD`), which calculate the LCS and the Indel distance of multiple strings of any length in parallel (up to ~5x faster than the cached scorers with AVX2 and up to ~3x with SSE2 for 1 byte characters). `CachedLCSseq` and `CachedIndel` stay faster when at most 4 insertions/deletions are allowed
+- add `fuzz::experimental::MultiRatioLong`, `fuzz::experimental::MultiTokenSortRatioLong` and `fuzz::experimental::MultiQRatioLong`, which do the same for these ratios
+
 ## [4.3.0] - 2027-01-01
 
 ### Fixed

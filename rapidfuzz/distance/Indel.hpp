@@ -166,6 +166,7 @@ namespace fuzz {
 namespace experimental {
 template <int MaxLen>
 struct MultiRatioShort;
+struct MultiRatioLong;
 } /* namespace experimental */
 } /* namespace fuzz */
 
@@ -263,6 +264,105 @@ private:
 
     std::vector<size_t> str_lens;
     MultiLCSseqShort<MaxLen> scorer;
+};
+
+struct MultiIndelLong
+    : public detail::MultiDistanceBase<MultiIndelLong, size_t, 0, std::numeric_limits<int64_t>::max()> {
+private:
+    friend detail::MultiDistanceBase<MultiIndelLong, size_t, 0, std::numeric_limits<int64_t>::max()>;
+    friend detail::MultiNormalizedMetricBase<MultiIndelLong, size_t>;
+    friend struct fuzz::experimental::MultiRatioLong;
+
+    using Storage = detail::MultiLongPatternStorage<detail::lcs_simd_block_bits>;
+
+public:
+    explicit MultiIndelLong(size_t count) : storage(count)
+    {}
+
+    MultiIndelLong(const MultiIndelLong&) = default;
+    MultiIndelLong(MultiIndelLong&&) = default;
+    MultiIndelLong& operator=(const MultiIndelLong& other)
+    {
+        return *this = MultiIndelLong(other);
+    }
+    MultiIndelLong& operator=(MultiIndelLong&&) = default;
+
+    /**
+     * @brief result_count() of a scorer for `count` strings, e.g. to size a buffer at compile time
+     */
+    static constexpr size_t result_count(size_t count)
+    {
+        return Storage::result_count(count);
+    }
+
+    size_t result_count() const
+    {
+        return storage.result_count();
+    }
+
+    template <typename Sentence1>
+    void insert(const Sentence1& s1_)
+    {
+        insert(detail::to_begin(s1_), detail::to_end(s1_));
+    }
+
+    template <typename InputIt1>
+    void insert(InputIt1 first1, InputIt1 last1)
+    {
+        storage.insert(detail::make_range(first1, last1));
+        str_lens.push_back(static_cast<size_t>(std::distance(first1, last1)));
+        this->track_len(str_lens.back());
+    }
+
+private:
+    static size_t length_best_score(size_t len1, size_t len2)
+    {
+        return (len1 > len2) ? len1 - len2 : len2 - len1;
+    }
+
+    static size_t length_maximum(size_t len1, size_t len2)
+    {
+        return len1 + len2;
+    }
+
+    template <typename InputIt2>
+    void _distance(size_t* scores, size_t score_count, const detail::Range<InputIt2>& s2,
+                   size_t score_cutoff = std::numeric_limits<size_t>::max()) const
+    {
+        static constexpr size_t lanes = Storage::get_lanes();
+        storage.for_each_group(
+            scores, score_count,
+            [&](size_t* group_scores, const detail::BlockPatternMatchVector& PM, size_t words,
+                const size_t* lens1) {
+                /* smallest similarity with maximum - 2 * sim <= score_cutoff */
+                size_t cutoffs[lanes];
+                for (size_t j = 0; j < lanes; ++j) {
+                    size_t maximum_ = length_maximum(lens1[j], s2.size());
+                    cutoffs[j] = (maximum_ > score_cutoff) ? detail::ceil_div(maximum_ - score_cutoff, 2) : 0;
+                }
+
+                detail::lcs_simd_blockwise(group_scores, PM, words, lens1, s2, cutoffs);
+
+                for (size_t j = 0; j < lanes; ++j) {
+                    size_t dist = length_maximum(lens1[j], s2.size()) - 2 * group_scores[j];
+                    group_scores[j] = (dist <= score_cutoff) ? dist : score_cutoff + 1;
+                }
+            });
+    }
+
+    template <typename InputIt2>
+    size_t maximum(size_t s1_idx, const detail::Range<InputIt2>& s2) const
+    {
+        return length_maximum(str_lens[s1_idx], s2.size());
+    }
+
+    size_t get_input_count() const noexcept
+    {
+        return str_lens.size();
+    }
+
+    std::vector<size_t> str_lens;
+    Storage storage;
 };
 } /* namespace experimental */
 #endif

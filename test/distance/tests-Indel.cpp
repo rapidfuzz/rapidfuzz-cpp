@@ -517,3 +517,76 @@ TEST_CASE("Myers bidirectional Indel distance")
                 (dist <= cutoff ? dist : cutoff + 1));
     }
 }
+
+#ifdef RAPIDFUZZ_SIMD
+template <typename CharT>
+static void check_multi_indel_long(std::mt19937_64& gen)
+{
+    /* every word stores 63 characters, so these are the lengths around the block boundaries */
+    static const size_t lens[] = {0, 1, 2, 62, 63, 64, 65, 125, 126, 127, 189, 200, 300, 500};
+    static const size_t lens_count = sizeof(lens) / sizeof(lens[0]);
+
+    for (int iter = 0; iter < 200; ++iter) {
+        size_t alphabet = 1 + gen() % 6;
+        size_t count = 1 + gen() % 11;
+        size_t base_len = lens[gen() % lens_count] + gen() % 3;
+        bool similar = iter % 3 != 0;
+
+        std::vector<std::vector<CharT>> strings;
+        auto base = random_string<CharT>(base_len, alphabet, gen);
+        for (size_t i = 0; i < count; ++i)
+            strings.push_back(similar ? mutate_string(base, gen() % 40, alphabet, gen)
+                                      : random_string<CharT>(lens[gen() % lens_count], alphabet, gen));
+
+        rapidfuzz::experimental::MultiIndelLong scorer(count);
+        for (const auto& str : strings)
+            scorer.insert(str);
+
+        auto s2 = similar ? mutate_string(base, gen() % 40, alphabet, gen)
+                          : random_string<CharT>(lens[gen() % lens_count], alphabet, gen);
+        std::vector<size_t> results(scorer.result_count());
+
+        for (size_t cutoff : {std::numeric_limits<size_t>::max(), size_t(0), size_t(5), size_t(30),
+                              size_t(gen() % 100), size_t(gen() % 1000)})
+        {
+            scorer.distance(&results[0], results.size(), s2, cutoff);
+            for (size_t i = 0; i < count; ++i)
+                REQUIRE(results[i] == rapidfuzz::indel_distance(strings[i], s2, cutoff));
+        }
+
+        std::vector<double> norm_results(scorer.result_count());
+        for (double cutoff : {0.0, 0.5, 0.9, 1.0}) {
+            scorer.normalized_similarity(&norm_results[0], norm_results.size(), s2, cutoff);
+            for (size_t i = 0; i < count; ++i)
+                REQUIRE(norm_results[i] == rapidfuzz::indel_normalized_similarity(strings[i], s2, cutoff));
+        }
+
+        /* the cutoff that is just reached has the smallest band */
+        for (size_t i = 0; i < count; ++i) {
+            size_t dist = rapidfuzz::indel_distance(strings[i], s2);
+            scorer.distance(&results[0], results.size(), s2, dist);
+            REQUIRE(results[i] == dist);
+            if (dist == 0) continue;
+            scorer.distance(&results[0], results.size(), s2, dist - 1);
+            REQUIRE(results[i] == dist);
+        }
+    }
+}
+
+TEST_CASE("MultiIndelLong")
+{
+    std::mt19937_64 gen(42);
+    SECTION("char")
+    {
+        check_multi_indel_long<char>(gen);
+    }
+    SECTION("uint16_t")
+    {
+        check_multi_indel_long<uint16_t>(gen);
+    }
+    SECTION("uint32_t")
+    {
+        check_multi_indel_long<uint32_t>(gen);
+    }
+}
+#endif

@@ -767,9 +767,61 @@ TEST_CASE("Multi scorers know their result_count at compile time")
     require_static_result_count<multi::MultiLevenshteinLong>();
     require_static_result_count<multi::MultiOSALong>();
     require_static_result_count<multi::MultiDamerauLevenshteinLong>();
+    require_static_result_count<multi::MultiLCSseqLong>();
+    require_static_result_count<multi::MultiIndelLong>();
+    require_static_result_count<fuzz::experimental::MultiRatioLong>();
+    require_static_result_count<fuzz::experimental::MultiTokenSortRatioLong>();
+    require_static_result_count<fuzz::experimental::MultiQRatioLong>();
     require_static_result_count<multi::MultiLevenshteinSmallBand<3>>(size_t(100));
     require_static_result_count<multi::MultiLevenshteinSmallBand<7>>(size_t(100));
     require_static_result_count<multi::MultiLevenshteinSmallBand<15>>(size_t(100));
+}
+
+template <typename MultiScorer, typename Scorer>
+static void check_multi_ratio_long(const std::vector<std::string>& strings, const Scorer& ratio)
+{
+    MultiScorer scorer(strings.size());
+    for (const auto& str : strings)
+        scorer.insert(str);
+
+    std::vector<double> results(scorer.result_count());
+    for (const auto& s2 : strings) {
+        for (double cutoff : {0.0, 30.0, 60.0, 85.0, 100.0}) {
+            scorer.similarity(&results[0], results.size(), s2, cutoff);
+            for (size_t i = 0; i < strings.size(); ++i)
+                REQUIRE(results[i] == ratio(strings[i], s2, cutoff));
+        }
+    }
+
+    std::vector<double> too_small(scorer.result_count() - 1);
+    REQUIRE_THROWS_AS(scorer.similarity(too_small.data(), too_small.size(), strings[0]),
+                      std::invalid_argument);
+}
+
+TEST_CASE("Multi ratios for strings of any length")
+{
+    /* words in a different order, and both short and long strings in the same group */
+    std::mt19937 gen(42);
+    std::vector<std::string> strings = {"", " ", "a", "new york mets"};
+    static const size_t word_counts[] = {5, 12, 13, 25, 26, 100, 200};
+    for (size_t words : word_counts) {
+        for (int variant = 0; variant < 2; ++variant) {
+            std::string str;
+            for (size_t i = 0; i < words; ++i) {
+                if (i) str += ' ';
+                for (int j = 0; j < 4; ++j)
+                    str += static_cast<char>('a' + gen() % 3);
+            }
+            strings.push_back(str);
+            strings.push_back(str.substr(str.size() / 3) + " " + str.substr(0, str.size() / 3));
+        }
+    }
+
+    using Ratio = double (*)(const std::string&, const std::string&, double);
+    check_multi_ratio_long<fuzz::experimental::MultiRatioLong>(strings, Ratio(fuzz::ratio));
+    check_multi_ratio_long<fuzz::experimental::MultiTokenSortRatioLong>(strings,
+                                                                        Ratio(fuzz::token_sort_ratio));
+    check_multi_ratio_long<fuzz::experimental::MultiQRatioLong>(strings, Ratio(fuzz::QRatio));
 }
 #endif
 

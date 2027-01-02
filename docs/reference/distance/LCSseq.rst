@@ -54,6 +54,14 @@ different optimized implementations are used:
 - ``experimental::MultiLCSseqShort<MaxLen>`` (requires ``RAPIDFUZZ_SIMD``) calculates the score of multiple strings in parallel
   using SIMD instructions (SSE2, AVX2, NEON), when the strings are short enough (up to 64 characters).
 
+- ``experimental::MultiLCSseqLong(count)`` (requires ``RAPIDFUZZ_SIMD``) does the same for
+  strings of arbitrary length using a blockwise algorithm with an Ukkonen band. SIMD instructions have no carry flag,
+  so only 63 characters are stored per 64 bit word and the remaining bit receives the carry. Four characters of the
+  second string are processed per pass over the blocks, which saves most of the loads and stores. The strings are
+  processed in groups of ``native_simd<uint64_t>::size`` strings (4 with AVX2, 2 with SSE2 / NEON), so it is fastest
+  when the strings are of similar length. When at most 4 insertions/deletions are allowed by ``score_cutoff``
+  ``CachedLCSseq`` is faster, since it can use the mbleven algorithm.
+
 Editops / Opcodes
 ~~~~~~~~~~~~~~~~~
 The alignment is calculated using Hirschberg's algorithm :cite:`1975:hirschberg` on top of the

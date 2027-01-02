@@ -196,6 +196,145 @@ void lcs_simd(MutableRange<size_t> scores, const BlockPatternMatchVector& block,
     }
 }
 
+/* characters per 64 bit word used by lcs_simd_blockwise. The highest bit catches the borrow */
+static constexpr size_t lcs_simd_block_bits = 63;
+
+/**
+ * @brief calculates one block of a row in lcs_simd_blockwise
+ *
+ * The bit-parallel algorithm of Hyyrö calculates S' = (S + (S & M) + carry) | (S & ~M). There is no add
+ * with carry for simd vectors, so the carry would have to be recovered from the operands of the addition.
+ * With the complement T = ~S this is
+ *
+ *     T' = (T - (M & ~T) - borrow) & (T | M)
+ *
+ * The highest bit of T and M is always zero, since a block only stores 63 characters. So after the
+ * subtraction this bit is the borrow for the next block, and the & clears it again.
+ */
+template <typename Vec>
+RAPIDFUZZ_FORCE_INLINE Vec lcs_simd_block(const Vec& T, const Vec& Matches, Vec& borrow) noexcept
+{
+    Vec diff = T - andnot(Matches, T) - borrow;
+    borrow = diff >> 63;
+    return diff & (T | Matches);
+}
+
+/**
+ * @brief processes the next Rows characters of s2 in lcs_simd_blockwise
+ */
+template <typename Vec, size_t Rows, typename InputIt2>
+void lcs_simd_rows(uint64_t* state, const BlockPatternMatchVector& PM, size_t first_block, size_t last_block,
+                   InputIt2& iter_s2)
+{
+    static constexpr size_t lanes = Vec::size;
+    static constexpr size_t group_size = BlockPatternMatchVector::group_size;
+    static constexpr bool extended_ascii_only =
+        BlockPatternMatchVector::extended_ascii_only<iter_deref_t<InputIt2>>();
+    static_assert(group_size % lanes == 0, "a vector has to be part of a single row");
+
+    /* rows of the characters. For wide characters they only cover group_size words */
+    const uint64_t* PM_rows[Rows];
+    auto load_rows = [&](size_t word) {
+        InputIt2 iter = iter_s2;
+        for (size_t row = 0; row < Rows; ++row, ++iter)
+            PM_rows[row] = PM.get_row(word, *iter);
+    };
+
+    RAPIDFUZZ_IF_CONSTEXPR (extended_ascii_only) load_rows(0);
+
+    Vec borrow[Rows];
+    unroll<size_t, Rows>([&](size_t row) { borrow[row] = static_cast<uint64_t>(0); });
+
+    for (size_t block = first_block; block < last_block; ++block) {
+        size_t word = block * lanes;
+        size_t offset = word;
+        RAPIDFUZZ_IF_CONSTEXPR (!extended_ascii_only) {
+            offset = word % group_size;
+            if (offset == 0 || block == first_block) load_rows(word - offset);
+        }
+
+        Vec T(&state[word]);
+        unroll<size_t, Rows>(
+            [&](size_t row) { T = lcs_simd_block(T, Vec(PM_rows[row] + offset), borrow[row]); });
+        T.storeu(&state[word]);
+    }
+
+    for (size_t row = 0; row < Rows; ++row)
+        ++iter_s2;
+}
+
+/**
+ * @brief blockwise LCS similarity of a group of native_simd<uint64_t>::size strings (one per lane) against
+ * s2. See MultiLongPatternStorage for the layout of the bitvectors.
+ *
+ * Multiple characters of s2 are processed per pass over the blocks. This saves most of the loads and stores
+ * of the state and the dependency chains through the borrows of these rows run in parallel.
+ *
+ * @param scores         result array with `lanes` elements. Receives the similarity for every lane, or 0 when
+ *                       it is below the score cutoff of the lane
+ * @param score_cutoffs  score cutoff for every lane
+ */
+template <typename InputIt2>
+void lcs_simd_blockwise(size_t* scores, const BlockPatternMatchVector& PM, size_t words, const size_t* lens1,
+                        const Range<InputIt2>& s2, const size_t* score_cutoffs)
+{
+#    ifdef RAPIDFUZZ_AVX2
+    using namespace simd_avx2;
+#    elif defined(RAPIDFUZZ_NEON)
+    using namespace simd_neon;
+#    else
+    using namespace simd_sse2;
+#    endif
+    using Vec = native_simd<uint64_t>;
+    static constexpr size_t lanes = Vec::size;
+    static constexpr size_t rows_per_pass = 4;
+
+    const size_t len2 = s2.size();
+
+    /* the Ukkonen band is the union of the bands of all lanes, which can reach their score cutoff */
+    size_t band_width_left = 0;
+    size_t band_width_right = 0;
+    bool any_active = false;
+    for (size_t j = 0; j < lanes; ++j) {
+        scores[j] = 0;
+        if (lens1[j] == 0 || score_cutoffs[j] > std::min(lens1[j], len2)) continue;
+
+        any_active = true;
+        band_width_left = std::max(band_width_left, lens1[j] - score_cutoffs[j]);
+        band_width_right = std::max(band_width_right, len2 - score_cutoffs[j]);
+    }
+
+    if (!any_active) return;
+
+    std::vector<uint64_t> state(checked_mul(words, lanes), 0);
+
+    /* blocks that are part of the band in at least one of the rows [row, last_row] */
+    auto first_block = [&](size_t row) {
+        return (row > band_width_right) ? (row - band_width_right) / lcs_simd_block_bits : 0;
+    };
+    auto last_block = [&](size_t last_row) {
+        return std::min(words, (last_row + band_width_left) / lcs_simd_block_bits + 1);
+    };
+
+    auto iter_s2 = s2.begin();
+    size_t row = 0;
+    for (; row + rows_per_pass <= len2; row += rows_per_pass)
+        lcs_simd_rows<Vec, rows_per_pass>(state.data(), PM, first_block(row),
+                                          last_block(row + rows_per_pass - 1), iter_s2);
+
+    for (; row < len2; ++row)
+        lcs_simd_rows<Vec, 1>(state.data(), PM, first_block(row), last_block(row), iter_s2);
+
+    for (size_t word = 0; word < state.size(); word += lanes) {
+        auto counts = popcount(Vec(&state[word]));
+        for (size_t j = 0; j < lanes; ++j)
+            scores[j] += static_cast<size_t>(counts[j]);
+    }
+
+    for (size_t j = 0; j < lanes; ++j)
+        if (scores[j] < score_cutoffs[j]) scores[j] = 0;
+}
+
 #endif
 
 template <size_t N, bool RecordMatrix, typename PMV, typename InputIt2>

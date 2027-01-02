@@ -5,12 +5,15 @@
 #    include <catch2/matchers/catch_matchers_floating_point.hpp>
 #endif
 
+#include <algorithm>
+#include <random>
 #include <rapidfuzz/distance/LCSseq.hpp>
 #include <string>
 
 #include <rapidfuzz/distance/Indel.hpp>
 
 #include "../common.hpp"
+#include "similar_strings.hpp"
 
 using Catch::Matchers::WithinAbs;
 
@@ -239,6 +242,108 @@ TEST_CASE("SIMD wraparound")
         REQUIRE(results[1] == 511);
         REQUIRE(results[2] == 512);
         REQUIRE(results[3] == 510);
+    }
+}
+
+template <typename CharT>
+static void check_multi_lcs_seq_long(std::mt19937_64& gen)
+{
+    /* every word stores 63 characters, so these are the lengths around the block boundaries */
+    static const size_t lens[] = {0, 1, 2, 62, 63, 64, 65, 125, 126, 127, 189, 200, 300, 500};
+    static const size_t lens_count = sizeof(lens) / sizeof(lens[0]);
+
+    for (int iter = 0; iter < 200; ++iter) {
+        size_t alphabet = 1 + gen() % 6;
+        size_t count = 1 + gen() % 11;
+        size_t base_len = lens[gen() % lens_count] + gen() % 3;
+        bool similar = iter % 3 != 0;
+
+        std::vector<std::vector<CharT>> strings;
+        auto base = random_string<CharT>(base_len, alphabet, gen);
+        for (size_t i = 0; i < count; ++i)
+            strings.push_back(similar ? mutate_string(base, gen() % 40, alphabet, gen)
+                                      : random_string<CharT>(lens[gen() % lens_count], alphabet, gen));
+
+        rapidfuzz::experimental::MultiLCSseqLong scorer(count);
+        for (const auto& str : strings)
+            scorer.insert(str);
+
+        auto s2 = similar ? mutate_string(base, gen() % 40, alphabet, gen)
+                          : random_string<CharT>(lens[gen() % lens_count], alphabet, gen);
+        std::vector<size_t> results(scorer.result_count());
+
+        for (size_t cutoff : {size_t(0), size_t(1), size_t(gen() % 100), size_t(gen() % 500), base_len / 2,
+                              base_len, std::numeric_limits<size_t>::max()})
+        {
+            scorer.similarity(&results[0], results.size(), s2, cutoff);
+            for (size_t i = 0; i < count; ++i)
+                REQUIRE(results[i] == rapidfuzz::lcs_seq_similarity(strings[i], s2, cutoff));
+        }
+
+        for (size_t cutoff : {size_t(0), size_t(5), size_t(gen() % 300), std::numeric_limits<size_t>::max()})
+        {
+            scorer.distance(&results[0], results.size(), s2, cutoff);
+            for (size_t i = 0; i < count; ++i)
+                REQUIRE(results[i] == rapidfuzz::lcs_seq_distance(strings[i], s2, cutoff));
+        }
+
+        /* the cutoff that is just reached has the smallest band */
+        for (size_t i = 0; i < count; ++i) {
+            size_t sim = rapidfuzz::lcs_seq_similarity(strings[i], s2);
+            scorer.similarity(&results[0], results.size(), s2, sim);
+            REQUIRE(results[i] == sim);
+            scorer.similarity(&results[0], results.size(), s2, sim + 1);
+            REQUIRE(results[i] == 0);
+        }
+    }
+}
+
+TEST_CASE("MultiLCSseqLong")
+{
+    std::mt19937_64 gen(42);
+    SECTION("char")
+    {
+        check_multi_lcs_seq_long<char>(gen);
+    }
+    SECTION("uint16_t")
+    {
+        check_multi_lcs_seq_long<uint16_t>(gen);
+    }
+    SECTION("uint32_t")
+    {
+        check_multi_lcs_seq_long<uint32_t>(gen);
+    }
+}
+
+TEST_CASE("MultiLCSseqLong with many different wide characters")
+{
+    /* characters above 255 are stored in a hashmap instead of an array */
+    std::mt19937_64 gen(42);
+    static const size_t lens[] = {62, 63, 64, 126, 127, 400, 1000};
+    for (size_t len : lens) {
+        std::vector<std::vector<uint32_t>> strings;
+        rapidfuzz::experimental::MultiLCSseqLong scorer(5);
+        auto random_wide = [&](size_t length) {
+            std::vector<uint32_t> str(length);
+            for (auto& ch : str)
+                ch = static_cast<uint32_t>(200 + 977 * (gen() % 300));
+            return str;
+        };
+
+        auto s2 = random_wide(len);
+        for (size_t i = 0; i < 5; ++i) {
+            auto str = (i % 2) ? s2 : random_wide(len + i);
+            if (i % 2) std::rotate(str.begin(), str.begin() + static_cast<ptrdiff_t>(i * 7), str.end());
+            strings.push_back(str);
+            scorer.insert(str);
+        }
+
+        std::vector<size_t> results(scorer.result_count());
+        for (size_t cutoff : {size_t(0), len / 2, len - 7, len - 6}) {
+            scorer.similarity(&results[0], results.size(), s2, cutoff);
+            for (size_t i = 0; i < 5; ++i)
+                REQUIRE(results[i] == rapidfuzz::lcs_seq_similarity(strings[i], s2, cutoff));
+        }
     }
 }
 #endif

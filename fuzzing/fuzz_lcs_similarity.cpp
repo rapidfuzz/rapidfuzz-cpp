@@ -49,6 +49,42 @@ void validate_simd(const std::vector<uint8_t>& s1, const std::vector<uint8_t>& s
 #endif
 }
 
+/* strings of any length. The chunks have different lengths, so the lanes do not end in the same block */
+static void validate_simd_long(const std::vector<uint8_t>& s1, const std::vector<uint8_t>& s2)
+{
+#ifdef RAPIDFUZZ_SIMD
+    std::vector<std::vector<uint8_t>> strings = {s1};
+    for (size_t len : {s1.size() / 2, s1.size() / 3, size_t(1)})
+        strings.emplace_back(s1.begin(), s1.begin() + static_cast<ptrdiff_t>(len));
+
+    rapidfuzz::experimental::MultiLCSseqLong scorer(strings.size());
+    for (const auto& s : strings)
+        scorer.insert(s);
+
+    std::vector<size_t> simd_results(scorer.result_count());
+    size_t reference_sim = rapidfuzz_reference::lcs_seq_similarity(s1, s2);
+    for (size_t cutoff : {size_t(0), reference_sim / 2, reference_sim, reference_sim + 1}) {
+        scorer.similarity(&simd_results[0], simd_results.size(), s2, cutoff);
+
+        for (size_t i = 0; i < strings.size(); ++i) {
+            size_t reference_score = rapidfuzz_reference::lcs_seq_similarity(strings[i], s2);
+            if (reference_score < cutoff) reference_score = 0;
+            if (reference_score != simd_results[i]) {
+                print_seq("s1: ", strings[i]);
+                print_seq("s2: ", s2);
+                throw std::logic_error(std::string("lcs similarity using long simd failed (score_cutoff = ") +
+                                       std::to_string(cutoff) + std::string(", reference_score = ") +
+                                       std::to_string(reference_score) + std::string(", score = ") +
+                                       std::to_string(simd_results[i]) + ")");
+            }
+        }
+    }
+#else
+    (void)s1;
+    (void)s2;
+#endif
+}
+
 /*
  * Pointers to the same character type use the algorithm of Myers for long strings with few differences.
  * The iterator based API always uses the bit-parallel algorithms.
@@ -96,6 +132,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     validate_simd<16>(s1, s2);
     validate_simd<32>(s1, s2);
     validate_simd<64>(s1, s2);
+    validate_simd_long(s1, s2);
 
     /* long strings with few differences, which are handled by the algorithm of Myers */
     for (const auto& pair : long_similar_pairs(s1, s2)) {
